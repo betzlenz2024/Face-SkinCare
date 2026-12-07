@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getOpenAI, OPENAI_MODEL } from "@/lib/openai";
 import { normalizeLanguage } from "@/lib/language";
 import { getLanguage } from "@/lib/language-server";
+import { CHAT_DAILY_LIMIT, startOfManilaDay } from "@/lib/chat-limit";
 
 export const maxDuration = 60;
 
@@ -72,6 +73,33 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { error: english ? "Your allergy settings could not be loaded. Please try again." : "Hindi mabasa ang allergy settings mo. Pakisubukan muli." },
       { status: 500 },
+    );
+  }
+
+  const { count: sentToday, error: quotaError } = await supabase
+    .from("chat_messages")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", user.id)
+    .eq("role", "user")
+    .gte("created_at", startOfManilaDay());
+
+  if (quotaError) {
+    console.error("chat quota lookup error:", quotaError);
+    return NextResponse.json(
+      { error: english ? "Your chat limit could not be checked. Please try again." : "Hindi mabasa ang chat limit mo. Pakisubukan muli." },
+      { status: 500 },
+    );
+  }
+
+  if ((sentToday ?? 0) >= CHAT_DAILY_LIMIT) {
+    return NextResponse.json(
+      {
+        error: english
+          ? `You have used all ${CHAT_DAILY_LIMIT} free questions for today. Come back tomorrow.`
+          : `Naubos mo na ang ${CHAT_DAILY_LIMIT} libreng tanong ngayong araw. Bumalik bukas.`,
+        code: "chat_daily_limit",
+      },
+      { status: 429 },
     );
   }
 
