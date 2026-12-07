@@ -109,7 +109,9 @@ export default async function AnalysisPage({
         </div>
         {characteristics.length > 0 ? (
           <div className="grid gap-3 sm:grid-cols-2">
-            {characteristics.map((item) => (
+            {characteristics.map((item) => {
+              const confidencePercent = Math.round(Math.min(1, Math.max(0, item.confidence ?? 0)) * 100);
+              return (
               <details key={item.name} className="group rounded-2xl border border-border bg-card p-4 shadow-sm">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 [&::-webkit-details-marker]:hidden">
                   <span className="min-w-0 truncate font-medium capitalize">{item.name}</span>
@@ -121,15 +123,16 @@ export default async function AnalysisPage({
                 <div className="mt-4 border-t border-border pt-3">
                   <div className="flex items-center justify-between text-xs text-muted-foreground">
                     <span>Antas ng katiyakan</span>
-                    <span>{Math.round((item.confidence ?? 0) * 100)}%</span>
+                    <span>{confidencePercent}%</span>
                   </div>
-                  <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-muted" role="meter" aria-label={`Antas ng katiyakan para sa ${item.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((item.confidence ?? 0) * 100)}>
-                    <div className="h-full rounded-full bg-primary/70" style={{ width: `${Math.min(100, Math.max(0, (item.confidence ?? 0) * 100))}%` }} />
+                  <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-muted" role="meter" aria-label={`Antas ng katiyakan para sa ${item.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={confidencePercent}>
+                    <div className="h-full rounded-full bg-primary/70" style={{ width: `${confidencePercent}%` }} />
                   </div>
                   <p className="mt-2 text-xs text-muted-foreground">Tantiya lamang ng AI ang antas na ito, hindi sukatan ng medikal na katiyakan.</p>
                 </div>
               </details>
-            ))}
+              );
+            })}
           </div>
         ) : (
           <Card className="text-sm text-muted-foreground">Walang naitalang katangian sa ulat na ito.</Card>

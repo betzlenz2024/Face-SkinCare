@@ -23,6 +23,7 @@ const SYSTEM_PROMPT = `Ikaw ang katulong ng SkinSight AI by Bebet sa pangangalag
 - Kung may ibinigay na buod ng pinakabagong pagsusuri sa balat, maaari mo itong gamitin para maiangkop ang sagot.
 - HINDI ka dermatologist; huwag magbigay ng diyagnosis ng sakit, magreseta ng gamot, o mag-angking tiyak ang anumang pagtataya.
 - Magmungkahi ng mga pangkalahatang sangkap at banayad na rutin; laging banggitin ang paunang pagsubok ng produkto at imungkahing magpatingin sa dermatologist kung nagpapatuloy o malubha ang alalahanin.
+- Kung may allergy o sangkap na dapat iwasan sa profile, huwag magrekomenda ng mga iyon. Huwag ipagpalagay na walang allergy kung walang nakatala; ipaalalang suriin ang buong ingredient list.
 - Panatilihing maikli ang sagot (ilang maiikling talata o maikling talaan).`;
 
 export async function POST(request: Request) {
@@ -59,16 +60,32 @@ export async function POST(request: Request) {
     .limit(1)
     .maybeSingle();
 
+  const { data: profile, error: profileError } = await supabase
+    .from("profiles")
+    .select("allergies")
+    .eq("id", user.id)
+    .maybeSingle();
+  if (profileError) {
+    console.error("chat profile lookup error:", profileError);
+    return NextResponse.json(
+      { error: "Hindi mabasa ang allergy settings mo. Pakisubukan muli." },
+      { status: 500 },
+    );
+  }
+
   const context = latestReport?.summary
-    ? `\n\nPinakabago skin analysis summary (for context only): ${latestReport.summary}`
+    ? `\n\nPinakabagong buod ng pagsusuri sa balat (konteksto lamang): ${latestReport.summary}`
     : "";
+  const allergyContext = profile?.allergies?.trim()
+    ? `\n\nMGA ALLERGY / DAPAT IWASAN na ibinigay ng gumagamit: ${profile.allergies.trim()}. Huwag magmungkahi ng mga ito; kung may pagdududa sa kaugnay na sangkap, huwag itong irekomenda at payuhang beripikahin sa dermatologist o parmasyutiko.`
+    : "\n\nWalang nakatalang allergy sa profile. Huwag ipagpalagay na walang allergy; paalalahanan ang gumagamit na basahin ang ingredient list.";
 
   try {
     const completion = await openai.chat.completions.create({
       model: OPENAI_MODEL,
       temperature: 0.4,
       messages: [
-        { role: "system", content: SYSTEM_PROMPT + context },
+        { role: "system", content: SYSTEM_PROMPT + context + allergyContext },
         ...parsed.messages,
       ],
     });
