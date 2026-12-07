@@ -5,6 +5,8 @@ import { Card } from "@/components/ui/card";
 import { Badge, SeverityBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ProgressInsights } from "@/components/progress-insights";
+import { AdherenceCard } from "@/components/adherence-card";
+import { addDays, appDateString } from "@/lib/routine";
 import { formatDate } from "@/lib/utils";
 import type { SkinReportData } from "@/lib/types";
 import { getLanguage } from "@/lib/language-server";
@@ -45,6 +47,17 @@ export default async function ProgressPage() {
     data: report.data as SkinReportData,
   }));
 
+  const today = appDateString();
+  const latestRoutine = progressReports[0]?.data;
+  const expectedSteps =
+    (latestRoutine?.morning_routine?.length ?? 0) + (latestRoutine?.evening_routine?.length ?? 0);
+
+  const { data: routineLogs } = await supabase
+    .from("routine_logs")
+    .select("log_date, step_key")
+    .gte("log_date", addDays(today, -28))
+    .lte("log_date", today);
+
   return (
     <div className="space-y-6">
       <header>
@@ -53,6 +66,10 @@ export default async function ProgressPage() {
           {localized(language, `${reports.length} reports recorded. Try to use similar lighting and angles for each scan.`, `Naitala ang ${reports.length} ulat. Subukang gumamit ng magkatulad na ilaw at anggulo sa bawat pagkuha ng larawan.`)}
         </p>
       </header>
+
+      {expectedSteps > 0 && (
+        <AdherenceCard logs={routineLogs ?? []} expectedSteps={expectedSteps} today={today} />
+      )}
 
       <ProgressInsights reports={progressReports} language={language} />
 

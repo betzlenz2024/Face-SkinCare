@@ -32,6 +32,10 @@
    missing privileges; do not rerun the initial migration.
    Existing deployments should also run `0003_scan_rate_limit.sql` once to enable
    the scan endpoint's database-backed usage protection.
+6. Paste and run [`supabase/migrations/0004_routine_logs.sql`](../supabase/migrations/0004_routine_logs.sql).
+   It creates the daily routine check-in table behind the streak and adherence views.
+7. Paste and run [`supabase/migrations/0005_push_subscriptions.sql`](../supabase/migrations/0005_push_subscriptions.sql).
+   It stores browser push subscriptions for routine reminders.
 
 ## 4. Configure authentication
 
@@ -68,6 +72,16 @@ NEXT_PUBLIC_SUPABASE_URL=https://xxxx.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJ...
 OPENAI_API_KEY=sk-...
 OPENAI_MODEL=gpt-4o-mini
+```
+
+Optional, only for routine reminders — see section 9:
+
+```
+NEXT_PUBLIC_VAPID_PUBLIC_KEY=...
+VAPID_PUBLIC_KEY=...
+VAPID_PRIVATE_KEY=...
+VAPID_SUBJECT=mailto:you@example.com
+CRON_SECRET=...
 ```
 
 ## 6. Run locally
@@ -108,6 +122,44 @@ the serverless function (e.g., a queue-based pipeline). Not required for the MVP
 - [ ] Assistant answers and stores messages.
 - [ ] Settings: update skin profile; delete scan history.
 - [ ] RLS: a second account cannot read the first account's rows.
+
+## 9. Routine reminders (push notifications)
+
+This is optional. If the variables below are missing, the feature stays off
+silently and Settings shows no reminder controls.
+
+1. Generate a VAPID key pair:
+
+   ```bash
+   npx web-push generate-vapid-keys
+   ```
+
+2. Add both keys to `.env.local` and to the Vercel environment variables:
+
+   ```
+   NEXT_PUBLIC_VAPID_PUBLIC_KEY=<public key>
+   VAPID_PUBLIC_KEY=<public key>
+   VAPID_PRIVATE_KEY=<private key>
+   VAPID_SUBJECT=mailto:you@example.com
+   CRON_SECRET=<any long random string>
+   ```
+
+   `NEXT_PUBLIC_VAPID_PUBLIC_KEY` is read at build time, so redeploy after adding it.
+
+3. `vercel.json` schedules two daily jobs, 7:00 AM and 7:00 PM Asia/Manila.
+   Vercel sends `Authorization: Bearer $CRON_SECRET` automatically.
+
+4. Trigger it by hand:
+
+   ```bash
+   curl -H "Authorization: Bearer $CRON_SECRET" https://your-app.vercel.app/api/push/remind
+   ```
+
+   Outside 6:00–10:00 and 18:00–22:00 Manila time it answers
+   `{"skipped":"outside reminder window"}` — that is expected.
+
+Users turn reminders on themselves in **Settings → Routine reminders**. A reminder
+is only sent when that period has no check-in yet for the day.
 
 ## Troubleshooting
 

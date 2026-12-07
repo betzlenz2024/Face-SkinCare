@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { SignOutButton } from "@/components/sign-out-button";
+import { NotificationToggle } from "@/components/notification-toggle";
 import { useLanguage } from "@/components/language-provider";
 import { localized } from "@/lib/language";
 
@@ -180,6 +181,14 @@ export default function SettingsPage() {
             </Button>
           </form>
         )}
+      </Card>
+
+      <Card>
+        <h2 className="font-display text-lg font-semibold">{localized(language, "Routine reminders", "Paalala sa rutin")}</h2>
+        <p className="mt-1 mb-4 text-sm text-muted-foreground">
+          {localized(language, "Get a gentle nudge around 7:00 AM and 7:00 PM if you have not checked off your routine yet. Only sent when there is something left to do.", "Makatanggap ng banayad na paalala bandang 7:00 AM at 7:00 PM kung hindi mo pa natikl-upan ang rutin mo. Ipinapadala lang kung may natitira pang gagawin.")}
+        </p>
+        <NotificationToggle />
       </Card>
 
       <Card>
