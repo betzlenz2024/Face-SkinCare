@@ -31,6 +31,19 @@ export function reminderPeriodForHour(hour: number): Period | null {
   return null;
 }
 
+/**
+ * At-most-once: minarkahan bago ipadala, kaya hindi ito tumitingin sa
+ * kasalukuyang send — tumitingin lang kung naipadala na ngayong araw/period.
+ */
+export function shouldSendReminder(
+  lastSentDate: string | null,
+  lastSentPeriod: string | null,
+  today: string,
+  period: Period,
+): boolean {
+  return lastSentDate !== today || lastSentPeriod !== period;
+}
+
 export async function handleReminderRequest(request: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) {
@@ -47,10 +60,16 @@ export async function handleReminderRequest(request: Request) {
   if (!admin) return Response.json({ error: "service role key missing" }, { status: 500 });
 
   const column = period === "morning" ? "morning_reminder" : "evening_reminder";
-  const { data: subscriptions } = await admin
+  const { data: subscriptions, error: subscriptionsError } = await admin
     .from("push_subscriptions")
-    .select("id, user_id, endpoint, p256dh, auth, language")
+    .select("id, user_id, endpoint, p256dh, auth, language, last_sent_date, last_sent_period")
     .eq(column, true);
+
+  // Kung wala pa ang migration 0006, dito lalabas — sa halip na mag-ulat ng
+  // "no subscriptions" at manahimik.
+  if (subscriptionsError) {
+    return Response.json({ error: subscriptionsError.message }, { status: 500 });
+  }
 
   if (!subscriptions?.length) return Response.json({ period, sent: 0, reason: "no subscriptions" });
 
@@ -68,10 +87,37 @@ export async function handleReminderRequest(request: Request) {
   let sent = 0;
   let skipped = 0;
   let removed = 0;
+  let alreadySent = 0;
+  const today = appDateString();
 
   for (const subscription of subscriptions) {
     if (alreadyDone.has(subscription.user_id as string)) {
       skipped += 1;
+      continue;
+    }
+
+    if (
+      !shouldSendReminder(
+        subscription.last_sent_date as string | null,
+        subscription.last_sent_period as string | null,
+        today,
+        period,
+      )
+    ) {
+      alreadySent += 1;
+      continue;
+    }
+
+    // Atomic claim: kung may kasabay na instance, isa lang ang makakakuha ng row.
+    const { data: claimed } = await admin
+      .from("push_subscriptions")
+      .update({ last_sent_date: today, last_sent_period: period })
+      .eq("id", subscription.id)
+      .or(`last_sent_date.is.null,last_sent_date.neq.${today},last_sent_period.neq.${period}`)
+      .select("id");
+
+    if (!claimed?.length) {
+      alreadySent += 1;
       continue;
     }
 
@@ -92,5 +138,5 @@ export async function handleReminderRequest(request: Request) {
     }
   }
 
-  return Response.json({ period, sent, skipped, removed });
+  return Response.json({ period, sent, skipped, removed, alreadySent });
 }
