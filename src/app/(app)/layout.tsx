@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { ScanFace } from "lucide-react";
+import Image from "next/image";
 import { createClient } from "@/lib/supabase/server";
 import { AppNav } from "@/components/app-nav";
 import { SignOutButton } from "@/components/sign-out-button";
@@ -29,8 +29,8 @@ export default async function AppLayout({
     <div className="min-h-screen lg:flex">
       <aside className="sticky top-0 hidden h-screen w-72 flex-col border-r border-border bg-card/70 p-4 lg:flex">
         <Link href="/dashboard" className="flex items-center gap-2 px-2 py-1">
-          <span className="grid h-9 w-9 place-items-center rounded-full bg-primary text-primary-foreground">
-            <ScanFace className="h-5 w-5" />
+          <span className="grid h-9 w-9 place-items-center overflow-hidden rounded-full bg-primary/10">
+            <Image src="/branding/doctor-avatar.png" alt="" width={36} height={36} className="h-9 w-9 object-contain" />
           </span>
           <span className="font-display text-lg font-semibold tracking-tight">
             SkinSight <span className="text-primary">AI</span>
@@ -54,8 +54,8 @@ export default async function AppLayout({
         <header className="sticky top-0 z-10 border-b border-border bg-background/90 px-4 py-3 backdrop-blur lg:hidden">
           <div className="flex items-center justify-between gap-3">
             <Link href="/dashboard" className="flex items-center gap-2">
-              <span className="grid h-8 w-8 place-items-center rounded-full bg-primary text-primary-foreground">
-                <ScanFace className="h-4 w-4" />
+              <span className="grid h-8 w-8 place-items-center overflow-hidden rounded-full bg-primary/10">
+                <Image src="/branding/doctor-avatar.png" alt="" width={32} height={32} className="h-8 w-8 object-contain" />
               </span>
               <span className="font-display text-base font-semibold">
                 SkinSight <span className="text-primary">AI</span>
