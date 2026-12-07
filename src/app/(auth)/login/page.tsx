@@ -10,7 +10,7 @@ import { Input, Label, FieldError } from "@/components/ui/input";
 import { useLanguage } from "@/components/language-provider";
 import { localized } from "@/lib/language";
 
-function LoginForm() {
+export function LoginForm({ onSwitchToSignup }: { onSwitchToSignup?: () => void } = {}) {
   const { language } = useLanguage();
   const t = (english: string, filipino: string) => localized(language, english, filipino);
   const router = useRouter();
@@ -74,7 +74,13 @@ function LoginForm() {
       </form>
       <p className="mt-6 text-center text-sm text-muted-foreground">
         {t("New here?", "Bago ka rito?")} {" "}
-        <Link href="/signup" className="font-medium text-primary hover:underline">{t("Create an account", "Gumawa ng account")}</Link>
+        {onSwitchToSignup ? (
+          <button type="button" onClick={onSwitchToSignup} className="font-medium text-primary hover:underline">
+            {t("Create an account", "Gumawa ng account")}
+          </button>
+        ) : (
+          <Link href="/signup" className="font-medium text-primary hover:underline">{t("Create an account", "Gumawa ng account")}</Link>
+        )}
       </p>
     </div>
   );

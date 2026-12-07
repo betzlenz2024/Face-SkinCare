@@ -6,6 +6,7 @@ import { CheckCircle2, Download, LoaderCircle, Share, Smartphone } from "lucide-
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/components/language-provider";
 import { useStandalone } from "@/lib/use-standalone";
+import { detectWalletDappBrowser, useIsWalletDappBrowser } from "@/lib/use-wallet-dapp-browser";
 
 type InstallPromptEvent = Event & {
   prompt: () => Promise<void>;
@@ -49,6 +50,7 @@ export function HomeInstallGate({ children }: { children: React.ReactNode }) {
   const installStartedAt = useRef<number | null>(null);
   const installConfirmed = useRef(false);
   const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isWalletDappBrowser = useIsWalletDappBrowser();
   const isIOS = useSyncExternalStore(subscribeToNothing, getIOSState, serverSnapshot);
   const isAndroid = useSyncExternalStore(subscribeToNothing, getAndroidState, serverSnapshot);
   const isInstalled = useStandalone();
@@ -73,6 +75,10 @@ export function HomeInstallGate({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const onBeforeInstall = (event: Event) => {
       event.preventDefault();
+      if (detectWalletDappBrowser()) {
+        setInstallPrompt(null);
+        return;
+      }
       setInstallPrompt(event as InstallPromptEvent);
     };
     const onInstalled = () => {
@@ -120,7 +126,7 @@ export function HomeInstallGate({ children }: { children: React.ReactNode }) {
     }
   }
 
-  if (isInstalled) return <>{children}</>;
+  if (isInstalled || isWalletDappBrowser) return <>{children}</>;
 
   return (
     <section
