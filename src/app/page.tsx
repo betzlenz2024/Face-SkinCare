@@ -11,7 +11,6 @@ import {
   Sun,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { HomeInstallGate } from "@/components/home-install-gate";
 
 const features = [
   {
@@ -54,7 +53,6 @@ const steps = [
 
 export default function LandingPage() {
   return (
-    <HomeInstallGate>
     <div className="min-h-screen">
       <header className="mx-auto flex max-w-6xl items-center justify-between px-6 py-6">
         <Link href="/" className="flex items-center gap-2">
@@ -188,6 +186,5 @@ export default function LandingPage() {
         </div>
       </footer>
     </div>
-    </HomeInstallGate>
   );
 }
