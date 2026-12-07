@@ -74,11 +74,17 @@ export async function handleReminderRequest(request: Request) {
   if (!subscriptions?.length) return Response.json({ period, sent: 0, reason: "no subscriptions" });
 
   const userIds = [...new Set(subscriptions.map((row) => row.user_id as string))];
-  const { data: logs } = await admin
+  const { data: logs, error: logsError } = await admin
     .from("routine_logs")
     .select("user_id, period")
     .eq("log_date", appDateString())
     .in("user_id", userIds);
+
+  // Kung hindi mabasa, huwag magpatuloy — kung hindi, lahat ng may check-in na
+  // ay makakatanggap pa rin ng paalala.
+  if (logsError) {
+    return Response.json({ error: logsError.message }, { status: 500 });
+  }
 
   const alreadyDone = new Set(
     (logs ?? []).filter((log) => log.period === period).map((log) => log.user_id as string),

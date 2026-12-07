@@ -103,7 +103,7 @@ EOF
     echo "Susunod:"
     echo "  1. Ilagay ang limang value sa Vercel → Settings → Environment Variables"
     echo "  2. Redeploy (build-time ang NEXT_PUBLIC_VAPID_PUBLIC_KEY)"
-    echo "  3. I-run ang supabase/migrations/0004, 0005 at 0006 sa Supabase SQL Editor"
+    echo "  3. I-run ang supabase/migrations/0004, 0005, 0006 at 0007 sa Supabase SQL Editor"
     echo "  4. Burahin pagkatapos makopya: rm $OUT"
 
     if [[ "$MODE" == "vercel" ]]; then
