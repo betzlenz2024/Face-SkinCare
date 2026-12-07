@@ -155,7 +155,7 @@ export default function BuyPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div>
-        <h1 className="font-display text-2xl font-semibold">{localized(language, "Buy scan credits", "Bumili ng scan credit")}</h1>
+        <h1 className="font-display text-2xl font-semibold">{localized(language, "Buy credits", "Bumili ng credits")}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           {localized(language, "One credit is one skin analysis. Credits never expire.", "Isang credit ay isang pagsusuri ng balat. Hindi nag-expire ang credit.")}
         </p>
@@ -163,7 +163,7 @@ export default function BuyPage() {
 
       <Card className="flex items-center justify-between">
         <span className="text-sm text-muted-foreground">{localized(language, "Your balance", "Balanse mo")}</span>
-        <span className="font-display text-2xl font-semibold">{balance === null ? "—" : `${balance} scan`}</span>
+        <span className="font-display text-2xl font-semibold">{balance === null ? "—" : `${balance} credits`}</span>
       </Card>
 
       {done && (
@@ -193,7 +193,7 @@ export default function BuyPage() {
             >
               <p className="font-display text-xl font-semibold">₱{pack.price_php}</p>
               <p className="text-sm text-muted-foreground">{pack.label}</p>
-              <p className="mt-1 text-xs text-muted-foreground">₱{(pack.price_php / pack.credits).toFixed(2)} / scan</p>
+              <p className="mt-1 text-xs text-muted-foreground">₱{(pack.price_php / pack.credits).toFixed(2)} / credit</p>
             </button>
           );
         })}
@@ -264,7 +264,7 @@ export default function BuyPage() {
             {orders.map((order) => (
               <li key={order.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2">
                 <span>
-                  #{order.id} · ₱{order.price_php} · {order.credits} scan
+                  #{order.id} · ₱{order.price_php} · {order.credits} credits
                 </span>
                 <span className="text-xs text-muted-foreground">
                   {localized(language, statusLabel[order.status][0], statusLabel[order.status][1])}

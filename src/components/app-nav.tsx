@@ -28,7 +28,7 @@ const items: NavItem[] = [
   { href: "/routine", en: "Skincare routine", fil: "Rutin sa Pangangalaga ng Balat", icon: Sun },
   { href: "/assistant", en: "AI assistant", fil: "Katulong na AI", icon: MessageCircle },
   { href: "/progress", en: "Skin progress", fil: "Pagbabago ng Balat", icon: LineChart },
-  { href: "/buy", en: "Buy scans", fil: "Bumili ng Scan", icon: Wallet },
+  { href: "/buy", en: "Buy credits", fil: "Bumili ng Credits", icon: Wallet },
   { href: "/redeem", en: "Redeem code", fil: "Mag-redeem ng Code", icon: Ticket },
   { href: "/profile", en: "My profile", fil: "Aking Impormasyon", icon: User },
   { href: "/settings", en: "Settings", fil: "Mga Setting", icon: Settings },
