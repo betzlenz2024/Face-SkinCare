@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
@@ -9,6 +10,7 @@ import {
   Loader2,
   RotateCcw,
   ShieldCheck,
+  Wallet,
 } from "lucide-react";
 import { SCAN_STEPS } from "@/lib/scan-config";
 import { Button } from "@/components/ui/button";
@@ -37,6 +39,7 @@ export default function ScanPage() {
   const [stepProgress, setStepProgress] = useState(0);
   const [captured, setCaptured] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<string | null>(null);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -98,6 +101,7 @@ export default function ScanPage() {
   async function analyze() {
     setPhase("uploading");
     setError(null);
+    setErrorCode(null);
     try {
       const res = await fetch("/api/analyze", {
         method: "POST",
@@ -105,7 +109,10 @@ export default function ScanPage() {
         body: JSON.stringify({ images: imagesRef.current, language }),
       });
       const json = await res.json();
-      if (!res.ok) throw new Error(json.error || localized(language, "Analysis failed", "Hindi nagtagumpay ang pagsusuri"));
+      if (!res.ok) {
+        setErrorCode(typeof json.code === "string" ? json.code : null);
+        throw new Error(json.error || localized(language, "Analysis failed", "Hindi nagtagumpay ang pagsusuri"));
+      }
       router.push(`/analysis?id=${json.reportId}`);
     } catch (e) {
       setError((e as Error).message || localized(language, "Something went wrong. Please try again.", "Nagkaroon ng problema. Pakisubukan muli."));
@@ -276,9 +283,17 @@ export default function ScanPage() {
                 <p className="mx-auto mt-1 max-w-sm text-sm text-primary-foreground/70">
                   {error}
                 </p>
-                <Button onClick={reset} className="mt-5" size="lg">
-                  <RotateCcw className="h-4 w-4" /> {localized(language, "Try again", "Subukan muli")}
-                </Button>
+                {errorCode === "no_credits" ? (
+                  <Link href="/buy" className="mt-5 inline-block">
+                    <Button size="lg">
+                      <Wallet className="h-4 w-4" /> {localized(language, "Buy scan credits", "Bumili ng scan credit")}
+                    </Button>
+                  </Link>
+                ) : (
+                  <Button onClick={reset} className="mt-5" size="lg">
+                    <RotateCcw className="h-4 w-4" /> {localized(language, "Try again", "Subukan muli")}
+                  </Button>
+                )}
               </div>
             </div>
           )}
