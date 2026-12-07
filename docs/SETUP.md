@@ -14,13 +14,20 @@
    - **anon / publishable key** → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
    - (Optional) **service_role key** → `SUPABASE_SERVICE_ROLE_KEY` (server only)
 
-## 3. Run the database migration
+## 3. Run the database migrations
 
 1. Open **SQL Editor** in Supabase.
 2. Paste the contents of [`supabase/migrations/0001_init.sql`](../supabase/migrations/0001_init.sql)
    and run it.
 3. This creates `profiles`, `scans`, `reports`, `chat_messages`, the RLS policies,
    the `handle_new_user` trigger, and the `is_username_available` RPC.
+4. Paste the contents of [`supabase/migrations/0002_authenticated_table_grants.sql`](../supabase/migrations/0002_authenticated_table_grants.sql)
+   and run it as well. It grants the signed-in app role the table privileges it
+   needs while keeping row-level security enabled.
+
+   If the initial migration has already been run on an existing project, run
+   only `0002_authenticated_table_grants.sql` in the SQL Editor to add the
+   missing privileges; do not rerun the initial migration.
 
 ## 4. Configure authentication
 
