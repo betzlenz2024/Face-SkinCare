@@ -2,9 +2,12 @@ import Link from "next/link";
 import {
   ArrowRight,
   CalendarClock,
+  ClipboardList,
   ScanFace,
+  ShieldCheck,
   Sparkles,
   Sun,
+  Ticket,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { Button } from "@/components/ui/button";
@@ -27,9 +30,20 @@ export default async function DashboardPage() {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("full_name, username")
+    .select("full_name, username, is_admin")
     .eq("id", user!.id)
     .maybeSingle();
+
+  // Ang RLS ay nagpapakita ng lahat ng order sa admin, kaya siya lang ang
+  // makakakuha ng totoong bilang dito.
+  let pendingOrders: number | null = null;
+  if (profile?.is_admin) {
+    const { count } = await supabase
+      .from("orders")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "pending");
+    pendingOrders = count ?? 0;
+  }
 
   const { data: latest } = await supabase
     .from("reports")
@@ -83,6 +97,44 @@ export default async function DashboardPage() {
           </Button>
         </Link>
       </div>
+
+      {pendingOrders !== null && (
+        <Card className="flex flex-col gap-4 border-primary/40 bg-primary/5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-primary/15 text-primary">
+              <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wide text-primary">
+                {localized(language, "Admin", "Admin")}
+              </p>
+              <p className="font-display text-lg font-semibold">
+                {pendingOrders === 0
+                  ? localized(language, "No orders waiting", "Walang order na hinihintay")
+                  : localized(
+                      language,
+                      `${pendingOrders} order${pendingOrders === 1 ? "" : "s"} waiting for review`,
+                      `${pendingOrders} order ang hinihintay ang review`,
+                    )}
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/admin/orders">
+              <Button size="sm">
+                <ClipboardList className="h-4 w-4" aria-hidden="true" />
+                {localized(language, "Open orders", "Buksan ang orders")}
+              </Button>
+            </Link>
+            <Link href="/admin/vouchers">
+              <Button size="sm" variant="outline">
+                <Ticket className="h-4 w-4" aria-hidden="true" />
+                {localized(language, "Vouchers", "Mga voucher")}
+              </Button>
+            </Link>
+          </div>
+        </Card>
+      )}
 
       {totalSteps > 0 && (
         <RoutineStreakCard logDates={routineDates} totalSteps={totalSteps} today={today} />
