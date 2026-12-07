@@ -4,6 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { Download, Share } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/components/language-provider";
+import { detectWalletDappBrowser, useIsWalletDappBrowser } from "@/lib/use-wallet-dapp-browser";
 
 type InstallPromptEvent = Event & {
   prompt: () => Promise<void>;
@@ -45,6 +46,7 @@ export function PwaBootstrap() {
   const isEnglish = language === "en";
   const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null);
   const [showIOSHelp, setShowIOSHelp] = useState(false);
+  const isWalletDappBrowser = useIsWalletDappBrowser();
   const isIOS = useSyncExternalStore(subscribeToNothing, getIOSState, serverSnapshot);
   const isInstalled = useSyncExternalStore(
     subscribeToInstallState,
@@ -63,6 +65,10 @@ export function PwaBootstrap() {
 
     const onBeforeInstall = (event: Event) => {
       event.preventDefault();
+      if (detectWalletDappBrowser()) {
+        setInstallPrompt(null);
+        return;
+      }
       setInstallPrompt(event as InstallPromptEvent);
     };
     const onInstalled = () => {
@@ -94,7 +100,7 @@ export function PwaBootstrap() {
     }
   }
 
-  if (isInstalled || (!installPrompt && !isIOS)) return null;
+  if (isWalletDappBrowser || isInstalled || (!installPrompt && !isIOS)) return null;
 
   return (
     <aside className="fixed bottom-4 right-4 z-50 flex max-w-[min(22rem,calc(100vw-2rem))] flex-col items-end gap-2">
