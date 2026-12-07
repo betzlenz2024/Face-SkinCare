@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
+import { AdminOrderAlerts } from "@/components/admin-order-alerts";
 import { useLanguage } from "@/components/language-provider";
 import { localized } from "@/lib/language";
 
@@ -116,6 +117,10 @@ export default function AdminOrdersPage() {
           {localized(language, "Check the GCash reference before approving.", "Tiyakin ang GCash reference bago aprubahan.")}
         </p>
       </div>
+
+      <Card>
+        <AdminOrderAlerts />
+      </Card>
 
       {error && <Card className="bg-destructive/10 text-sm text-destructive">{error}</Card>}
 

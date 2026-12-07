@@ -4,15 +4,24 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  LayoutDashboard, LineChart, Menu, MessageCircle, ScanFace, Settings,
+  ClipboardList, LayoutDashboard, LineChart, Menu, MessageCircle, ScanFace, Settings,
   Sparkles, Sun, Ticket, User, Wallet, X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/components/language-provider";
 import { LanguageSelector } from "@/components/language-selector";
 import { localized } from "@/lib/language";
+import { createClient } from "@/lib/supabase/client";
 
-const items = [
+type NavItem = {
+  href: string;
+  en: string;
+  fil: string;
+  icon: typeof LayoutDashboard;
+  badge?: number;
+};
+
+const items: NavItem[] = [
   { href: "/dashboard", en: "Dashboard", fil: "Pangunahing Pahina", icon: LayoutDashboard },
   { href: "/scan", en: "Face scan", fil: "Kunan ng Larawan ang Mukha", icon: ScanFace },
   { href: "/analysis", en: "Skin analysis", fil: "Pagsusuri sa Balat", icon: Sparkles },
@@ -31,6 +40,7 @@ export function AppNav({ variant = "sidebar" }: AppNavProps) {
   const pathname = usePathname();
   const { language } = useLanguage();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [pendingOrders, setPendingOrders] = useState<number | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const isMobileMenu = variant === "mobile-menu";
@@ -54,7 +64,43 @@ export function AppNav({ variant = "sidebar" }: AppNavProps) {
     };
   }, [isMobileMenu, menuOpen]);
 
-  const links = items.map((item) => {
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const supabase = createClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) return;
+
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("is_admin")
+        .eq("id", user.id)
+        .maybeSingle();
+      if (!profile?.is_admin) return;
+
+      const { count } = await supabase
+        .from("orders")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "pending");
+      if (!cancelled) setPendingOrders(count ?? 0);
+    })().catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const visibleItems: NavItem[] =
+    pendingOrders === null
+      ? items
+      : [
+          ...items,
+          { href: "/admin/orders", en: "Orders", fil: "Mga Order", icon: ClipboardList, badge: pendingOrders },
+          { href: "/admin/vouchers", en: "Vouchers", fil: "Mga Voucher", icon: Ticket },
+        ];
+
+  const links = visibleItems.map((item) => {
     const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
     return (
       <Link
@@ -68,7 +114,10 @@ export function AppNav({ variant = "sidebar" }: AppNavProps) {
         )}
       >
         <item.icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-        {localized(language, item.en, item.fil)}
+        <span className="flex-1">{localized(language, item.en, item.fil)}</span>
+        {item.badge !== undefined && item.badge > 0 && (
+          <span className="rounded-full bg-destructive px-2 py-0.5 text-xs font-semibold text-white">{item.badge}</span>
+        )}
       </Link>
     );
   });
