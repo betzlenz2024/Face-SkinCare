@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { AdminOrderAlerts } from "@/components/admin-order-alerts";
+import { PushTestButton } from "@/components/push-test-button";
 import { useLanguage } from "@/components/language-provider";
 import { localized } from "@/lib/language";
 
@@ -82,6 +83,19 @@ export default function AdminOrdersPage() {
     else setError(body.error ?? "proof unavailable");
   }
 
+  /** Best-effort: hindi dapat ma-block ang review kung pumalya ang push. */
+  async function notifyBuyer(orderId: number) {
+    try {
+      await fetch("/api/push/order-status", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId }),
+      });
+    } catch {
+      /* ignore */
+    }
+  }
+
   async function approve(orderId: number) {
     setBusyId(orderId);
     setError(null);
@@ -91,6 +105,7 @@ export default function AdminOrdersPage() {
     const result = data as { ok: boolean; reason?: string };
     if (!result?.ok) return setError(result?.reason ?? "failed");
     setOrders((prev) => prev.filter((order) => order.id !== orderId));
+    void notifyBuyer(orderId);
   }
 
   async function decline(orderId: number) {
@@ -105,6 +120,7 @@ export default function AdminOrdersPage() {
     const result = data as { ok: boolean; reason?: string };
     if (!result?.ok) return setError(result?.reason ?? "failed");
     setOrders((prev) => prev.filter((order) => order.id !== orderId));
+    void notifyBuyer(orderId);
     setDeclining(null);
     setReason("");
   }
@@ -118,8 +134,9 @@ export default function AdminOrdersPage() {
         </p>
       </div>
 
-      <Card>
+      <Card className="space-y-4">
         <AdminOrderAlerts />
+        <PushTestButton />
       </Card>
 
       {error && <Card className="bg-destructive/10 text-sm text-destructive">{error}</Card>}
@@ -145,7 +162,7 @@ export default function AdminOrdersPage() {
               </div>
               <div className="text-right text-sm">
                 <p className="font-semibold">
-                  ₱{order.price_php} → {order.credits} scan
+                  ₱{order.price_php} → {order.credits} credits
                 </p>
                 <p className="font-mono text-xs text-muted-foreground">ref {order.gcash_ref}</p>
               </div>
