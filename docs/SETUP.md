@@ -102,19 +102,35 @@
     c. On your phone, open `/admin/orders` and tap **Notify me of new orders**.
        The admin nav shows an **Orders** link with a red badge for pending orders.
 
-12. Paste and run [`supabase/migrations/0010_two_free_scans.sql`](../supabase/migrations/0010_two_free_scans.sql).
-    Bagong signup na lang ang makakakuha ng **2 libreng scan** (dating 5). Hindi
-    binabago ang balanse ng mga existing na user — nanatili ang natanggap nila.
-
-    Kapag naubos ang credit, ang scan page ay may **"Bumili ng scan credit"**
-    na button papuntang `/buy`. Ang chat ay **5 libreng tanong kada araw**.
-
     Kapag may bagong order, may push ka agad:
 
     ```
     Bagong order #42
-    ₱50 → 10 scan · juan
+    ₱50 → 10 credits · juan
     ```
+
+12. Paste and run [`supabase/migrations/0010_two_free_scans.sql`](../supabase/migrations/0010_two_free_scans.sql).
+    Bagong signup na lang ang makakakuha ng **2 libreng scan** (dating 5). Hindi
+    binabago ang balanse ng mga existing na user — nanatili ang natanggap nila.
+
+    Kapag naubos ang credit, ang scan page ay may **"Bumili ng credits"**
+    na button papuntang `/buy`. Ang chat ay **5 libreng tanong kada araw**.
+
+13. Paste and run [`supabase/migrations/0011_payment_proofs_bucket.sql`](../supabase/migrations/0011_payment_proofs_bucket.sql).
+    Inaayos nito ang storage bucket para sa proof of payment:
+
+    | Setting | Value |
+    |---|---|
+    | Bucket | `payment-proofs` |
+    | Public | **hindi** — signed URL (300s) ang gamit ng admin |
+    | Size limit | 5 MB |
+    | Upload | sariling folder lang (`<user_id>/<random>.jpg`) |
+
+    Idempotent ito, kaya ligtas i-run kahit na-run na ang `0008`.
+
+    **Kung nabibigo ang upload** na may mensaheng "Payment storage is not set up
+    yet" o "The upload was blocked", hindi ito na-run. Patakbuhin ito, tapos
+    i-refresh ang `/buy`.
 
 ## 4. Configure authentication
 
@@ -259,4 +275,6 @@ is only sent when that period has no check-in yet for the day.
 | Signup says username taken | Usernames are unique (case-insensitive). Pick another. |
 | "Invalid API key" from Supabase | Re-copy the anon key; ensure no trailing spaces. |
 | Analysis times out | Fewer/smaller images, or move to a worker on Railway. |
+| "The proof could not be uploaded" / "Payment storage is not set up yet" | Run `supabase/migrations/0011_payment_proofs_bucket.sql`, then refresh `/buy`. |
+| "The upload was blocked. Please sign out, sign in again" | Expired session, or the `proofs_upload_own` policy is missing — run `0011`. |
 | Confirmation email links to `localhost` | The Site URL is still `localhost` and/or the deployed origin is missing from Redirect URLs, so Supabase discarded the app's `redirect_to`. Fix both in Authentication → URL Configuration, then resend. |
