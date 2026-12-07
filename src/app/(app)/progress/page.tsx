@@ -6,6 +6,7 @@ import { Badge, SeverityBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ProgressInsights } from "@/components/progress-insights";
 import { AdherenceCard } from "@/components/adherence-card";
+import { ScanAdherenceCard } from "@/components/scan-adherence-card";
 import { addDays, appDateString } from "@/lib/routine";
 import { formatDate } from "@/lib/utils";
 import type { SkinReportData } from "@/lib/types";
@@ -68,7 +69,14 @@ export default async function ProgressPage() {
       </header>
 
       {expectedSteps > 0 && (
-        <AdherenceCard logs={routineLogs ?? []} expectedSteps={expectedSteps} today={today} />
+        <>
+          <AdherenceCard logs={routineLogs ?? []} expectedSteps={expectedSteps} today={today} />
+          <ScanAdherenceCard
+            reports={progressReports}
+            logs={routineLogs ?? []}
+            expectedSteps={expectedSteps}
+          />
+        </>
       )}
 
       <ProgressInsights reports={progressReports} language={language} />
