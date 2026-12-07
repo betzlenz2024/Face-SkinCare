@@ -36,6 +36,10 @@
    It creates the daily routine check-in table behind the streak and adherence views.
 7. Paste and run [`supabase/migrations/0005_push_subscriptions.sql`](../supabase/migrations/0005_push_subscriptions.sql).
    It stores browser push subscriptions for routine reminders.
+8. Paste and run [`supabase/migrations/0006_push_reminder_dedupe.sql`](../supabase/migrations/0006_push_reminder_dedupe.sql).
+   It adds the send marker that keeps the cron from notifying the same person
+   twice when Vercel retries a slow run. Without it the cron still works, but a
+   retry can deliver duplicate reminders.
 
 ## 4. Configure authentication
 
