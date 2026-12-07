@@ -4,6 +4,7 @@ import { formatDate } from "@/lib/utils";
 import type { Severity, SkinCharacteristic, SkinReportData } from "@/lib/types";
 import type { Language } from "@/lib/language";
 import { localized } from "@/lib/language";
+import { canonicalCharacteristic, characteristicLabel } from "@/lib/skin-terms";
 
 type ProgressReport = {
   id: string;
@@ -26,12 +27,8 @@ function severityLabel(severity: Severity, language: Language) {
 
 const lineColors = ["#17483d", "#8a5a24", "#8b5368", "#486d8a"];
 
-function normalizeName(name: string) {
-  return name.trim().toLocaleLowerCase("fil-PH").replace(/\s+/g, " ");
-}
-
 function indexCharacteristics(items: SkinCharacteristic[] = []) {
-  return new Map(items.map((item) => [normalizeName(item.name), item]));
+  return new Map(items.map((item) => [canonicalCharacteristic(item.name), item]));
 }
 
 function compareText(current: SkinCharacteristic | undefined, previous: SkinCharacteristic | undefined, language: Language) {
@@ -45,22 +42,23 @@ function compareText(current: SkinCharacteristic | undefined, previous: SkinChar
   return localized(language, "Same estimate", "Magkapareho ang pagtataya");
 }
 
-function comparisonPairs(current: SkinReportData, previous: SkinReportData) {
+function comparisonPairs(current: SkinReportData, previous: SkinReportData, language: Language) {
   const latest = indexCharacteristics(current.characteristics ?? []);
   const earlier = indexCharacteristics(previous.characteristics ?? []);
   const names = new Map<string, string>();
 
   for (const item of current.characteristics ?? []) {
-    names.set(normalizeName(item.name), item.name);
+    names.set(canonicalCharacteristic(item.name), item.name);
   }
   for (const item of previous.characteristics ?? []) {
-    if (!names.has(normalizeName(item.name))) {
-      names.set(normalizeName(item.name), item.name);
+    if (!names.has(canonicalCharacteristic(item.name))) {
+      names.set(canonicalCharacteristic(item.name), item.name);
     }
   }
 
-  return [...names.entries()].map(([key, name]) => ({
-    name,
+  return [...names.keys()].map((key) => ({
+    key,
+    name: characteristicLabel(key, language),
     current: latest.get(key),
     previous: earlier.get(key),
   }));
@@ -80,7 +78,7 @@ function ComparisonCard({ reports, language }: { reports: ProgressReport[]; lang
 
   const latest = reports[0];
   const previous = reports[1];
-  const pairs = comparisonPairs(latest.data, previous.data);
+  const pairs = comparisonPairs(latest.data, previous.data, language);
 
   return (
     <Card className="p-5 sm:p-6">
@@ -96,8 +94,8 @@ function ComparisonCard({ reports, language }: { reports: ProgressReport[]; lang
 
       {pairs.length ? (
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          {pairs.map(({ name, current, previous: earlier }) => (
-            <div key={normalizeName(name)} className="rounded-xl border border-border bg-background/80 p-4">
+          {pairs.map(({ key, name, current, previous: earlier }) => (
+            <div key={key} className="rounded-xl border border-border bg-background/80 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="font-medium capitalize">{name}</h3>
                 <span className="rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground">
@@ -128,16 +126,16 @@ function ComparisonCard({ reports, language }: { reports: ProgressReport[]; lang
   );
 }
 
-function chartSeries(reports: ProgressReport[]) {
+function chartSeries(reports: ProgressReport[], language: Language) {
   const counts = new Map<string, { name: string; count: number }>();
   for (const report of reports) {
     const seen = new Set<string>();
     for (const item of report.data.characteristics ?? []) {
-      const key = normalizeName(item.name);
+      const key = canonicalCharacteristic(item.name);
       if (seen.has(key)) continue;
       seen.add(key);
       const current = counts.get(key);
-      counts.set(key, { name: current?.name ?? item.name, count: (current?.count ?? 0) + 1 });
+      counts.set(key, { name: characteristicLabel(key, language), count: (current?.count ?? 0) + 1 });
     }
   }
 
@@ -150,14 +148,14 @@ function chartSeries(reports: ProgressReport[]) {
     key,
     name: item.name,
     values: reports.map((report) =>
-      (report.data.characteristics ?? []).find((c) => normalizeName(c.name) === key),
+      (report.data.characteristics ?? []).find((c) => canonicalCharacteristic(c.name) === key),
     ),
   }));
 }
 
 function SeverityTimelineChart({ reports, language }: { reports: ProgressReport[]; language: Language }) {
   const chronological = [...reports].reverse();
-  const series = chartSeries(chronological);
+  const series = chartSeries(chronological, language);
 
   return (
     <Card className="p-5 sm:p-6">

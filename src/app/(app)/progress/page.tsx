@@ -12,6 +12,7 @@ import { formatDate } from "@/lib/utils";
 import type { SkinReportData } from "@/lib/types";
 import { getLanguage } from "@/lib/language-server";
 import { localized } from "@/lib/language";
+import { characteristicLabel } from "@/lib/skin-terms";
 
 export default async function ProgressPage() {
   const language = await getLanguage();
@@ -117,7 +118,7 @@ export default async function ProgressPage() {
                     <div className="mt-3 flex flex-wrap gap-1.5">
                       {report.data.characteristics.slice(0, 5).map((item, itemIndex) => (
                         <span key={`${item.name}-${itemIndex}`} className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/60 px-2.5 py-1 text-xs">
-                          <span className="capitalize">{item.name}</span>
+                          <span>{characteristicLabel(item.name, language)}</span>
                           <SeverityBadge severity={item.severity} language={language} />
                         </span>
                       ))}

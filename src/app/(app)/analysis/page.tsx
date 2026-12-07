@@ -8,6 +8,7 @@ import { formatDate } from "@/lib/utils";
 import type { SkinReportData } from "@/lib/types";
 import { getLanguage } from "@/lib/language-server";
 import { localized } from "@/lib/language";
+import { characteristicLabel } from "@/lib/skin-terms";
 
 export default async function AnalysisPage({
   searchParams,
@@ -93,7 +94,7 @@ export default async function AnalysisPage({
           <div className="mt-4 flex flex-wrap gap-2" aria-label={localized(language, "Some detected characteristics", "Ilang nakitang katangian")}>
             {characteristics.slice(0, 3).map((item) => (
               <span key={item.name} className="inline-flex items-center gap-2 rounded-full border border-border/80 bg-card px-3 py-1.5 text-sm">
-                <span className="capitalize">{item.name}</span>
+                <span>{characteristicLabel(item.name, language)}</span>
                 <SeverityBadge severity={item.severity} language={language} />
               </span>
             ))}
@@ -117,7 +118,7 @@ export default async function AnalysisPage({
               return (
               <details key={item.name} className="group rounded-2xl border border-border bg-card p-4 shadow-sm">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 [&::-webkit-details-marker]:hidden">
-                  <span className="min-w-0 truncate font-medium capitalize">{item.name}</span>
+                  <span className="min-w-0 truncate font-medium">{characteristicLabel(item.name, language)}</span>
                   <span className="flex shrink-0 items-center gap-2">
                     <SeverityBadge severity={item.severity} language={language} />
                     <ChevronDown className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180" />
@@ -128,7 +129,7 @@ export default async function AnalysisPage({
                     <span>{localized(language, "Confidence level", "Antas ng katiyakan")}</span>
                     <span>{confidencePercent}%</span>
                   </div>
-                  <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-muted" role="meter" aria-label={localized(language, `Confidence level for ${item.name}`, `Antas ng katiyakan para sa ${item.name}`)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={confidencePercent}>
+                  <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-muted" role="meter" aria-label={localized(language, `Confidence level for ${characteristicLabel(item.name, "en")}`, `Antas ng katiyakan para sa ${characteristicLabel(item.name, "fil")}`)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={confidencePercent}>
                     <div className="h-full rounded-full bg-primary/70" style={{ width: `${confidencePercent}%` }} />
                   </div>
                   <p className="mt-2 text-xs text-muted-foreground">{localized(language, "This level is an AI estimate, not a measure of medical certainty.", "Tantiya lamang ng AI ang antas na ito, hindi sukatan ng medikal na katiyakan.")}</p>
