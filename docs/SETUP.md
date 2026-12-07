@@ -74,6 +74,41 @@
     NEXT_PUBLIC_GCASH_NAME=Juan Dela Cruz
     ```
 
+11. Paste and run [`supabase/migrations/0009_order_alerts.sql`](../supabase/migrations/0009_order_alerts.sql).
+    It adds `order_alerts` to `push_subscriptions` and grants `service_role`
+    read access to `profiles` and `orders`.
+
+    Then wire the **push alert for new orders** — this is how you find out an
+    order arrived without opening the dashboard:
+
+    a. Add the webhook secret to Vercel:
+
+    ```
+    ORDER_WEBHOOK_SECRET=<mahabang random na string>
+    ```
+
+    b. In Supabase: **Database → Webhooks → Create a new hook**
+
+    | Field | Value |
+    |---|---|
+    | Name | `order-alerts` |
+    | Table | `public.orders` |
+    | Events | `Insert` |
+    | Type | HTTP Request |
+    | Method | `POST` |
+    | URL | `https://<your-app>/api/push/order` |
+    | HTTP Headers | `Authorization: Bearer <ORDER_WEBHOOK_SECRET>` |
+
+    c. On your phone, open `/admin/orders` and tap **Notify me of new orders**.
+       The admin nav shows an **Orders** link with a red badge for pending orders.
+
+    Kapag may bagong order, may push ka agad:
+
+    ```
+    Bagong order #42
+    ₱50 → 10 scan · juan
+    ```
+
 ## 4. Configure authentication
 
 - **Authentication → Providers → Email**: enable email/password.

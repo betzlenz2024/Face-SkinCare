@@ -5,42 +5,12 @@ import { Bell, BellOff, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
 import { useLanguage } from "@/components/language-provider";
-import { localized, type Language } from "@/lib/language";
+import { localized } from "@/lib/language";
+import { saveSubscriptionRow, urlBase64ToUint8Array } from "@/lib/push-client";
 
 const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
 
 type Status = "loading" | "unsupported" | "denied" | "off" | "on" | "saving";
-
-function urlBase64ToUint8Array(base64String: string) {
-  const padded = base64String.padEnd(base64String.length + ((4 - (base64String.length % 4)) % 4), "=");
-  const base64 = padded.replace(/-/g, "+").replace(/_/g, "/");
-  const raw = atob(base64);
-  const bytes = new Uint8Array(raw.length);
-  for (let index = 0; index < raw.length; index += 1) bytes[index] = raw.charCodeAt(index);
-  return bytes;
-}
-
-async function saveSubscriptionRow(
-  client: ReturnType<typeof createClient>,
-  subscription: PushSubscription,
-  language: Language,
-) {
-  const { data: { user } } = await client.auth.getUser();
-  if (!user) throw new Error("no session");
-
-  const json = subscription.toJSON();
-  const { error } = await client.from("push_subscriptions").upsert(
-    {
-      user_id: user.id,
-      endpoint: json.endpoint,
-      p256dh: json.keys?.p256dh,
-      auth: json.keys?.auth,
-      language,
-    },
-    { onConflict: "endpoint" },
-  );
-  if (error) throw error;
-}
 
 export function NotificationToggle() {
   const { language } = useLanguage();
