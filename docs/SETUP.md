@@ -128,7 +128,17 @@ the serverless function (e.g., a queue-based pipeline). Not required for the MVP
 This is optional. If the variables below are missing, the feature stays off
 silently and Settings shows no reminder controls.
 
-1. Generate a VAPID key pair:
+1. Generate a VAPID key pair. The easiest way is the script in this repo:
+
+   ```bash
+   bash scripts/setup-push-reminders.sh
+   ```
+
+   It writes `.env.vapid` (gitignored, mode 600) with all five values below.
+   Add `--vercel` to push them to the Vercel production environment, and
+   `--test https://your-app.vercel.app` to call the reminder route once.
+
+   Or do it by hand:
 
    ```bash
    npx web-push generate-vapid-keys
