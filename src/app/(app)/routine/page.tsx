@@ -1,8 +1,9 @@
 import Link from "next/link";
-import { Moon, ScanFace, Sun } from "lucide-react";
+import { ScanFace, Sun } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { RoutineTabs } from "@/components/routine-tabs";
 import type { SkinReportData } from "@/lib/types";
 
 export default async function RoutinePage() {
@@ -36,70 +37,49 @@ export default async function RoutinePage() {
   }
 
   const data = report.data as SkinReportData;
+  const recommendations = data.recommendations ?? [];
 
   return (
-    <div className="space-y-6">
-      <div>
+    <div className="space-y-5">
+      <header>
         <h1 className="font-display text-3xl font-semibold">Rutin sa pangangalaga ng balat</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Personalized from your latest analysis. Introduce one new product at a
-          time.
+          Batay sa pinakabagong pagsusuri. Magdagdag lamang ng isang bagong produkto sa bawat pagkakataon.
         </p>
-      </div>
+      </header>
 
-      <div className="grid gap-6 md:grid-cols-2">
-        <Card>
-          <div className="flex items-center gap-2">
-            <Sun className="h-5 w-5 text-highlight" />
-            <h2 className="font-display text-xl font-semibold">Umaga</h2>
-          </div>
-          <ol className="mt-4 space-y-3">
-            {data.morning_routine?.map((step, i) => (
-              <li key={i} className="flex gap-3 text-sm">
-                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
-                  {i + 1}
-                </span>
-                <span>{step}</span>
-              </li>
-            ))}
-          </ol>
-        </Card>
+      <Card>
+        <h2 className="mb-1 font-display text-xl font-semibold">Mga hakbang sa iyong rutin</h2>
+        <p className="mb-4 text-sm text-muted-foreground">Piliin ang Umaga o Gabi para makita ang mga mungkahing hakbang.</p>
+        <RoutineTabs
+          morning={data.morning_routine ?? []}
+          evening={data.evening_routine ?? []}
+        />
+      </Card>
 
-        <Card>
-          <div className="flex items-center gap-2">
-            <Moon className="h-5 w-5 text-primary" />
-            <h2 className="font-display text-xl font-semibold">Gabi</h2>
-          </div>
-          <ol className="mt-4 space-y-3">
-            {data.evening_routine?.map((step, i) => (
-              <li key={i} className="flex gap-3 text-sm">
-                <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
-                  {i + 1}
-                </span>
-                <span>{step}</span>
-              </li>
-            ))}
-          </ol>
-        </Card>
-      </div>
-
-      {data.recommendations?.length > 0 && (
-        <Card>
-          <h2 className="font-display text-lg font-semibold">Bakit ito ang mga sangkap</h2>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            {data.recommendations.map((r, i) => (
-              <div key={i} className="rounded-xl border border-border bg-muted/40 p-3">
-                <p className="text-sm font-semibold capitalize">{r.ingredient}</p>
-                <p className="mt-1 text-sm text-muted-foreground">{r.why}</p>
-              </div>
+      {recommendations.length > 0 && (
+        <section>
+          <h2 className="mb-3 font-display text-lg font-semibold">Mga mungkahing sangkap</h2>
+          <div className="space-y-2">
+            {recommendations.map((recommendation, index) => (
+              <details key={`${recommendation.ingredient}-${index}`} className="group rounded-2xl border border-border bg-card px-4 py-3 shadow-sm">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-semibold capitalize focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 [&::-webkit-details-marker]:hidden">
+                  <span>{recommendation.ingredient}</span>
+                  <span className="text-xs font-normal text-muted-foreground group-open:hidden">Pindutin para sa paliwanag</span>
+                  <span className="hidden text-xs font-normal text-muted-foreground group-open:inline">Itago ang paliwanag</span>
+                </summary>
+                <p className="mt-3 border-t border-border pt-3 text-sm leading-relaxed text-muted-foreground">
+                  {recommendation.why}
+                </p>
+              </details>
             ))}
           </div>
-        </Card>
+        </section>
       )}
 
-      <Card className="bg-secondary/10">
+      <Card className="bg-secondary/10 p-5">
         <h2 className="font-display text-lg font-semibold">Paalala sa banayad na pangangalaga</h2>
-        <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
+        <ul className="mt-2 space-y-2 text-sm text-muted-foreground">
           <li>• Subukan muna ang bagong produkto sa loob ng braso at maghintay ng 24–48 oras.</li>
           <li>• Isa-isang ipakilala ang mga aktibong sangkap; huwag gumamit ng marami nang sabay-sabay.</li>
           <li>• Itigil ang paggamit ng anumang nagdudulot ng hapdi, paso, o pantal.</li>
