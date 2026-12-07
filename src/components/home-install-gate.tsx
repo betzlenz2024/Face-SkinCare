@@ -5,6 +5,7 @@ import Image from "next/image";
 import { CheckCircle2, Download, LoaderCircle, Share, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/components/language-provider";
+import { useStandalone } from "@/lib/use-standalone";
 
 type InstallPromptEvent = Event & {
   prompt: () => Promise<void>;
@@ -27,27 +28,8 @@ type InstallStatus =
 // the button never claims "installed" while the device is still working.
 const MIN_INSTALL_MS = 20_000;
 
-const standaloneQuery = "(display-mode: standalone)";
 const serverSnapshot = () => false;
 const subscribeToNothing = () => () => {};
-
-function subscribeToInstallState(onChange: () => void) {
-  const mediaQuery = window.matchMedia(standaloneQuery);
-  mediaQuery.addEventListener("change", onChange);
-  window.addEventListener("appinstalled", onChange);
-  return () => {
-    mediaQuery.removeEventListener("change", onChange);
-    window.removeEventListener("appinstalled", onChange);
-  };
-}
-
-function getInstallState() {
-  return (
-    window.matchMedia(standaloneQuery).matches ||
-    ("standalone" in window.navigator &&
-      Boolean((window.navigator as Navigator & { standalone?: boolean }).standalone))
-  );
-}
 
 function getIOSState() {
   const { userAgent, platform, maxTouchPoints } = window.navigator;
@@ -69,11 +51,7 @@ export function HomeInstallGate({ children }: { children: React.ReactNode }) {
   const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isIOS = useSyncExternalStore(subscribeToNothing, getIOSState, serverSnapshot);
   const isAndroid = useSyncExternalStore(subscribeToNothing, getAndroidState, serverSnapshot);
-  const isInstalled = useSyncExternalStore(
-    subscribeToInstallState,
-    getInstallState,
-    serverSnapshot,
-  );
+  const isInstalled = useStandalone();
 
   // Dito nagtatapos ang progress: "installed" kung kinumpirma ng browser,
   // "unconfirmed" kung hindi — pero hindi bago matapos ang MIN_INSTALL_MS.
