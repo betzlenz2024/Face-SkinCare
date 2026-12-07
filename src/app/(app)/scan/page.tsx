@@ -286,7 +286,7 @@ export default function ScanPage() {
                 {errorCode === "no_credits" ? (
                   <Link href="/buy" className="mt-5 inline-block">
                     <Button size="lg">
-                      <Wallet className="h-4 w-4" /> {localized(language, "Buy scan credits", "Bumili ng scan credit")}
+                      <Wallet className="h-4 w-4" /> {localized(language, "Buy credits", "Bumili ng credits")}
                     </Button>
                   </Link>
                 ) : (

@@ -143,7 +143,7 @@ export async function POST(request: Request) {
   if (limitError) {
     console.error("scan credit claim error:", limitError);
     return NextResponse.json(
-      { error: english ? "Scan credits are not configured. Run the Supabase migration 0008_credits_and_orders.sql." : "Hindi pa naka-configure ang scan credits. Patakbuhin ang Supabase migration 0008_credits_and_orders.sql." },
+      { error: english ? "Credits are not configured. Run the Supabase migration 0008_credits_and_orders.sql." : "Hindi pa naka-configure ang credits. Patakbuhin ang Supabase migration 0008_credits_and_orders.sql." },
       { status: 503 },
     );
   }
@@ -154,8 +154,8 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error: english
-            ? "You have no scan credits left. Buy a pack to keep scanning."
-            : "Wala nang natitirang scan credit. Bumili ng pack para makapag-scan muli.",
+            ? "You have no credits left. Buy a pack to keep scanning."
+            : "Wala nang natitirang credits. Bumili ng pack para makapag-scan muli.",
           code: "no_credits",
           balance: 0,
         },
