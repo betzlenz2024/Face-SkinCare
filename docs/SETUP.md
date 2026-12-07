@@ -65,7 +65,7 @@
     update public.profiles set is_admin = true where username = 'your_username';
     ```
 
-    Existing accounts receive 5 trial credits; new signups get them automatically.
+    New signups receive 2 free scan credits automatically (migration `0010`).
 
     Add your GCash details to the environment so `/buy` can show them:
 
@@ -101,6 +101,13 @@
 
     c. On your phone, open `/admin/orders` and tap **Notify me of new orders**.
        The admin nav shows an **Orders** link with a red badge for pending orders.
+
+12. Paste and run [`supabase/migrations/0010_two_free_scans.sql`](../supabase/migrations/0010_two_free_scans.sql).
+    Bagong signup na lang ang makakakuha ng **2 libreng scan** (dating 5). Hindi
+    binabago ang balanse ng mga existing na user — nanatili ang natanggap nila.
+
+    Kapag naubos ang credit, ang scan page ay may **"Bumili ng scan credit"**
+    na button papuntang `/buy`. Ang chat ay **5 libreng tanong kada araw**.
 
     Kapag may bagong order, may push ka agad:
 

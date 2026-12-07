@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import { CheckCircle2, Download, LoaderCircle, Share, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -21,10 +21,11 @@ type InstallStatus =
   | "error";
 
 // `userChoice` resolves the moment the user taps "Install", but the browser
-// then downloads, unpacks and registers the app in the background. Only
-// `appinstalled` (or standalone display mode) means it actually finished, so
-// give the device this long to confirm before we stop claiming progress.
-const INSTALL_CONFIRM_WINDOW_MS = 20_000;
+// then downloads, unpacks and registers the app in the background — and some
+// browsers fire `appinstalled` while that is still running. The progress bar
+// therefore stays up for this long no matter how early the event arrives, so
+// the button never claims "installed" while the device is still working.
+const MIN_INSTALL_MS = 20_000;
 
 const standaloneQuery = "(display-mode: standalone)";
 const serverSnapshot = () => false;
@@ -63,7 +64,9 @@ export function HomeInstallGate({ children }: { children: React.ReactNode }) {
   const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null);
   const [showInstructions, setShowInstructions] = useState(false);
   const [installStatus, setInstallStatus] = useState<InstallStatus>("idle");
-  const confirmTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const installStartedAt = useRef<number | null>(null);
+  const installConfirmed = useRef(false);
+  const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isIOS = useSyncExternalStore(subscribeToNothing, getIOSState, serverSnapshot);
   const isAndroid = useSyncExternalStore(subscribeToNothing, getAndroidState, serverSnapshot);
   const isInstalled = useSyncExternalStore(
@@ -72,15 +75,32 @@ export function HomeInstallGate({ children }: { children: React.ReactNode }) {
     serverSnapshot,
   );
 
+  // Dito nagtatapos ang progress: "installed" kung kinumpirma ng browser,
+  // "unconfirmed" kung hindi — pero hindi bago matapos ang MIN_INSTALL_MS.
+  const settleInstall = useCallback(() => {
+    if (settleTimer.current) clearTimeout(settleTimer.current);
+    const startedAt = installStartedAt.current;
+    const elapsed = startedAt === null ? MIN_INSTALL_MS : Date.now() - startedAt;
+    settleTimer.current = setTimeout(() => {
+      settleTimer.current = null;
+      if (installConfirmed.current) {
+        setInstallStatus("installed");
+      } else {
+        setInstallStatus("unconfirmed");
+        setShowInstructions(true);
+      }
+    }, Math.max(0, MIN_INSTALL_MS - elapsed));
+  }, []);
+
   useEffect(() => {
     const onBeforeInstall = (event: Event) => {
       event.preventDefault();
       setInstallPrompt(event as InstallPromptEvent);
     };
     const onInstalled = () => {
-      if (confirmTimer.current) clearTimeout(confirmTimer.current);
+      installConfirmed.current = true;
       setInstallPrompt(null);
-      setInstallStatus("installed");
+      settleInstall();
     };
 
     window.addEventListener("beforeinstallprompt", onBeforeInstall);
@@ -88,9 +108,9 @@ export function HomeInstallGate({ children }: { children: React.ReactNode }) {
     return () => {
       window.removeEventListener("beforeinstallprompt", onBeforeInstall);
       window.removeEventListener("appinstalled", onInstalled);
-      if (confirmTimer.current) clearTimeout(confirmTimer.current);
+      if (settleTimer.current) clearTimeout(settleTimer.current);
     };
-  }, []);
+  }, [settleInstall]);
 
   async function installApp() {
     if (!installPrompt) {
@@ -98,21 +118,21 @@ export function HomeInstallGate({ children }: { children: React.ReactNode }) {
       return;
     }
 
+    installStartedAt.current = Date.now();
+    installConfirmed.current = false;
     setInstallStatus("waiting");
     try {
       await installPrompt.prompt();
       const choice = await installPrompt.userChoice;
       if (choice.outcome !== "accepted") {
+        installStartedAt.current = null;
         setInstallStatus("dismissed");
         setShowInstructions(true);
         return;
       }
 
       setInstallStatus("installing");
-      confirmTimer.current = setTimeout(() => {
-        setInstallStatus("unconfirmed");
-        setShowInstructions(true);
-      }, INSTALL_CONFIRM_WINDOW_MS);
+      settleInstall();
     } catch (error) {
       console.error(isEnglish ? "Could not start app installation:" : "Hindi naumpisahan ang pag-install ng app:", error);
       setInstallStatus("error");
@@ -205,7 +225,12 @@ export function HomeInstallGate({ children }: { children: React.ReactNode }) {
                       : "Ini-install na ng device ang app sa background. Maaaring tumagal ito ng ilang segundo — hintayin lang at huwag isara ang tab."}
                   </span>
                   <span className="mt-3 block h-1.5 w-full overflow-hidden rounded-full bg-[#e4e0d3]">
-                    <span className="animate-install-sweep block h-full w-1/3 rounded-full bg-[#17483d]" />
+                    <span className="animate-install-progress block h-full w-full origin-left rounded-full bg-[#17483d]" />
+                  </span>
+                  <span className="mt-2 block text-xs text-[#5c6b62]">
+                    {isEnglish
+                      ? "This takes up to 20 seconds. Please don’t close this page."
+                      : "Hanggang 20 segundo ito. Huwag isara ang pahinang ito."}
                   </span>
                 </>
               )}
