@@ -26,11 +26,24 @@
 
 - **Authentication → Providers → Email**: enable email/password.
 - **Authentication → URL Configuration**:
-  - Site URL: `http://localhost:3000` (dev) or your production URL
-  - Redirect URLs: add `http://localhost:3000/auth/callback` and
-    `https://<your-domain>/auth/callback`
+  - **Site URL** — this is the fallback, and it is the value that ends up in the
+    email whenever the requested redirect is not allow-listed. Set it to the
+    deployed origin (`https://<your-app>.vercel.app`), not `localhost`.
+  - **Redirect URLs** — allow-list. Add every origin that may request a
+    redirect, using `/**` to cover the path:
+    - `http://localhost:3000/**` (local dev)
+    - `https://<your-app>.vercel.app/**` (production)
+    - `https://*-<team>.vercel.app/**` (preview deploys, if you test there)
 - Optional: keep "Confirm email" on. The signup flow handles the confirmation
   message and the `/auth/callback` route exchanges the code for a session.
+
+> **The trap.** Supabase does not error when `redirect_to` is not allow-listed —
+> it **silently substitutes the Site URL**. The app sends
+> `${NEXT_PUBLIC_SITE_URL}/auth/callback` (falling back to the browser origin),
+> so if the allow-list only has `localhost`, every confirmation email points at
+> `http://localhost:3000` no matter what the deployed app asked for. Links that
+> already went out keep that address; resend the confirmation after fixing the
+> dashboard (Authentication → Users → pick the user → *Resend*).
 
 ## 5. Environment variables
 
@@ -95,3 +108,4 @@ the serverless function (e.g., a queue-based pipeline). Not required for the MVP
 | Signup says username taken | Usernames are unique (case-insensitive). Pick another. |
 | "Invalid API key" from Supabase | Re-copy the anon key; ensure no trailing spaces. |
 | Analysis times out | Fewer/smaller images, or move to a worker on Railway. |
+| Confirmation email links to `localhost` | The Site URL is still `localhost` and/or the deployed origin is missing from Redirect URLs, so Supabase discarded the app's `redirect_to`. Fix both in Authentication → URL Configuration, then resend. |

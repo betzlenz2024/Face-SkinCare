@@ -29,6 +29,16 @@ const signupSchema = z
       }),
   });
 
+// Supabase only honours a `redirect_to` that is on the project's Redirect
+// URLs allow-list. Anything else is silently replaced by the project's Site
+// URL, so an unlisted host sends the confirmation link somewhere else entirely.
+// On Vercel the browser origin is a per-deploy host, so pin the canonical one
+// when it is configured.
+function confirmUrl(): string {
+  const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/+$/, "");
+  return `${configured || window.location.origin}/auth/callback`;
+}
+
 export function SignupForm() {
   const router = useRouter();
   const supabase = createClient();
@@ -83,7 +93,7 @@ export function SignupForm() {
             full_name: form.fullName,
             age_confirmed: true,
           },
-          emailRedirectTo: `${window.location.origin}/auth/callback`,
+          emailRedirectTo: confirmUrl(),
         },
       });
 
