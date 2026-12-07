@@ -106,7 +106,17 @@ export default function BuyPage() {
 
     if (uploadError) {
       setBusy(false);
-      setError(localized(language, "The proof could not be uploaded. Please try again.", "Hindi na-upload ang proof. Pakisubukan muli."));
+      console.error("proof upload failed:", uploadError);
+      const reason = uploadError.message ?? "";
+      if (/bucket not found/i.test(reason)) {
+        setError(localized(language, "Payment storage is not set up yet. Please contact support.", "Hindi pa naka-set up ang storage ng bayad. Kontakin ang support."));
+      } else if (/row-level security|permission denied|not authorized|invalid signature/i.test(reason)) {
+        setError(localized(language, "The upload was blocked. Please sign out, sign in again, and retry.", "Na-block ang upload. Mag-sign out, mag-sign in muli, at subukan ulit."));
+      } else if (/maximum allowed size|too large|exceeded/i.test(reason)) {
+        setError(localized(language, "The file is too large. Maximum is 5 MB.", "Masyadong malaki ang file. Hanggang 5 MB lang."));
+      } else {
+        setError(localized(language, `The proof could not be uploaded (${reason || "unknown error"}).`, `Hindi na-upload ang proof (${reason || "hindi alam na error"}).`));
+      }
       return;
     }
 
@@ -125,7 +135,8 @@ export default function BuyPage() {
       } else if (orderError.message.includes("duplicate key")) {
         setError(localized(language, "That GCash reference number was already submitted.", "Naisumite na ang GCash reference number na iyon."));
       } else {
-        setError(localized(language, "The order could not be sent. Please try again.", "Hindi naipadala ang order. Pakisubukan muli."));
+        console.error("order insert failed:", orderError);
+        setError(localized(language, `The order could not be sent (${orderError.message || "unknown error"}).`, `Hindi naipadala ang order (${orderError.message || "hindi alam na error"}).`));
       }
       return;
     }
