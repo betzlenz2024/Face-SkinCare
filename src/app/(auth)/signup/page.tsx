@@ -29,16 +29,6 @@ const signupSchema = z
       }),
   });
 
-// Supabase only honours a `redirect_to` that is on the project's Redirect
-// URLs allow-list. Anything else is silently replaced by the project's Site
-// URL, so an unlisted host sends the confirmation link somewhere else entirely.
-// On Vercel the browser origin is a per-deploy host, so pin the canonical one
-// when it is configured.
-function confirmUrl(): string {
-  const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/+$/, "");
-  return `${configured || window.location.origin}/auth/callback`;
-}
-
 export function SignupForm() {
   const router = useRouter();
   const supabase = createClient();
@@ -52,6 +42,8 @@ export function SignupForm() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [awaitingEmailConfirmation, setAwaitingEmailConfirmation] = useState(false);
+  const [emailCode, setEmailCode] = useState("");
 
   function update(key: keyof typeof form, value: string | boolean) {
     setForm((f) => ({ ...f, [key]: value }));
@@ -93,7 +85,6 @@ export function SignupForm() {
             full_name: form.fullName,
             age_confirmed: true,
           },
-          emailRedirectTo: confirmUrl(),
         },
       });
 
@@ -106,15 +97,120 @@ export function SignupForm() {
         router.push("/dashboard");
         router.refresh();
       } else {
-        setMessage(
-          "Malapit na! Tingnan ang iyong email para kumpirmahin ang account, pagkatapos ay mag-log in.",
-        );
+        setAwaitingEmailConfirmation(true);
+        setMessage("Naipadala na ang verification code sa email mo.");
       }
     } catch (err) {
       setErrors({ form: (err as Error).message || "Nagkaroon ng problema" });
     } finally {
       setLoading(false);
     }
+  }
+
+  async function onVerifyEmail(e: React.FormEvent) {
+    e.preventDefault();
+    setErrors({});
+    setMessage(null);
+    const token = emailCode.trim();
+    if (!/^\d{6}$/.test(token)) {
+      setErrors({ code: "Ilagay ang 6-digit code mula sa email mo." });
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const { error } = await supabase.auth.verifyOtp({
+        email: form.email,
+        token,
+        type: "email",
+      });
+      if (error) {
+        setErrors({ code: "Hindi wasto o nag-expire na ang code. Subukan muli o humingi ng bagong code." });
+        return;
+      }
+      router.replace("/dashboard");
+      router.refresh();
+    } catch {
+      setErrors({ code: "Hindi nakumpleto ang pag-verify. Pakisubukan muli." });
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function onResendCode() {
+    setErrors({});
+    setMessage(null);
+    setLoading(true);
+    try {
+      const { error } = await supabase.auth.resend({
+        type: "signup",
+        email: form.email,
+      });
+      if (error) {
+        setErrors({ code: "Hindi naipadala ang bagong code. Maghintay sandali at subukan muli." });
+        return;
+      }
+      setMessage("Naipadala na ang bagong code. Tingnan ang inbox at spam folder.");
+    } catch {
+      setErrors({ code: "Hindi naipadala ang bagong code. Pakisubukan muli." });
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  if (awaitingEmailConfirmation) {
+    return (
+      <div className="card-surface w-full max-w-md p-8">
+        <h1 className="font-display text-2xl font-semibold">Kumpirmahin ang email mo</h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Nagpadala kami ng 6-digit code sa <span className="font-medium text-foreground">{form.email}</span>.
+          Ilagay ito sa ibaba para matapos ang paggawa ng account.
+        </p>
+
+        <form onSubmit={onVerifyEmail} className="mt-6 space-y-4" noValidate>
+          <div>
+            <Label htmlFor="email-code">6-digit verification code</Label>
+            <Input
+              id="email-code"
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              pattern="[0-9]{6}"
+              maxLength={6}
+              value={emailCode}
+              onChange={(e) => setEmailCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+              placeholder="123456"
+              aria-describedby={errors.code ? "email-code-error" : undefined}
+              aria-invalid={Boolean(errors.code)}
+              className="text-center text-xl tracking-[0.4em]"
+            />
+            {errors.code && <p id="email-code-error" className="mt-1 text-xs text-destructive">{errors.code}</p>}
+          </div>
+
+          {message && (
+            <p role="status" className="rounded-lg bg-secondary/30 px-3 py-2 text-sm text-primary">
+              {message}
+            </p>
+          )}
+
+          <Button type="submit" className="w-full" disabled={loading || emailCode.length !== 6}>
+            {loading ? "Tine-verify…" : "Kumpirmahin ang email"}
+          </Button>
+        </form>
+
+        <button
+          type="button"
+          onClick={onResendCode}
+          disabled={loading}
+          className="mt-4 w-full text-center text-sm font-medium text-primary hover:underline disabled:opacity-60"
+        >
+          Magpadala muli ng code
+        </button>
+        <p className="mt-3 text-center text-xs text-muted-foreground">
+          Hindi dumating? Tingnan ang spam folder bago humingi ng panibagong code.
+        </p>
+      </div>
+    );
   }
 
   return (
@@ -215,4 +311,3 @@ export function SignupForm() {
 export default function SignupPage() {
   return <SignupForm />;
 }
-

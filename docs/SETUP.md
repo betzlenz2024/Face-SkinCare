@@ -45,16 +45,15 @@
     - `http://localhost:3000/**` (local dev)
     - `https://<your-app>.vercel.app/**` (production)
     - `https://*-<team>.vercel.app/**` (preview deploys, if you test there)
-- Optional: keep "Confirm email" on. The signup flow handles the confirmation
-  message and the `/auth/callback` route exchanges the code for a session.
+- Keep **Confirm email** enabled. In **Authentication → Email Templates → Confirm signup**,
+  use `{{ .Token }}` in the email body to send a six-digit code. The signup page
+  accepts and verifies that code before sending the user to the dashboard.
+- Keep the production and local origins in the Redirect URLs allow-list for any
+  other auth flows or links that use redirects. The `/auth/callback` route remains
+  available for OAuth/PKCE flows.
 
-> **The trap.** Supabase does not error when `redirect_to` is not allow-listed —
-> it **silently substitutes the Site URL**. The app sends
-> `${NEXT_PUBLIC_SITE_URL}/auth/callback` (falling back to the browser origin),
-> so if the allow-list only has `localhost`, every confirmation email points at
-> `http://localhost:3000` no matter what the deployed app asked for. Links that
-> already went out keep that address; resend the confirmation after fixing the
-> dashboard (Authentication → Users → pick the user → *Resend*).
+> If you switch the Confirm signup template back to a confirmation link, update
+> the app flow as well; the code-entry screen expects the six-digit `{{ .Token }}`.
 
 ## 5. Environment variables
 
@@ -102,7 +101,7 @@ the serverless function (e.g., a queue-based pipeline). Not required for the MVP
 ## 8. Verification checklist
 
 - [ ] Sign up with username, full name, email, password (18+ checked).
-- [ ] Confirm email (if enabled) and log in.
+- [ ] Confirm email by entering the six-digit code from the Confirm signup email.
 - [ ] Session persists on refresh; protected routes redirect to `/login` when logged out.
 - [ ] Camera permission prompt appears on `/scan`; 5 angles are captured.
 - [ ] Analysis returns a report and appears on Dashboard/Analysis.
