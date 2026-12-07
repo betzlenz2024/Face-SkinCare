@@ -10,7 +10,7 @@ import { Input, Label, FieldError } from "@/components/ui/input";
 import { useLanguage } from "@/components/language-provider";
 import { localized } from "@/lib/language";
 
-export function SignupForm() {
+export function SignupForm({ onSwitchToLogin }: { onSwitchToLogin?: () => void } = {}) {
   const { language } = useLanguage();
   const t = (english: string, filipino: string) => localized(language, english, filipino);
   const router = useRouter();
@@ -109,7 +109,13 @@ export function SignupForm() {
         {message && <p className="rounded-lg bg-secondary/30 px-3 py-2 text-sm text-primary">{message}</p>}
         <Button type="submit" className="w-full" disabled={loading}>{loading ? t("Creating account…", "Ginagawa ang account…") : t("Create an account", "Gumawa ng account")}</Button>
       </form>
-      <p className="mt-6 text-center text-sm text-muted-foreground">{t("Already have an account?", "May account ka na ba?")} {" "}<Link href="/login" className="font-medium text-primary hover:underline">{t("Log in", "Mag-log in")}</Link></p>
+      <p className="mt-6 text-center text-sm text-muted-foreground">{t("Already have an account?", "May account ka na ba?")} {" "}
+        {onSwitchToLogin ? (
+          <button type="button" onClick={onSwitchToLogin} className="font-medium text-primary hover:underline">{t("Log in", "Mag-log in")}</button>
+        ) : (
+          <Link href="/login" className="font-medium text-primary hover:underline">{t("Log in", "Mag-log in")}</Link>
+        )}
+      </p>
     </div>
   );
 }
