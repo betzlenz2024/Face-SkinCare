@@ -5,36 +5,36 @@ export interface ScanStep {
   durationMs: number;
 }
 
-/** Guided 30-second multi-angle scan (5 angles). */
+/** May gabay na 30-segundong pagkuha ng larawan mula sa limang anggulo. */
 export const SCAN_STEPS: ScanStep[] = [
   {
     id: "front",
-    label: "Front",
-    instruction: "Look directly at the camera and keep your full face in view.",
+    label: "Harap",
+    instruction: "Tumingin nang diretso sa kamera at tiyaking kita ang buong mukha.",
     durationMs: 10000,
   },
   {
     id: "left",
-    label: "Left",
-    instruction: "Slowly turn your head to the left.",
+    label: "Kaliwa",
+    instruction: "Dahan-dahang ipihit ang ulo pakaliwa.",
     durationMs: 5000,
   },
   {
     id: "right",
-    label: "Right",
-    instruction: "Slowly turn your head to the right.",
+    label: "Kanan",
+    instruction: "Dahan-dahang ipihit ang ulo pakanan.",
     durationMs: 5000,
   },
   {
     id: "upper",
-    label: "Upper",
-    instruction: "Slightly raise your chin to show the upper face.",
+    label: "Itaas",
+    instruction: "Bahagyang itaas ang baba para makita ang itaas na bahagi ng mukha.",
     durationMs: 5000,
   },
   {
     id: "lower",
-    label: "Lower",
-    instruction: "Slightly lower your chin to show the lower face.",
+    label: "Ibaba",
+    instruction: "Bahagyang ibaba ang baba para makita ang ibabang bahagi ng mukha.",
     durationMs: 5000,
   },
 ];

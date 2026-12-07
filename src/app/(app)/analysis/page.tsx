@@ -36,14 +36,14 @@ export default async function AnalysisPage({
           <Sparkles className="h-8 w-8" />
         </div>
         <h1 className="mt-4 font-display text-2xl font-semibold">
-          No analysis yet
+          Wala pang pagsusuri
         </h1>
         <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-          Complete a guided scan to receive your first visual skin analysis.
+          Kumpletuhin ang pagkuha ng larawang may gabay para matanggap ang unang biswal na pagsusuri sa iyong balat.
         </p>
         <Link href="/scan" className="mt-6 inline-block">
           <Button size="lg">
-            <ScanFace className="h-4 w-4" /> Scan my face
+            <ScanFace className="h-4 w-4" /> Kunan ng larawan ang mukha
           </Button>
         </Link>
       </Card>
@@ -56,19 +56,19 @@ export default async function AnalysisPage({
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div>
-          <h1 className="font-display text-3xl font-semibold">My skin analysis</h1>
+          <h1 className="font-display text-3xl font-semibold">Pagsusuri sa aking balat</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Scanned on {formatDate(report.created_at)}
+            Kinuhaan ng larawan noong {formatDate(report.created_at)}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {data.skin_type_guess && <Badge>{data.skin_type_guess}</Badge>}
-          {report.model && <Badge>Model: {report.model}</Badge>}
+          {report.model && <Badge>Modelo: {report.model}</Badge>}
         </div>
       </div>
 
       <Card>
-        <h2 className="font-display text-lg font-semibold">Overview</h2>
+        <h2 className="font-display text-lg font-semibold">Pangkalahatang-ideya</h2>
         <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
           {data.overall_summary}
         </p>
@@ -76,7 +76,7 @@ export default async function AnalysisPage({
 
       <div>
         <h2 className="mb-3 font-display text-xl font-semibold">
-          Visible characteristics
+          Mga nakikitang katangian
         </h2>
         <div className="grid gap-3 sm:grid-cols-2">
           {data.characteristics?.map((c) => (
@@ -87,7 +87,7 @@ export default async function AnalysisPage({
               </div>
               <div className="mt-3">
                 <div className="flex items-center justify-between text-xs text-muted-foreground">
-                  <span>Confidence</span>
+                  <span>Antas ng katiyakan</span>
                   <span>{Math.round((c.confidence ?? 0) * 100)}%</span>
                 </div>
                 <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-muted">
@@ -107,7 +107,7 @@ export default async function AnalysisPage({
       {data.areas?.length > 0 && (
         <div>
           <h2 className="mb-3 font-display text-xl font-semibold">
-            Observations by area
+            Mga obserbasyon sa bawat bahagi
           </h2>
           <div className="grid gap-3 sm:grid-cols-2">
             {data.areas.map((a, i) => (
@@ -129,7 +129,7 @@ export default async function AnalysisPage({
       {data.recommendations?.length > 0 && (
         <Card>
           <h2 className="font-display text-lg font-semibold">
-            Suggested ingredients
+            Mga mungkahing sangkap
           </h2>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             {data.recommendations.map((r, i) => (
@@ -144,7 +144,7 @@ export default async function AnalysisPage({
 
       <p className="rounded-2xl border border-border bg-muted/50 px-4 py-3 text-xs text-muted-foreground">
         {data.disclaimer ||
-          "These are visual estimates only and not a medical diagnosis. Please consult a dermatologist for persistent or severe concerns."}
+          "Mga biswal na pagtataya lamang ito at hindi medikal na diyagnosis. Kumonsulta sa dermatologist kung nagpapatuloy o malubha ang mga alalahanin."}
       </p>
     </div>
   );

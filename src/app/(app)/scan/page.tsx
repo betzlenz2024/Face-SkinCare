@@ -49,7 +49,7 @@ export default function ScanPage() {
     setError(null);
     if (!navigator.mediaDevices?.getUserMedia) {
       setError(
-        "Camera is not available. Use a modern browser over a secure (HTTPS) connection.",
+        "Hindi magamit ang kamera. Gumamit ng napapanahong browser sa ligtas na koneksiyong HTTPS.",
       );
       setPhase("error");
       return;
@@ -71,7 +71,7 @@ export default function ScanPage() {
       setPhase("preview");
     } catch {
       setError(
-        "We couldn't access your camera. Please allow camera permission in your browser and try again.",
+        "Hindi namin ma-access ang kamera mo. Pahintulutan ang paggamit nito sa browser at subukan muli.",
       );
       setPhase("error");
     }
@@ -101,7 +101,7 @@ export default function ScanPage() {
         body: JSON.stringify({ images: imagesRef.current }),
       });
       const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Analysis failed");
+      if (!res.ok) throw new Error(json.error || "Hindi nagtagumpay ang pagsusuri");
       router.push(`/analysis?id=${json.reportId}`);
     } catch (e) {
       setError((e as Error).message);
@@ -171,10 +171,9 @@ export default function ScanPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div>
-        <h1 className="font-display text-3xl font-semibold">Scan my face</h1>
+        <h1 className="font-display text-3xl font-semibold">Kunan ng larawan ang mukha</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          A guided 30-second, five-angle scan. Hold still, use good lighting, and
-          avoid filters.
+          May gabay na 30-segundong pagkuha ng larawan mula sa limang anggulo. Huwag gumalaw, gumamit ng maayos na ilaw, at iwasan ang mga filter.
         </p>
       </div>
 
@@ -200,13 +199,13 @@ export default function ScanPage() {
               <div className="text-primary-foreground">
                 <Camera className="mx-auto h-10 w-10 opacity-80" />
                 <p className="mt-3 font-display text-xl font-semibold">
-                  Camera is off
+                  Hindi pa nakabukas ang kamera
                 </p>
                 <p className="mx-auto mt-1 max-w-xs text-sm text-primary-foreground/70">
-                  Enable your camera to begin the guided scan.
+                  Pahintulutan ang paggamit ng kamera para masimulan ang pagkuha ng larawang may gabay.
                 </p>
                 <Button onClick={startCamera} className="mt-5" size="lg">
-                  <Camera className="h-4 w-4" /> Enable camera
+                  <Camera className="h-4 w-4" /> Buksan ang kamera
                 </Button>
               </div>
             </div>
@@ -217,7 +216,7 @@ export default function ScanPage() {
             <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent p-5 text-white">
               <div className="flex items-center justify-between text-sm">
                 <span className="rounded-full bg-white/15 px-3 py-1">
-                  Step {stepIndex + 1} of {SCAN_STEPS.length} · {step.label}
+                  Hakbang {stepIndex + 1} sa {SCAN_STEPS.length} · {step.label}
                 </span>
                 <span className="font-display text-2xl font-semibold tabular-nums">
                   {remaining}s
@@ -253,10 +252,10 @@ export default function ScanPage() {
               <div>
                 <Loader2 className="mx-auto h-10 w-10 animate-spin text-highlight" />
                 <p className="mt-4 font-display text-xl font-semibold">
-                  Analyzing your skin…
+                  Sinusuri ang iyong balat…
                 </p>
                 <p className="mx-auto mt-1 max-w-xs text-sm text-primary-foreground/70">
-                  Our AI is reviewing your {captured} captured angles. This usually
+                  Sinusuri ng AI ang {captured} captured angles. This usually
                   takes 10–30 seconds.
                 </p>
               </div>
@@ -269,13 +268,13 @@ export default function ScanPage() {
               <div>
                 <AlertCircle className="mx-auto h-10 w-10 text-accent" />
                 <p className="mt-3 font-display text-xl font-semibold">
-                  Something went wrong
+                  Nagkaroon ng problema
                 </p>
                 <p className="mx-auto mt-1 max-w-sm text-sm text-primary-foreground/70">
                   {error}
                 </p>
                 <Button onClick={reset} className="mt-5" size="lg">
-                  <RotateCcw className="h-4 w-4" /> Try again
+                  <RotateCcw className="h-4 w-4" /> Subukan muli
                 </Button>
               </div>
             </div>
@@ -287,12 +286,12 @@ export default function ScanPage() {
             {phase === "scanning" ? (
               <span className="inline-flex items-center gap-1.5">
                 <CheckCircle2 className="h-4 w-4 text-primary" />
-                Captured {captured} of {SCAN_STEPS.length}
+                Nakuha ang {captured} sa {SCAN_STEPS.length}
               </span>
             ) : (
               <span className="inline-flex items-center gap-1.5">
                 <ShieldCheck className="h-4 w-4 text-primary" />
-                Your images are processed securely and not sold.
+                Ligtas na pinoproseso ang mga larawan mo at hindi ipinagbibili.
               </span>
             )}
           </div>
@@ -300,17 +299,17 @@ export default function ScanPage() {
           <div className="flex gap-2">
             {phase === "preview" && (
               <Button onClick={runScan} size="lg">
-                Begin guided scan
+                Simulan ang pagkuha ng larawang may gabay
               </Button>
             )}
             {phase === "scanning" && (
               <Button onClick={reset} variant="outline">
-                Cancel
+                Kanselahin
               </Button>
             )}
             {phase === "error" && (
               <Button onClick={reset} variant="outline">
-                Restart
+                Magsimula muli
               </Button>
             )}
           </div>
@@ -318,12 +317,12 @@ export default function ScanPage() {
       </div>
 
       <div className="card-surface p-5">
-        <h2 className="font-display text-lg font-semibold">Tips for a good scan</h2>
+        <h2 className="font-display text-lg font-semibold">Mga payo para sa maayos na pagkuha ng larawan</h2>
         <ul className="mt-3 grid gap-2 text-sm text-muted-foreground sm:grid-cols-2">
-          <li>• Use soft, even lighting — face a window if possible.</li>
-          <li>• Remove glasses and avoid heavy filters or makeup filters.</li>
-          <li>• Keep a neutral expression and hold your phone steady.</li>
-          <li>• Follow each on-screen prompt and turn slowly.</li>
+          <li>• Gumamit ng malambot at pantay na ilaw—humarap sa bintana kung maaari.</li>
+          <li>• Alisin ang salamin at iwasan ang matitinding filter o pampaganda na filter.</li>
+          <li>• Panatilihing natural ang ekspresyon at hawakan nang matatag ang telepono.</li>
+          <li>• Sundin ang bawat tagubilin sa screen at dahan-dahang umikot.</li>
         </ul>
       </div>
     </div>

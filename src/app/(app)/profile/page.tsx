@@ -22,15 +22,15 @@ export default async function ProfilePage() {
     .map((s: string) => s[0])
     .slice(0, 2)
     .join("")
-    .toUpperCase();
+    .toItaasCase();
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="font-display text-3xl font-semibold">Profile</h1>
+        <h1 className="font-display text-3xl font-semibold">Aking Profile</h1>
         <Link href="/settings">
           <Button variant="outline" size="sm">
-            <Settings className="h-4 w-4" /> Edit
+            <Settings className="h-4 w-4" /> I-edit
           </Button>
         </Link>
       </div>
@@ -47,7 +47,7 @@ export default async function ProfilePage() {
             <p className="text-sm text-muted-foreground">@{profile?.username}</p>
             {profile?.age_confirmed && (
               <span className="mt-1 inline-flex items-center gap-1 text-xs text-primary">
-                <BadgeCheck className="h-3.5 w-3.5" /> 18+ confirmed
+                <BadgeCheck className="h-3.5 w-3.5" /> Nakumpirmang 18 taong gulang pataas
               </span>
             )}
           </div>
@@ -59,13 +59,13 @@ export default async function ProfilePage() {
         <dl className="mt-4 grid gap-4 sm:grid-cols-2">
           <div>
             <dt className="text-xs uppercase tracking-wide text-muted-foreground">
-              Email
+              Adres ng email
             </dt>
             <dd className="mt-1 text-sm">{user?.email}</dd>
           </div>
           <div>
             <dt className="text-xs uppercase tracking-wide text-muted-foreground">
-              Member since
+              Miyembro mula noong
             </dt>
             <dd className="mt-1 text-sm">{formatDate(profile?.created_at)}</dd>
           </div>
@@ -74,20 +74,20 @@ export default async function ProfilePage() {
 
       <Card>
         <h2 className="flex items-center gap-2 font-display text-lg font-semibold">
-          <User className="h-4 w-4 text-primary" /> Skin profile
+          <User className="h-4 w-4 text-primary" /> Profile ng balat
         </h2>
         <dl className="mt-4 grid gap-4 sm:grid-cols-2">
           <div>
             <dt className="text-xs uppercase tracking-wide text-muted-foreground">
-              Skin type
+              Uri ng balat
             </dt>
-            <dd className="mt-1 text-sm">{profile?.skin_type || "Not set"}</dd>
+            <dd className="mt-1 text-sm">{profile?.skin_type || "Hindi itinakda"}</dd>
           </div>
           <div>
             <dt className="text-xs uppercase tracking-wide text-muted-foreground">
-              Allergies / restrictions
+              Mga allergy / dapat iwasan
             </dt>
-            <dd className="mt-1 text-sm">{profile?.allergies || "None provided"}</dd>
+            <dd className="mt-1 text-sm">{profile?.allergies || "Walang ibinigay"}</dd>
           </div>
           <div className="sm:col-span-2">
             <dt className="text-xs uppercase tracking-wide text-muted-foreground">
@@ -104,14 +104,13 @@ export default async function ProfilePage() {
                   </span>
                 ))
               ) : (
-                <span className="text-muted-foreground">None provided</span>
+                <span className="text-muted-foreground">Walang ibinigay</span>
               )}
             </dd>
           </div>
         </dl>
         <p className="mt-4 text-xs text-muted-foreground">
-          Add your skin type and concerns in Settings so recommendations can be
-          more relevant.
+          Idagdag ang uri ng balat at mga alalahanin sa Mga Setting para maging mas angkop ang mga mungkahi.
         </p>
       </Card>
     </div>

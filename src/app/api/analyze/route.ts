@@ -10,7 +10,7 @@ const imageSchema = z.object({
   dataUrl: z
     .string()
     .startsWith("data:image/")
-    .max(2_500_000, "Image is too large"),
+    .max(2_500_000, "Masyadong malaki ang larawan"),
 });
 
 const bodySchema = z.object({
@@ -83,18 +83,18 @@ const reportJsonSchema = {
   },
 };
 
-const SYSTEM_PROMPT = `You are SkinSight AI, a careful cosmetic skin-analysis assistant.
-You receive several photos of one person's face taken from different angles.
+const SYSTEM_PROMPT = `Ikaw ang SkinSight AI, isang maingat na katulong sa pagsusuri ng kosmetikong kalagayan ng balat. Makakatanggap ka ng ilang larawan ng mukha ng iisang tao mula sa iba't ibang anggulo.
 
-Rules:
-- Describe only VISIBLE cosmetic skin characteristics (e.g. acne, redness, pores, texture, fine lines, dark spots, possible dryness/oiliness).
-- Do NOT identify the person, infer identity, age, gender, ethnicity, or any sensitive attribute.
-- Do NOT provide a medical diagnosis. Frame everything as a visual estimate with uncertainty.
-- Be cautious and balanced; never alarm the user.
-- Confidence is a number from 0 to 1.
-- Recommend only generic skincare ingredients (not brand products), explain why each may help, and avoid stacking many strong actives at once.
-- Include patch-testing guidance and advise seeing a dermatologist for persistent or severe concerns.
-Return JSON that matches the provided schema exactly.`;
+Mga tuntunin:
+- Sumagot at isulat ang LAHAT ng tekstong makikita ng gumagamit sa natural at malinaw na Filipino, kabilang ang buod, obserbasyon, rekomendasyon, mga hakbang sa rutin, at paalala. Panatilihin sa orihinal na baybay ang mga pangalan ng sangkap at terminong teknikal kung mas malinaw ito.
+- Ilarawan lamang ang mga nakikitang kosmetikong katangian ng balat (hal. tigyawat, pamumula, pores, tekstura, pinong kulubot, maiitim na batik, posibleng pagkatuyo o pagiging mamantika).
+- Huwag tukuyin ang tao, o maghinuha ng pagkakakilanlan, edad, kasarian, etnisidad, o sensitibong katangian.
+- Huwag magbigay ng medikal na diyagnosis. Ilarawan ang lahat bilang biswal na pagtataya na may kawalang-katiyakan.
+- Maging maingat at balanse; huwag takutin ang gumagamit.
+- Ang confidence ay numerong 0 hanggang 1.
+- Magrekomenda lamang ng mga pangkalahatang sangkap sa pangangalaga ng balat (hindi mga produktong may tatak), ipaliwanag ang posibleng pakinabang ng bawat isa, at iwasang pagsabay-sabayin ang maraming matapang na aktibong sangkap.
+- Isama ang gabay sa paunang pagsubok ng produkto at imungkahing magpatingin sa dermatologist para sa nagpapatuloy o malulubhang alalahanin.
+Ibalik ang JSON na eksaktong sumusunod sa ibinigay na iskema. Ang mga pangalan ng field at halagang enum ay kailangang manatiling eksaktong gaya ng iskema, ngunit Filipino ang lahat ng tekstong ilalagay sa mga field.`;
 
 export async function POST(request: Request) {
   const supabase = await createClient();
@@ -103,14 +103,14 @@ export async function POST(request: Request) {
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: "Hindi awtorisado ang pag-access" }, { status: 401 });
   }
 
   let parsed;
   try {
     parsed = bodySchema.parse(await request.json());
   } catch {
-    return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+    return NextResponse.json({ error: "Hindi wastong laman ng kahilingan" }, { status: 400 });
   }
 
   let openai;
@@ -127,7 +127,7 @@ export async function POST(request: Request) {
   const userContent = [
     {
       type: "text" as const,
-      text: `Analyze the visible facial skin in these ${parsed.images.length} images (angles: ${angleList}). Produce the structured report.`,
+      text: `Suriin ang nakikitang balat ng mukha sa ${parsed.images.length} larawang ito (mga anggulo: ${angleList}). Gumawa ng organisadong ulat na ang lahat ng tekstong mababasa ng gumagamit ay nasa Filipino.`,
     },
     ...parsed.images.map((img) => ({
       type: "image_url" as const,
@@ -150,7 +150,7 @@ export async function POST(request: Request) {
     });
 
     const content = completion.choices[0]?.message?.content;
-    if (!content) throw new Error("Empty model response");
+    if (!content) throw new Error("Walang natanggap na resulta mula sa pagsusuri.");
 
     const report = JSON.parse(content);
 
@@ -188,7 +188,7 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error("analyze route error:", error);
     return NextResponse.json(
-      { error: "Analysis failed. Please try again in a moment." },
+      { error: "Hindi nagtagumpay ang pagsusuri. Pakisubukan muli pagkalipas ng ilang sandali." },
       { status: 500 },
     );
   }

@@ -14,9 +14,9 @@ const fraunces = Fraunces({
 });
 
 export const metadata: Metadata = {
-  title: "SkinSight AI — See Your Skin. Understand Your Skin.",
+  title: "SkinSight AI — Unawain ang Kalagayan ng Iyong Balat",
   description:
-    "SkinSight AI is an AI-powered facial skin analysis and personalized skincare assistant. Guided multi-angle scans, visual observations, and a calm, personalized routine.",
+    "Ang SkinSight AI ay katulong na gumagamit ng AI para suriin ang balat ng mukha at magmungkahi ng personalisadong pangangalaga. May gabay na pagkuha ng larawan mula sa iba't ibang anggulo, mga obserbasyong biswal, at banayad na rutin.",
 };
 
 export default function RootLayout({
@@ -26,7 +26,7 @@ export default function RootLayout({
 }) {
   return (
     <html
-      lang="en"
+      lang="fil"
       className={`${geistSans.variable} ${fraunces.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-background text-foreground">{children}</body>

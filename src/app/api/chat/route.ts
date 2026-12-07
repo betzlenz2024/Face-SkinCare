@@ -17,12 +17,13 @@ const bodySchema = z.object({
     .max(20),
 });
 
-const SYSTEM_PROMPT = `You are the SkinSight AI skincare assistant.
-- Answer general skincare questions in plain, friendly language.
-- If a recent skin analysis summary is provided, you may reference it to personalize answers.
-- You are NOT a dermatologist and must not diagnose disease, prescribe medication, or claim certainty.
-- Recommend generic ingredients and gentle routines; always mention patch testing and advise seeing a dermatologist for persistent or severe concerns.
-- Keep answers concise (a few short paragraphs or a short list).`;
+const SYSTEM_PROMPT = `Ikaw ang katulong ng SkinSight AI sa pangangalaga ng balat.
+- Laging sumagot sa natural at malinaw na Filipino, anuman ang wikang ginamit ng gumagamit.
+- Sagutin ang mga pangkalahatang tanong tungkol sa pangangalaga ng balat sa magiliw at madaling maunawaang pananalita.
+- Kung may ibinigay na buod ng pinakabagong pagsusuri sa balat, maaari mo itong gamitin para maiangkop ang sagot.
+- HINDI ka dermatologist; huwag magbigay ng diyagnosis ng sakit, magreseta ng gamot, o mag-angking tiyak ang anumang pagtataya.
+- Magmungkahi ng mga pangkalahatang sangkap at banayad na rutin; laging banggitin ang paunang pagsubok ng produkto at imungkahing magpatingin sa dermatologist kung nagpapatuloy o malubha ang alalahanin.
+- Panatilihing maikli ang sagot (ilang maiikling talata o maikling talaan).`;
 
 export async function POST(request: Request) {
   const supabase = await createClient();
@@ -31,14 +32,14 @@ export async function POST(request: Request) {
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: "Hindi awtorisado ang pag-access" }, { status: 401 });
   }
 
   let parsed;
   try {
     parsed = bodySchema.parse(await request.json());
   } catch {
-    return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+    return NextResponse.json({ error: "Hindi wastong laman ng kahilingan" }, { status: 400 });
   }
 
   let openai;
@@ -59,7 +60,7 @@ export async function POST(request: Request) {
     .maybeSingle();
 
   const context = latestReport?.summary
-    ? `\n\nLatest skin analysis summary (for context only): ${latestReport.summary}`
+    ? `\n\nPinakabago skin analysis summary (for context only): ${latestReport.summary}`
     : "";
 
   try {
@@ -74,7 +75,7 @@ export async function POST(request: Request) {
 
     const reply =
       completion.choices[0]?.message?.content ??
-      "Sorry, I could not generate a response.";
+      "Paumanhin, hindi ako nakabuo ng sagot. Pakisubukan muli.";
 
     const lastUser = [...parsed.messages]
       .reverse()
@@ -91,7 +92,7 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error("chat route error:", error);
     return NextResponse.json(
-      { error: "The assistant is unavailable right now. Please try again." },
+      { error: "Hindi available ang katulong sa ngayon. Pakisubukan muli." },
       { status: 500 },
     );
   }

@@ -22,15 +22,14 @@ export default async function ProgressPage() {
           <LineChart className="h-8 w-8" />
         </div>
         <h1 className="mt-4 font-display text-2xl font-semibold">
-          No progress to show yet
+          Wala pang maipapakitang pagbabago
         </h1>
         <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-          Your scans will appear here as a timeline. Rescan after 7, 15, or 30 days
-          to compare visible changes.
+          Lalabas dito ang mga kuha mo ayon sa petsa. Kumuha muli pagkalipas ng 7, 15, o 30 araw para maikumpara ang mga nakikitang pagbabago.
         </p>
         <Link href="/scan" className="mt-6 inline-block">
           <Button size="lg">
-            <ScanFace className="h-4 w-4" /> Scan my face
+            <ScanFace className="h-4 w-4" /> Kunan ng larawan ang mukha
           </Button>
         </Link>
       </Card>
@@ -40,17 +39,17 @@ export default async function ProgressPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-display text-3xl font-semibold">Skin progress</h1>
+        <h1 className="font-display text-3xl font-semibold">Pagbabago ng balat</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           {reports.length} scan{reports.length === 1 ? "" : "s"} recorded. Keep
-          lighting and angles consistent for the best comparison.
+          magkakatulad ang ilaw at anggulo para sa mas maayos na paghahambing.
         </p>
       </div>
 
       <div className="space-y-4">
         {reports.map((r, idx) => {
           const data = r.data as SkinReportData;
-          const isLatest = idx === 0;
+          const isPinakabago = idx === 0;
           return (
             <div key={r.id} className="relative pl-8">
               <span className="absolute left-0 top-2 grid h-5 w-5 place-items-center rounded-full border-2 border-primary bg-background" />
@@ -63,11 +62,11 @@ export default async function ProgressPage() {
                     <p className="font-display text-lg font-semibold">
                       {formatDate(r.created_at)}
                     </p>
-                    {isLatest && <Badge className="bg-secondary/40 text-primary">Latest</Badge>}
+                    {isPinakabago && <Badge className="bg-secondary/40 text-primary">Pinakabago</Badge>}
                   </div>
                   <Link href={`/analysis?id=${r.id}`}>
                     <Button variant="ghost" size="sm">
-                      View <ArrowRight className="h-3.5 w-3.5" />
+                      Tingnan <ArrowRight className="h-3.5 w-3.5" />
                     </Button>
                   </Link>
                 </div>
@@ -80,7 +79,7 @@ export default async function ProgressPage() {
                       key={c.name}
                       className="rounded-full border border-border bg-muted px-2.5 py-0.5 text-xs capitalize"
                     >
-                      {c.name}: {c.severity}
+                      {c.name}: {{ none: "Wala", mild: "Banayad", moderate: "Katamtaman", noticeable: "Kapansin-pansin" }[c.severity]}
                     </span>
                   ))}
                 </div>
