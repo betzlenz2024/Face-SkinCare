@@ -199,7 +199,7 @@ export default async function DashboardPage() {
       )}
 
       <p className="rounded-2xl border border-border bg-muted/50 px-4 py-3 text-xs text-muted-foreground">
-        Biswal na pagtataya lamang ang ibinibigay ng SkinSight AI—hindi ito medikal na diyagnosis.
+        Biswal na pagtataya lamang ang ibinibigay ng SkinSight AI by Bebet—hindi ito medikal na diyagnosis.
         Kumonsulta sa dermatologist kung nagpapatuloy o malubha ang mga alalahanin.
       </p>
     </div>

@@ -60,7 +60,7 @@ export default function LandingPage() {
             <Image src="/branding/doctor-avatar.png" alt="" width={36} height={36} className="h-9 w-9 object-contain" />
           </span>
           <span className="font-display text-xl font-semibold tracking-tight">
-            SkinSight <span className="text-primary">AI</span>
+            SkinSight <span className="text-primary">AI by Bebet</span>
           </span>
         </Link>
         <nav className="flex items-center gap-2">
@@ -83,7 +83,7 @@ export default function LandingPage() {
               Tingnan ang iyong balat. Unawain ito. Alagaan ito nang mas mabuti.
             </h1>
             <p className="mt-5 max-w-lg text-base leading-relaxed text-muted-foreground">
-              Ginagabayan ka ng SkinSight AI sa mabilis na pagkuha ng larawan ng mukha mula sa iba’t ibang anggulo, ginagawang organisadong ulat ang mga nakikita, at
+              Ginagabayan ka ng SkinSight AI by Bebet sa mabilis na pagkuha ng larawan ng mukha mula sa iba’t ibang anggulo, ginagawang organisadong ulat ang mga nakikita, at
               inaayos ang mga nakikitang katangian sa isang ulat, at gumagawa ng banayad na rutin na angkop sa iyong balat—kasama ang tapat at di-medikal na gabay.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
@@ -181,7 +181,7 @@ export default function LandingPage() {
 
       <footer className="mx-auto max-w-6xl px-6 py-10 text-sm text-muted-foreground">
         <div className="flex flex-col items-center justify-between gap-3 border-t border-border pt-6 sm:flex-row">
-          <span>© {new Date().getFullYear()} SkinSight AI. Nakalaan ang lahat ng karapatan.</span>
+          <span>© {new Date().getFullYear()} SkinSight AI by Bebet. Nakalaan ang lahat ng karapatan.</span>
           <span>Biswal na pagtataya lamang ito. Hindi ito medikal na diyagnosis.</span>
         </div>
       </footer>

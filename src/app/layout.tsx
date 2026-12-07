@@ -14,9 +14,9 @@ const fraunces = Fraunces({
 });
 
 export const metadata: Metadata = {
-  title: "SkinSight AI — Unawain ang Kalagayan ng Iyong Balat",
+  title: "SkinSight AI by Bebet — Unawain ang Kalagayan ng Iyong Balat",
   description:
-    "Ang SkinSight AI ay katulong na gumagamit ng AI para suriin ang balat ng mukha at magmungkahi ng personalisadong pangangalaga. May gabay na pagkuha ng larawan mula sa iba't ibang anggulo, mga obserbasyong biswal, at banayad na rutin.",
+    "Ang SkinSight AI by Bebet ay katulong na gumagamit ng AI para suriin ang balat ng mukha at magmungkahi ng personalisadong pangangalaga. May gabay na pagkuha ng larawan mula sa iba't ibang anggulo, mga obserbasyong biswal, at banayad na rutin.",
 };
 
 export default function RootLayout({
