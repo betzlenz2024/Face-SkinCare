@@ -102,6 +102,14 @@
     c. On your phone, open `/admin/orders` and tap **Notify me of new orders**.
        The admin nav shows an **Orders** link with a red badge for pending orders.
 
+    d. Tap **Send test notification** right below it. Kung may lumabas na push,
+       tama ang VAPID keys, service role, at subscription. Kung wala, nakalista
+       sa ilalim ng button kung alin ang kulang.
+
+    Ang webhook ay dapat tumuturo sa **production URL** — hindi sa preview
+    deployment. Kung naka-on ang Vercel **Deployment Protection**, 401 ang
+    matatanggap ng webhook at walang push.
+
     Kapag may bagong order, may push ka agad:
 
     ```
@@ -275,6 +283,11 @@ is only sent when that period has no check-in yet for the day.
 | Signup says username taken | Usernames are unique (case-insensitive). Pick another. |
 | "Invalid API key" from Supabase | Re-copy the anon key; ensure no trailing spaces. |
 | Analysis times out | Fewer/smaller images, or move to a worker on Railway. |
+| Admin gets no push for new orders | Tap **Send test notification** in `/admin/orders`. Kung gumana ang test, ang webhook ang sira — tingnan ang Database → Webhooks → Logs sa Supabase. |
+| Test push says "VAPID: missing" | Add `VAPID_PUBLIC_KEY` **and** `VAPID_PRIVATE_KEY` in Vercel, then redeploy. |
+| Test push says "service role: missing" | Add `SUPABASE_SERVICE_ROLE_KEY` in Vercel (hindi ito ang anon key). |
+| Test push says "devices: 0" | I-tap muna ang **Notify me of new orders** sa parehong device. |
+| User gets no approved/declined push | Kailangan may subscription ang user — ang **Turn on notifications** sa app ang gumagawa niyon. |
 | "The proof could not be uploaded" / "Payment storage is not set up yet" | Run `supabase/migrations/0011_payment_proofs_bucket.sql`, then refresh `/buy`. |
 | "The upload was blocked. Please sign out, sign in again" | Expired session, or the `proofs_upload_own` policy is missing — run `0011`. |
 | Confirmation email links to `localhost` | The Site URL is still `localhost` and/or the deployed origin is missing from Redirect URLs, so Supabase discarded the app's `redirect_to`. Fix both in Authentication → URL Configuration, then resend. |
