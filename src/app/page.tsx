@@ -37,12 +37,12 @@ export default async function LandingPage() {
       ];
   const steps = isEnglish
     ? [
-        { n: "01", t: "Create an account", d: "Sign up with a username, full name, email, and password." },
+        { n: "01", t: "Choose how to sign in", d: "Connect a Celo wallet with WalletConnect, or continue with email." },
         { n: "02", t: "Capture your face", d: "Follow the guided front, left, right, upper, and lower views." },
         { n: "03", t: "Understand your skin", d: "Receive an organized visual report and a personalized routine." },
       ]
     : [
-        { n: "01", t: "Gumawa ng account", d: "Mag-sign up gamit ang pangalan ng user, buong pangalan, email, at password." },
+        { n: "01", t: "Piliin kung paano mag-sign in", d: "Kumonekta sa Celo wallet gamit ang WalletConnect, o magpatuloy gamit ang email." },
         { n: "02", t: "Kunan ng larawan ang mukha", d: "Sundin ang mga gabay sa pagkuha ng larawan sa harap, kaliwa, kanan, itaas, at ibaba." },
         { n: "03", t: "Unawain ang iyong balat", d: "Tumanggap ng organisadong biswal na ulat at personal na rutin." },
       ];
@@ -59,8 +59,8 @@ export default async function LandingPage() {
           </Link>
           <nav className="flex flex-wrap items-center gap-2">
             <LanguageSelector compact />
-            <Link href="/login"><Button variant="ghost" size="sm">{isEnglish ? "Log in" : "Mag-log in"}</Button></Link>
-            <Link href="/signup"><Button size="sm">{isEnglish ? "Get started" : "Magsimula"}</Button></Link>
+            <Link href="/start"><Button variant="ghost" size="sm">{isEnglish ? "Log in" : "Mag-log in"}</Button></Link>
+            <Link href="/start"><Button size="sm">{isEnglish ? "Get started" : "Magsimula"}</Button></Link>
           </nav>
         </header>
 
@@ -71,8 +71,8 @@ export default async function LandingPage() {
               <h1 className="mt-5 font-display text-4xl font-semibold leading-tight text-balance text-foreground sm:text-5xl">{isEnglish ? "See your skin. Understand it. Care for it better." : "Tingnan ang iyong balat. Unawain ito. Alagaan ito nang mas mabuti."}</h1>
               <p className="mt-5 max-w-lg text-base leading-relaxed text-muted-foreground">{isEnglish ? "SkinSight AI by Bebet guides you through a quick, multi-angle face scan, organizes visible observations into a report, and creates a gentle routine suited to your skin—with clear, non-medical guidance." : "Ginagabayan ka ng SkinSight AI by Bebet sa mabilis na pagkuha ng larawan ng mukha mula sa iba't ibang anggulo, inaayos ang mga nakikitang katangian sa isang ulat, at gumagawa ng banayad na rutin na angkop sa iyong balat—kasama ang malinaw at di-medikal na gabay."}</p>
               <div className="mt-8 flex flex-wrap items-center gap-3">
-                <Link href="/signup"><Button size="lg">{isEnglish ? "Start your first scan" : "Simulan ang unang pagkuha ng larawan"} <ArrowRight className="h-4 w-4" /></Button></Link>
-                <Link href="/login"><Button variant="outline" size="lg">{isEnglish ? "I already have an account" : "May account na ako"}</Button></Link>
+                <Link href="/start"><Button size="lg">{isEnglish ? "Get started" : "Magsimula"} <ArrowRight className="h-4 w-4" /></Button></Link>
+                <Link href="/start"><Button variant="outline" size="lg">{isEnglish ? "I already have an account" : "May account na ako"}</Button></Link>
               </div>
               <p className="mt-4 text-xs text-muted-foreground">{isEnglish ? "For adults 18+. Visual estimates only; not a medical diagnosis." : "Para lamang sa mga nasa hustong gulang (18+). Biswal na pagtataya lamang ito, hindi medikal na diyagnosis."}</p>
             </div>
@@ -105,7 +105,7 @@ export default async function LandingPage() {
           <div className="mx-auto max-w-6xl px-6 py-16">
             <h2 className="font-display text-3xl font-semibold">{isEnglish ? "How it works" : "Paano ito gumagana"}</h2>
             <div className="mt-10 grid gap-8 md:grid-cols-3">{steps.map((step) => <div key={step.n}><span className="font-display text-4xl text-highlight">{step.n}</span><h3 className="mt-2 text-lg font-semibold">{step.t}</h3><p className="mt-1 text-sm text-primary-foreground/80">{step.d}</p></div>)}</div>
-            <div className="mt-12"><Link href="/signup"><Button className="bg-highlight text-primary hover:bg-highlight/90" size="lg">{isEnglish ? "Create an account" : "Gumawa ng account"} <ArrowRight className="h-4 w-4" /></Button></Link></div>
+            <div className="mt-12"><Link href="/start"><Button className="bg-highlight text-primary hover:bg-highlight/90" size="lg">{isEnglish ? "Get started" : "Magsimula"} <ArrowRight className="h-4 w-4" /></Button></Link></div>
           </div>
         </section>
 

@@ -140,9 +140,18 @@
     yet" o "The upload was blocked", hindi ito na-run. Patakbuhin ito, tapos
     i-refresh ang `/buy`.
 
+14. Paste and run [`supabase/migrations/0012_wallet_auth_profiles.sql`](../supabase/migrations/0012_wallet_auth_profiles.sql).
+    It allows new wallet-only users (who have no email address) to receive a
+    valid profile. Run this on both existing and new Supabase projects.
+
 ## 4. Configure authentication
 
 - **Authentication → Providers → Email**: enable email/password.
+- **Authentication → Providers → Web3 Wallet**: enable Ethereum wallet sign-in.
+  The WalletConnect option signs in through Supabase's Ethereum/SIWE flow after
+  connecting the wallet to Celo Mainnet (chain ID `42220`).
+- Keep the Web3 login rate limit enabled and configure CAPTCHA in Supabase if
+  available; wallet-only account creation can be automated.
 - **Authentication → URL Configuration**:
   - **Site URL** — this is the fallback, and it is the value that ends up in the
     email whenever the requested redirect is not allow-listed. Set it to the
@@ -173,9 +182,15 @@ Fill in `.env.local`:
 ```
 NEXT_PUBLIC_SUPABASE_URL=https://xxxx.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJ...
+NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID=...
 OPENAI_API_KEY=sk-...
 OPENAI_MODEL=gpt-4o-mini
 ```
+
+Create a WalletConnect/Reown project and copy its **Project ID** into
+`NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID`. It is a public client identifier, not a
+wallet secret. Restart the dev server after changing `.env.local`, and add the
+same variable to the hosting provider before deploying.
 
 Optional, only for routine reminders — see section 9:
 
