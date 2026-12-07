@@ -1,0 +1,97 @@
+# SkinSight AI — Setup
+
+## 1. Prerequisites
+
+- Node.js 20.9+ (this project was built with Node 24)
+- A [Supabase](https://supabase.com) project
+- An OpenAI API key with a small budget (default model `gpt-4o-mini`)
+
+## 2. Create the Supabase project
+
+1. Create a new project at https://supabase.com/dashboard.
+2. Go to **Project Settings → API** and copy:
+   - **Project URL** → `NEXT_PUBLIC_SUPABASE_URL`
+   - **anon / publishable key** → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+   - (Optional) **service_role key** → `SUPABASE_SERVICE_ROLE_KEY` (server only)
+
+## 3. Run the database migration
+
+1. Open **SQL Editor** in Supabase.
+2. Paste the contents of [`supabase/migrations/0001_init.sql`](../supabase/migrations/0001_init.sql)
+   and run it.
+3. This creates `profiles`, `scans`, `reports`, `chat_messages`, the RLS policies,
+   the `handle_new_user` trigger, and the `is_username_available` RPC.
+
+## 4. Configure authentication
+
+- **Authentication → Providers → Email**: enable email/password.
+- **Authentication → URL Configuration**:
+  - Site URL: `http://localhost:3000` (dev) or your production URL
+  - Redirect URLs: add `http://localhost:3000/auth/callback` and
+    `https://<your-domain>/auth/callback`
+- Optional: keep "Confirm email" on. The signup flow handles the confirmation
+  message and the `/auth/callback` route exchanges the code for a session.
+
+## 5. Environment variables
+
+```bash
+cp .env.example .env.local
+```
+
+Fill in `.env.local`:
+
+```
+NEXT_PUBLIC_SUPABASE_URL=https://xxxx.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJ...
+OPENAI_API_KEY=sk-...
+OPENAI_MODEL=gpt-4o-mini
+```
+
+## 6. Run locally
+
+```bash
+npm install
+npm run dev
+```
+
+Open http://localhost:3000.
+
+> Camera access requires a secure context. `localhost` is treated as secure, so the
+> scan works in local dev. On other hosts you must use HTTPS.
+
+## 7. Deploy
+
+### Vercel (recommended)
+
+1. Push the repo to GitHub.
+2. Import it in Vercel.
+3. Add the environment variables from `.env.local` in **Settings → Environment Variables**.
+4. Deploy. The `/api/analyze` route uses `maxDuration = 60`; ensure your Vercel plan
+   allows that duration (Fluid Compute). If not, reduce image count/size or move
+   analysis to a worker.
+
+### Railway (optional)
+
+Railway can host a long-running analysis worker if you later move AI calls out of
+the serverless function (e.g., a queue-based pipeline). Not required for the MVP.
+
+## 8. Verification checklist
+
+- [ ] Sign up with username, full name, email, password (18+ checked).
+- [ ] Confirm email (if enabled) and log in.
+- [ ] Session persists on refresh; protected routes redirect to `/login` when logged out.
+- [ ] Camera permission prompt appears on `/scan`; 5 angles are captured.
+- [ ] Analysis returns a report and appears on Dashboard/Analysis.
+- [ ] Assistant answers and stores messages.
+- [ ] Settings: update skin profile; delete scan history.
+- [ ] RLS: a second account cannot read the first account's rows.
+
+## Troubleshooting
+
+| Symptom | Fix |
+|---------|-----|
+| "OPENAI_API_KEY is not configured" | Add the key to `.env.local` / Vercel env vars and restart. |
+| Camera does not start | Use HTTPS or localhost; allow camera permission; check browser support. |
+| Signup says username taken | Usernames are unique (case-insensitive). Pick another. |
+| "Invalid API key" from Supabase | Re-copy the anon key; ensure no trailing spaces. |
+| Analysis times out | Fewer/smaller images, or move to a worker on Railway. |

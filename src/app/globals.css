@@ -1,0 +1,78 @@
+@import "tailwindcss";
+
+@theme {
+  --color-primary: #17483d;
+  --color-primary-foreground: #faf8f2;
+  --color-secondary: #a8bfae;
+  --color-secondary-foreground: #17483d;
+  --color-accent: #e8c9c2;
+  --color-accent-foreground: #263a33;
+  --color-highlight: #d9c49a;
+  --color-background: #faf8f2;
+  --color-foreground: #263a33;
+  --color-card: #ffffff;
+  --color-muted: #efece1;
+  --color-muted-foreground: #5c6b62;
+  --color-border: #e4e0d3;
+  --color-destructive: #b23a3a;
+  --radius-xl: 1rem;
+  --radius-2xl: 1.5rem;
+}
+
+@theme inline {
+  --font-sans: var(--font-geist-sans);
+  --font-display: var(--font-fraunces);
+}
+
+:root {
+  color-scheme: light;
+}
+
+html {
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  background-color: var(--color-background);
+  color: var(--color-foreground);
+  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer utilities {
+  .font-display {
+    font-family: var(--font-display), Georgia, "Times New Roman", serif;
+  }
+
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  .card-surface {
+    background-color: var(--color-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-2xl);
+    box-shadow: 0 1px 2px rgba(23, 72, 61, 0.04), 0 12px 32px -24px rgba(23, 72, 61, 0.35);
+  }
+
+  .gradient-hero {
+    background:
+      radial-gradient(1200px 500px at 15% -10%, rgba(168, 191, 174, 0.55), transparent 60%),
+      radial-gradient(900px 420px at 95% 0%, rgba(232, 201, 194, 0.5), transparent 55%),
+      linear-gradient(180deg, #faf8f2 0%, #f4f0e6 100%);
+  }
+
+  .animate-rise {
+    animation: rise 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
