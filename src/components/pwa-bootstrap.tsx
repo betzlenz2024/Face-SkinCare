@@ -3,6 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Download, Share } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useLanguage } from "@/components/language-provider";
 
 type InstallPromptEvent = Event & {
   prompt: () => Promise<void>;
@@ -40,6 +41,8 @@ function getIOSState() {
 }
 
 export function PwaBootstrap() {
+  const { language } = useLanguage();
+  const isEnglish = language === "en";
   const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null);
   const [showIOSHelp, setShowIOSHelp] = useState(false);
   const isIOS = useSyncExternalStore(subscribeToNothing, getIOSState, serverSnapshot);
@@ -97,10 +100,13 @@ export function PwaBootstrap() {
     <aside className="fixed bottom-4 right-4 z-50 flex max-w-[min(22rem,calc(100vw-2rem))] flex-col items-end gap-2">
       {isIOS && showIOSHelp && (
         <div className="rounded-2xl border border-border bg-card p-4 text-sm text-foreground shadow-lg">
-          <p className="font-semibold">Idagdag sa Home Screen</p>
+            <p className="font-semibold">{isEnglish ? "Add to Home Screen" : "Idagdag sa Home Screen"}</p>
           <p className="mt-1 text-muted-foreground">
-            Pindutin ang <Share className="inline h-4 w-4 align-text-bottom" aria-label="Ibahagi" />
-            {" "}Ibahagi sa ibaba ng Safari, pagkatapos ay piliin ang “Idagdag sa Home Screen.”
+            {isEnglish ? (
+              <>Tap <Share className="inline h-4 w-4 align-text-bottom" aria-label="Share" /> at the bottom of Safari, then choose “Add to Home Screen.”</>
+            ) : (
+              <>Pindutin ang <Share className="inline h-4 w-4 align-text-bottom" aria-label="Ibahagi" /> sa ibaba ng Safari, pagkatapos ay piliin ang “Idagdag sa Home Screen.”</>
+            )}
           </p>
         </div>
       )}
@@ -111,7 +117,9 @@ export function PwaBootstrap() {
         aria-expanded={isIOS ? showIOSHelp : undefined}
       >
         <Download className="h-4 w-4" />
-        {isIOS ? "Idagdag sa Home Screen" : "I-install ang SkinSight AI by Bebet"}
+        {isIOS
+          ? isEnglish ? "Add to Home Screen" : "Idagdag sa Home Screen"
+          : isEnglish ? "Install SkinSight AI by Bebet" : "I-install ang SkinSight AI by Bebet"}
       </Button>
     </aside>
   );

@@ -12,8 +12,11 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { formatDate, daysBetween } from "@/lib/utils";
 import type { SkinReportData } from "@/lib/types";
+import { getLanguage } from "@/lib/language-server";
+import { localized } from "@/lib/language";
 
 export default async function DashboardPage() {
+  const language = await getLanguage();
   const supabase = await createClient();
   const {
     data: { user },
@@ -50,17 +53,17 @@ export default async function DashboardPage() {
     <div className="space-y-8">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <p className="text-sm font-medium text-primary">Maligayang pagbabalik</p>
+          <p className="text-sm font-medium text-primary">{localized(language, "Welcome back", "Maligayang pagbabalik")}</p>
           <h1 className="mt-1 font-display text-3xl font-semibold">
-            Kumusta, {firstName} 👋
+            {localized(language, `Hello, ${firstName} 👋`, `Kumusta, ${firstName} 👋`)}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Narito ang buod ng iyong pag-aalaga sa balat.
+            {localized(language, "Here’s an overview of your skincare.", "Narito ang buod ng iyong pag-aalaga sa balat.")}
           </p>
         </div>
         <Link href="/scan">
           <Button size="lg">
-            <ScanFace className="h-4 w-4" /> Simulan ang pagkuha ng larawan
+            <ScanFace className="h-4 w-4" /> {localized(language, "Start a skin scan", "Simulan ang pagkuha ng larawan")}
           </Button>
         </Link>
       </div>
@@ -71,9 +74,9 @@ export default async function DashboardPage() {
             <CalendarClock className="h-5 w-5" />
           </span>
           <div>
-            <p className="text-xs text-muted-foreground">Huling kuha ng larawan</p>
+            <p className="text-xs text-muted-foreground">{localized(language, "Last scan", "Huling kuha ng larawan")}</p>
             <p className="font-display text-lg font-semibold">
-              {formatDate(lastScanDate)}
+              {formatDate(lastScanDate, language)}
             </p>
           </div>
         </Card>
@@ -82,7 +85,7 @@ export default async function DashboardPage() {
             <Sparkles className="h-5 w-5" />
           </span>
           <div>
-            <p className="text-xs text-muted-foreground">Kabuuang bilang ng mga kuha</p>
+            <p className="text-xs text-muted-foreground">{localized(language, "Total scans", "Kabuuang bilang ng mga kuha")}</p>
             <p className="font-display text-lg font-semibold">{scanCount ?? 0}</p>
           </div>
         </Card>
@@ -91,12 +94,12 @@ export default async function DashboardPage() {
             <CalendarClock className="h-5 w-5" />
           </span>
           <div>
-            <p className="text-xs text-muted-foreground">Susunod na inirerekomendang kuha</p>
+            <p className="text-xs text-muted-foreground">{localized(language, "Next recommended scan", "Susunod na inirerekomendang kuha")}</p>
             <p className="font-display text-lg font-semibold">
               {nextScan
                 ? daysToNext && daysToNext > 0
-                  ? `sa loob ng ${daysToNext} araw`
-                  : "Maaari nang kumuha ngayon"
+                  ? localized(language, `in ${daysToNext} days`, `sa loob ng ${daysToNext} araw`)
+                  : localized(language, "Ready for your next scan", "Maaari nang kumuha ngayon")
                 : "—"}
             </p>
           </div>
@@ -109,10 +112,10 @@ export default async function DashboardPage() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 className="font-display text-xl font-semibold">
-                  Pinakabagong pagsusuri
+                  {localized(language, "Latest analysis", "Pinakabagong pagsusuri")}
                 </h2>
                 <p className="text-xs text-muted-foreground">
-                  {formatDate(latest?.created_at)}
+                  {formatDate(latest?.created_at, language)}
                 </p>
               </div>
               {report.skin_type_guess && (
@@ -134,7 +137,7 @@ export default async function DashboardPage() {
             </div>
             <Link href="/analysis" className="mt-6 inline-block">
               <Button variant="outline">
-                Tingnan ang buong ulat <ArrowRight className="h-4 w-4" />
+                {localized(language, "View full report", "Tingnan ang buong ulat")} <ArrowRight className="h-4 w-4" />
               </Button>
             </Link>
           </Card>
@@ -143,13 +146,13 @@ export default async function DashboardPage() {
             <div className="flex items-center gap-2">
               <Sun className="h-5 w-5 text-highlight" />
               <h2 className="font-display text-lg font-semibold">
-                Inirerekomendang rutin
+                {localized(language, "Recommended routine", "Inirerekomendang rutin")}
               </h2>
             </div>
             <div className="mt-4 space-y-3">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  Umaga
+                  {localized(language, "Morning", "Umaga")}
                 </p>
                 <ul className="mt-1 space-y-1 text-sm">
                   {report.morning_routine?.slice(0, 4).map((s, i) => (
@@ -161,7 +164,7 @@ export default async function DashboardPage() {
               </div>
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  Gabi
+                  {localized(language, "Evening", "Gabi")}
                 </p>
                 <ul className="mt-1 space-y-1 text-sm">
                   {report.evening_routine?.slice(0, 4).map((s, i) => (
@@ -174,7 +177,7 @@ export default async function DashboardPage() {
             </div>
             <Link href="/routine" className="mt-6 inline-block">
               <Button variant="outline" size="sm">
-                Buong rutin <ArrowRight className="h-3.5 w-3.5" />
+                {localized(language, "Full routine", "Buong rutin")} <ArrowRight className="h-3.5 w-3.5" />
               </Button>
             </Link>
           </Card>
@@ -185,22 +188,21 @@ export default async function DashboardPage() {
             <ScanFace className="h-8 w-8" />
           </div>
           <h2 className="mt-4 font-display text-xl font-semibold">
-            Handa na ang unang pagkuha ng larawan mo
+            {localized(language, "Your first skin scan is ready", "Handa na ang unang pagkuha ng larawan mo")}
           </h2>
           <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-            Kumpletuhin ang may gabay na 30-segundong pagkuha ng larawan ng mukha para matanggap ang unang biswal na pagsusuri sa balat at personal na rutin.
+            {localized(language, "Complete a guided 30-second face scan to receive your first visual skin analysis and personalized routine.", "Kumpletuhin ang may gabay na 30-segundong pagkuha ng larawan ng mukha para matanggap ang unang biswal na pagsusuri sa balat at personal na rutin.")}
           </p>
           <Link href="/scan" className="mt-6 inline-block">
             <Button size="lg">
-              <ScanFace className="h-4 w-4" /> Kunan ng larawan ang mukha
+              <ScanFace className="h-4 w-4" /> {localized(language, "Scan your face", "Kunan ng larawan ang mukha")}
             </Button>
           </Link>
         </Card>
       )}
 
       <p className="rounded-2xl border border-border bg-muted/50 px-4 py-3 text-xs text-muted-foreground">
-        Biswal na pagtataya lamang ang ibinibigay ng SkinSight AI by Bebet—hindi ito medikal na diyagnosis.
-        Kumonsulta sa dermatologist kung nagpapatuloy o malubha ang mga alalahanin.
+        {localized(language, "SkinSight AI by Bebet provides visual estimates only—not a medical diagnosis. Consult a dermatologist if concerns persist or are severe.", "Biswal na pagtataya lamang ang ibinibigay ng SkinSight AI by Bebet—hindi ito medikal na diyagnosis. Kumonsulta sa dermatologist kung nagpapatuloy o malubha ang mga alalahanin.")}
       </p>
     </div>
   );

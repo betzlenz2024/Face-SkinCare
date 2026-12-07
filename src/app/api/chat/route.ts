@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { getOpenAI, OPENAI_MODEL } from "@/lib/openai";
+import { normalizeLanguage } from "@/lib/language";
+import { getLanguage } from "@/lib/language-server";
 
 export const maxDuration = 60;
 
@@ -15,42 +17,42 @@ const bodySchema = z.object({
     )
     .min(1)
     .max(20),
+  language: z.enum(["en", "fil"]).optional(),
 });
 
-const SYSTEM_PROMPT = `Ikaw ang katulong ng SkinSight AI by Bebet sa pangangalaga ng balat.
-- Laging sumagot sa natural at malinaw na Filipino, anuman ang wikang ginamit ng gumagamit.
-- Sagutin ang mga pangkalahatang tanong tungkol sa pangangalaga ng balat sa magiliw at madaling maunawaang pananalita.
-- Kung may ibinigay na buod ng pinakabagong pagsusuri sa balat, maaari mo itong gamitin para maiangkop ang sagot.
-- HINDI ka dermatologist; huwag magbigay ng diyagnosis ng sakit, magreseta ng gamot, o mag-angking tiyak ang anumang pagtataya.
-- Magmungkahi ng mga pangkalahatang sangkap at banayad na rutin; laging banggitin ang paunang pagsubok ng produkto at imungkahing magpatingin sa dermatologist kung nagpapatuloy o malubha ang alalahanin.
-- Kung may allergy o sangkap na dapat iwasan sa profile, huwag magrekomenda ng mga iyon. Huwag ipagpalagay na walang allergy kung walang nakatala; ipaalalang suriin ang buong ingredient list.
-- Panatilihing maikli ang sagot (ilang maiikling talata o maikling talaan).`;
+function systemPrompt(language: "en" | "fil") {
+  const responseLanguage = language === "en" ? "natural, clear English" : "natural at malinaw na Filipino";
+  return `You are SkinSight AI by Bebet, a careful skincare assistant.\n- Always answer in ${responseLanguage}, regardless of the language used by the user.\n- Answer general skincare questions in a friendly, easy-to-understand way.\n- Use the latest skin analysis summary if provided, only as context.\n- You are NOT a dermatologist: do not diagnose diseases, prescribe medication, or present estimates as certain.\n- Suggest general skincare ingredients and gentle routines; recommend patch testing and consulting a dermatologist for persistent or severe concerns.\n- Never recommend allergies or ingredients to avoid listed in the profile. Do not assume no allergies when none are listed; remind the user to check the complete ingredient list.\n- Keep responses concise (a few short paragraphs or brief bullets).`;
+}
 
 export async function POST(request: Request) {
+  const savedLanguage = await getLanguage();
+  const savedEnglish = savedLanguage === "en";
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return NextResponse.json({ error: "Hindi awtorisado ang pag-access" }, { status: 401 });
+    return NextResponse.json({ error: savedEnglish ? "You are not authorized to access this." : "Hindi awtorisado ang pag-access" }, { status: 401 });
   }
 
   let parsed;
   try {
     parsed = bodySchema.parse(await request.json());
   } catch {
-    return NextResponse.json({ error: "Hindi wastong laman ng kahilingan" }, { status: 400 });
+    return NextResponse.json({ error: savedEnglish ? "The request is invalid." : "Hindi wastong laman ng kahilingan" }, { status: 400 });
   }
+
+  const language = normalizeLanguage(parsed.language ?? savedLanguage);
+  const english = language === "en";
 
   let openai;
   try {
     openai = getOpenAI();
   } catch (error) {
-    return NextResponse.json(
-      { error: (error as Error).message },
-      { status: 500 },
-    );
+    console.error("chat model configuration error:", error);
+    return NextResponse.json({ error: english ? "The AI assistant is not configured right now." : "Hindi pa naka-configure ang katulong na AI sa ngayon." }, { status: 500 });
   }
 
   const { data: latestReport } = await supabase
@@ -68,36 +70,32 @@ export async function POST(request: Request) {
   if (profileError) {
     console.error("chat profile lookup error:", profileError);
     return NextResponse.json(
-      { error: "Hindi mabasa ang allergy settings mo. Pakisubukan muli." },
+      { error: english ? "Your allergy settings could not be loaded. Please try again." : "Hindi mabasa ang allergy settings mo. Pakisubukan muli." },
       { status: 500 },
     );
   }
 
   const context = latestReport?.summary
-    ? `\n\nPinakabagong buod ng pagsusuri sa balat (konteksto lamang): ${latestReport.summary}`
+    ? `\n\nLatest skin analysis summary (context only): ${latestReport.summary}`
     : "";
   const allergyContext = profile?.allergies?.trim()
-    ? `\n\nMGA ALLERGY / DAPAT IWASAN na ibinigay ng gumagamit: ${profile.allergies.trim()}. Huwag magmungkahi ng mga ito; kung may pagdududa sa kaugnay na sangkap, huwag itong irekomenda at payuhang beripikahin sa dermatologist o parmasyutiko.`
-    : "\n\nWalang nakatalang allergy sa profile. Huwag ipagpalagay na walang allergy; paalalahanan ang gumagamit na basahin ang ingredient list.";
+    ? `\n\nUSER-REPORTED ALLERGIES / INGREDIENTS TO AVOID: ${profile.allergies.trim()}. Do not suggest these; when uncertain about related ingredients, do not recommend them and advise checking with a dermatologist or pharmacist.`
+    : "\n\nNo allergies are listed in the profile. Do not assume the user has no allergies; remind them to check the ingredient list.";
 
   try {
     const completion = await openai.chat.completions.create({
       model: OPENAI_MODEL,
       temperature: 0.4,
       messages: [
-        { role: "system", content: SYSTEM_PROMPT + context + allergyContext },
+        { role: "system", content: systemPrompt(language) + context + allergyContext },
         ...parsed.messages,
       ],
     });
 
-    const reply =
-      completion.choices[0]?.message?.content ??
-      "Paumanhin, hindi ako nakabuo ng sagot. Pakisubukan muli.";
+    const reply = completion.choices[0]?.message?.content ??
+      (english ? "Sorry, I couldn't generate a response. Please try again." : "Paumanhin, hindi ako nakabuo ng sagot. Pakisubukan muli.");
 
-    const lastUser = [...parsed.messages]
-      .reverse()
-      .find((m) => m.role === "user");
-
+    const lastUser = [...parsed.messages].reverse().find((message) => message.role === "user");
     if (lastUser) {
       await supabase.from("chat_messages").insert([
         { user_id: user.id, role: "user", content: lastUser.content },
@@ -109,7 +107,7 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error("chat route error:", error);
     return NextResponse.json(
-      { error: "Hindi available ang katulong sa ngayon. Pakisubukan muli." },
+      { error: english ? "The assistant is unavailable right now. Please try again." : "Hindi available ang katulong sa ngayon. Pakisubukan muli." },
       { status: 500 },
     );
   }

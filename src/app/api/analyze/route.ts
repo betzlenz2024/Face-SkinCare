@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { getOpenAI, OPENAI_MODEL } from "@/lib/openai";
+import { normalizeLanguage } from "@/lib/language";
+import { getLanguage } from "@/lib/language-server";
 
 export const maxDuration = 60;
 
@@ -15,6 +17,7 @@ const imageSchema = z.object({
 
 const bodySchema = z.object({
   images: z.array(imageSchema).min(1).max(6),
+  language: z.enum(["en", "fil"]).optional(),
 });
 
 const reportJsonSchema = {
@@ -83,39 +86,36 @@ const reportJsonSchema = {
   },
 };
 
-const SYSTEM_PROMPT = `Ikaw ang SkinSight AI by Bebet, isang maingat na katulong sa pagsusuri ng kosmetikong kalagayan ng balat. Makakatanggap ka ng ilang larawan ng mukha ng iisang tao mula sa iba't ibang anggulo.
-
-Mga tuntunin:
-- Sumagot at isulat ang LAHAT ng tekstong makikita ng gumagamit sa natural at malinaw na Filipino, kabilang ang buod, obserbasyon, rekomendasyon, mga hakbang sa rutin, at paalala. Panatilihin sa orihinal na baybay ang mga pangalan ng sangkap at terminong teknikal kung mas malinaw ito.
-- Ilarawan lamang ang mga nakikitang kosmetikong katangian ng balat (hal. tigyawat, pamumula, pores, tekstura, pinong kulubot, maiitim na batik, posibleng pagkatuyo o pagiging mamantika).
-- Huwag tukuyin ang tao, o maghinuha ng pagkakakilanlan, edad, kasarian, etnisidad, o sensitibong katangian.
-- Huwag magbigay ng medikal na diyagnosis. Ilarawan ang lahat bilang biswal na pagtataya na may kawalang-katiyakan.
-- Maging maingat at balanse; huwag takutin ang gumagamit.
-- Ang confidence ay numerong 0 hanggang 1.
-- Magrekomenda lamang ng mga pangkalahatang sangkap sa pangangalaga ng balat (hindi mga produktong may tatak), ipaliwanag ang posibleng pakinabang ng bawat isa, at iwasang pagsabay-sabayin ang maraming matapang na aktibong sangkap.
-- Isama ang gabay sa paunang pagsubok ng produkto at imungkahing magpatingin sa dermatologist para sa nagpapatuloy o malulubhang alalahanin.
-Ibalik ang JSON na eksaktong sumusunod sa ibinigay na iskema. Ang mga pangalan ng field at halagang enum ay kailangang manatiling eksaktong gaya ng iskema, ngunit Filipino ang lahat ng tekstong ilalagay sa mga field.`;
+function systemPrompt(language: "en" | "fil") {
+  const responseLanguage = language === "en" ? "natural, clear English" : "natural at malinaw na Filipino";
+  return `You are SkinSight AI by Bebet, a careful assistant that reviews visible cosmetic skin characteristics from several face images of the same person, taken from different angles.\n\nRules:\n- Write ALL user-visible text in ${responseLanguage}, including summaries, observations, recommendations, routine steps, and disclaimers. Keep ingredient names and technical terms in their standard spelling when clearer.\n- Describe only visible cosmetic skin characteristics (such as acne, redness, pores, texture, fine lines, dark spots, and possible dryness or oiliness).\n- Do not identify the person or infer identity, age, gender, ethnicity, or sensitive traits.\n- Do not give medical diagnoses. Present all observations as uncertain visual estimates.\n- Be careful and balanced; do not alarm the user.\n- Confidence must be a number from 0 to 1.\n- Recommend only general skincare ingredients, not branded products; explain potential benefits and avoid combining many strong active ingredients.\n- Include patch-testing guidance and suggest seeing a dermatologist for persistent or severe concerns.\n- Return JSON that exactly follows the provided schema. Keep field names and enum values exactly as specified; write every user-facing string value in ${responseLanguage}.`;
+}
 
 export async function POST(request: Request) {
+  const savedLanguage = await getLanguage();
+  const savedEnglish = savedLanguage === "en";
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return NextResponse.json({ error: "Hindi awtorisado ang pag-access" }, { status: 401 });
+    return NextResponse.json({ error: savedEnglish ? "You are not authorized to access this." : "Hindi awtorisado ang pag-access" }, { status: 401 });
   }
 
   let parsed;
   try {
     parsed = bodySchema.parse(await request.json());
   } catch {
-    return NextResponse.json({ error: "Hindi wastong laman ng kahilingan" }, { status: 400 });
+    return NextResponse.json({ error: savedEnglish ? "The request is invalid." : "Hindi wastong laman ng kahilingan" }, { status: 400 });
   }
+
+  const language = normalizeLanguage(parsed.language ?? savedLanguage);
+  const english = language === "en";
 
   const encodedImageBytes = parsed.images.reduce((total, image) => total + image.dataUrl.length, 0);
   if (encodedImageBytes > 8_000_000) {
-    return NextResponse.json({ error: "Masyadong malaki ang kabuuang laki ng mga larawan" }, { status: 413 });
+    return NextResponse.json({ error: english ? "The combined image size is too large." : "Masyadong malaki ang kabuuang laki ng mga larawan" }, { status: 413 });
   }
 
   const { data: profile, error: profileError } = await supabase
@@ -125,15 +125,16 @@ export async function POST(request: Request) {
     .maybeSingle();
   if (profileError) {
     console.error("analysis profile lookup error:", profileError);
-    return NextResponse.json({ error: "Hindi mabasa ang profile mo. Pakisubukan muli." }, { status: 500 });
+    return NextResponse.json({ error: english ? "Your profile could not be loaded. Please try again." : "Hindi mabasa ang profile mo. Pakisubukan muli." }, { status: 500 });
   }
 
   let openai;
   try {
     openai = getOpenAI();
   } catch (error) {
+    console.error("analysis model configuration error:", error);
     return NextResponse.json(
-      { error: (error as Error).message },
+      { error: english ? "The AI analysis is not configured right now." : "Hindi pa naka-configure ang pagsusuri ng AI sa ngayon." },
       { status: 500 },
     );
   }
@@ -142,13 +143,13 @@ export async function POST(request: Request) {
   if (limitError) {
     console.error("scan limit check error:", limitError);
     return NextResponse.json(
-      { error: "Hindi pa naka-configure ang scan protection. Patakbuhin ang Supabase migration 0003_scan_rate_limit.sql." },
+      { error: english ? "Scan protection is not configured. Run the Supabase migration 0003_scan_rate_limit.sql." : "Hindi pa naka-configure ang scan protection. Patakbuhin ang Supabase migration 0003_scan_rate_limit.sql." },
       { status: 503 },
     );
   }
   if (!scanAllowed) {
     return NextResponse.json(
-      { error: "Naabot mo na ang limit na 3 pagsusuri sa loob ng 24 oras. Subukan muli kapag may lumang request nang lumampas sa 24 oras." },
+      { error: english ? "You have reached the limit of 3 analyses in 24 hours. Try again after an earlier request is more than 24 hours old." : "Naabot mo na ang limit na 3 pagsusuri sa loob ng 24 oras. Subukan muli kapag may lumang request nang lumampas sa 24 oras." },
       { status: 429 },
     );
   }
@@ -160,7 +161,9 @@ export async function POST(request: Request) {
   const userContent = [
     {
       type: "text" as const,
-      text: `Suriin ang nakikitang balat ng mukha sa ${parsed.images.length} larawang ito (mga anggulo: ${angleList}). Gumawa ng organisadong ulat na ang lahat ng tekstong mababasa ng gumagamit ay nasa Filipino. ${allergyContext}`,
+      text: english
+        ? `Analyze the visible facial skin in these ${parsed.images.length} images (angles: ${angleList}). Create an organized report and write all user-visible text in clear English. ${allergyContext}`
+        : `Suriin ang nakikitang balat ng mukha sa ${parsed.images.length} larawang ito (mga anggulo: ${angleList}). Gumawa ng organisadong ulat na ang lahat ng tekstong mababasa ng gumagamit ay nasa Filipino. ${allergyContext}`,
     },
     ...parsed.images.map((img) => ({
       type: "image_url" as const,
@@ -173,7 +176,7 @@ export async function POST(request: Request) {
       model: OPENAI_MODEL,
       temperature: 0.2,
       messages: [
-        { role: "system", content: SYSTEM_PROMPT },
+        { role: "system", content: systemPrompt(language) },
         { role: "user", content: userContent as never },
       ],
       response_format: {
@@ -183,7 +186,7 @@ export async function POST(request: Request) {
     });
 
     const content = completion.choices[0]?.message?.content;
-    if (!content) throw new Error("Walang natanggap na resulta mula sa pagsusuri.");
+    if (!content) throw new Error(english ? "No analysis result was returned." : "Walang natanggap na resulta mula sa pagsusuri.");
 
     const report = JSON.parse(content);
 
@@ -221,7 +224,7 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error("analyze route error:", error);
     return NextResponse.json(
-      { error: "Hindi nagtagumpay ang pagsusuri. Pakisubukan muli pagkalipas ng ilang sandali." },
+      { error: english ? "The analysis could not be completed. Please try again in a moment." : "Hindi nagtagumpay ang pagsusuri. Pakisubukan muli pagkalipas ng ilang sandali." },
       { status: 500 },
     );
   }

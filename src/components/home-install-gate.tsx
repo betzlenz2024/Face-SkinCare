@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import { CheckCircle2, Download, LoaderCircle, Share, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useLanguage } from "@/components/language-provider";
 
 type InstallPromptEvent = Event & {
   prompt: () => Promise<void>;
@@ -57,6 +58,8 @@ function getAndroidState() {
 }
 
 export function HomeInstallGate({ children }: { children: React.ReactNode }) {
+  const { language } = useLanguage();
+  const isEnglish = language === "en";
   const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null);
   const [showInstructions, setShowInstructions] = useState(false);
   const [installStatus, setInstallStatus] = useState<InstallStatus>("idle");
@@ -111,7 +114,7 @@ export function HomeInstallGate({ children }: { children: React.ReactNode }) {
         setShowInstructions(true);
       }, INSTALL_CONFIRM_WINDOW_MS);
     } catch (error) {
-      console.error("Hindi naumpisahan ang pag-install ng app:", error);
+      console.error(isEnglish ? "Could not start app installation:" : "Hindi naumpisahan ang pag-install ng app:", error);
       setInstallStatus("error");
       setShowInstructions(true);
     } finally {
@@ -123,7 +126,7 @@ export function HomeInstallGate({ children }: { children: React.ReactNode }) {
 
   return (
     <section
-      aria-label="Pag-install ng SkinSight AI by Bebet"
+      aria-label={isEnglish ? "Install SkinSight AI by Bebet" : "Pag-install ng SkinSight AI by Bebet"}
       aria-modal="true"
       className="fixed inset-0 z-[100] flex min-h-[100dvh] items-center justify-center overflow-y-auto bg-[#faf8f2] px-4 py-8 text-[#263a33]"
       role="dialog"
@@ -147,11 +150,12 @@ export function HomeInstallGate({ children }: { children: React.ReactNode }) {
           </div>
           <p className="text-sm font-semibold tracking-wide text-[#17483d]">SkinSight AI by Bebet</p>
           <h1 className="mt-3 font-display text-3xl font-semibold leading-tight sm:text-4xl">
-            I-install ang app para magpatuloy
+            {isEnglish ? "Install the app to continue" : "I-install ang app para magpatuloy"}
           </h1>
           <p className="mt-4 max-w-md text-sm leading-relaxed text-[#5c6b62] sm:text-base">
-            Para makita ang homepage, idagdag muna ang SkinSight AI by Bebet sa iyong device. Kapag
-            nabuksan mo na ang naka-install na app, awtomatikong lalabas ang homepage.
+            {isEnglish
+              ? "To view the homepage, first add SkinSight AI by Bebet to your device. Once you open the installed app, the homepage will appear automatically."
+              : "Para makita ang homepage, idagdag muna ang SkinSight AI by Bebet sa iyong device. Kapag nabuksan mo na ang naka-install na app, awtomatikong lalabas ang homepage."}
           </p>
 
           <Button
@@ -173,14 +177,14 @@ export function HomeInstallGate({ children }: { children: React.ReactNode }) {
               <Download className="h-5 w-5" />
             )}
             {installStatus === "waiting"
-              ? "Hinihintay ang kumpirmasyon..."
+              ? isEnglish ? "Waiting for confirmation..." : "Hinihintay ang kumpirmasyon..."
               : installStatus === "installing"
-                ? "Ini-install..."
+                ? isEnglish ? "Installing..." : "Ini-install..."
                 : installStatus === "installed"
-                  ? "Na-install na ang app"
+                  ? isEnglish ? "App installed" : "Na-install na ang app"
                   : installPrompt
-                    ? "I-install ang app"
-                    : "Tingnan ang gabay sa pag-install"}
+                    ? isEnglish ? "Install app" : "I-install ang app"
+                    : isEnglish ? "View installation guide" : "Tingnan ang gabay sa pag-install"}
           </Button>
 
           {installStatus !== "idle" && (
@@ -190,12 +194,15 @@ export function HomeInstallGate({ children }: { children: React.ReactNode }) {
               className="mt-4 max-w-sm rounded-2xl border border-[#e4e0d3] bg-white px-4 py-3 text-sm leading-relaxed text-[#5c6b62]"
             >
               {installStatus === "waiting" &&
-                "Tumugon sa pop-up ng browser. Kapag pinili mo ang “I-install,” ipapakita rito ang kumpirmasyon."}
+                (isEnglish
+                  ? "Respond to your browser’s pop-up. After you choose “Install,” confirmation will appear here."
+                  : "Tumugon sa pop-up ng browser. Kapag pinili mo ang “I-install,” ipapakita rito ang kumpirmasyon.")}
               {installStatus === "installing" && (
                 <>
                   <span>
-                    Ini-install na ng device ang app sa background. Maaaring tumagal ito ng ilang
-                    segundo — hintayin lang at huwag isara ang tab.
+                    {isEnglish
+                      ? "Your device is installing the app in the background. This may take a few seconds—please wait and keep this tab open."
+                      : "Ini-install na ng device ang app sa background. Maaaring tumagal ito ng ilang segundo — hintayin lang at huwag isara ang tab."}
                   </span>
                   <span className="mt-3 block h-1.5 w-full overflow-hidden rounded-full bg-[#e4e0d3]">
                     <span className="animate-install-sweep block h-full w-1/3 rounded-full bg-[#17483d]" />
@@ -203,46 +210,58 @@ export function HomeInstallGate({ children }: { children: React.ReactNode }) {
                 </>
               )}
               {installStatus === "unconfirmed" &&
-                "Hindi pa namin natanggap ang kumpirmasyon ng device. Kung may bagong icon na sa Home Screen, buksan iyon. Kung wala, sundin ang gabay sa ibaba."}
+                (isEnglish
+                  ? "We haven’t received confirmation from your device yet. If a new icon is on your Home Screen, open it. If not, follow the guide below."
+                  : "Hindi pa namin natanggap ang kumpirmasyon ng device. Kung may bagong icon na sa Home Screen, buksan iyon. Kung wala, sundin ang gabay sa ibaba.")}
               {installStatus === "installed" &&
-                "Kinumpirma ng browser ang pag-install. Buksan ang bagong icon ng SkinSight AI by Bebet sa Home Screen o sa menu ng iyong device."}
+                (isEnglish
+                  ? "Your browser confirmed the installation. Open the new SkinSight AI by Bebet icon from your Home Screen or device menu."
+                  : "Kinumpirma ng browser ang pag-install. Buksan ang bagong icon ng SkinSight AI by Bebet sa Home Screen o sa menu ng iyong device.")}
               {installStatus === "dismissed" &&
-                "Hindi pa na-install ang app. Piliin ang “I-install” sa pop-up ng browser, o sundin ang gabay sa ibaba."}
+                (isEnglish
+                  ? "The app hasn’t been installed yet. Choose “Install” in your browser pop-up, or follow the guide below."
+                  : "Hindi pa na-install ang app. Piliin ang “I-install” sa pop-up ng browser, o sundin ang gabay sa ibaba.")}
               {installStatus === "error" &&
-                "Hindi naumpisahan ang pag-install. Maaari mong subukan muli gamit ang gabay sa ibaba."}
+                (isEnglish
+                  ? "Installation couldn’t be started. You can try again using the guide below."
+                  : "Hindi naumpisahan ang pag-install. Maaari mong subukan muli gamit ang gabay sa ibaba.")}
             </div>
           )}
 
           <div className="mt-7 w-full max-w-sm rounded-2xl border border-[#e4e0d3] bg-[#faf8f2] p-4 text-left">
             <div className="flex items-center gap-2 font-semibold text-[#17483d]">
               {isIOS ? <Share className="h-4 w-4" /> : <Smartphone className="h-4 w-4" />}
-              <h2 className="text-sm">Paano i-install</h2>
+              <h2 className="text-sm">{isEnglish ? "How to install" : "Paano i-install"}</h2>
             </div>
             {isIOS ? (
               <p className="mt-2 text-sm leading-relaxed text-[#5c6b62]">
-                Sa Safari, pindutin ang <Share className="inline h-4 w-4 align-text-bottom" aria-label="Ibahagi" />
-                {" "}Ibahagi, piliin ang “Idagdag sa Home Screen,” at buksan ang bagong icon.
+                {isEnglish ? "In Safari, tap " : "Sa Safari, pindutin ang "}
+                <Share className="inline h-4 w-4 align-text-bottom" aria-label={isEnglish ? "Share" : "Ibahagi"} />
+                {isEnglish ? " Share, choose “Add to Home Screen,” then open the new icon." : " Ibahagi, piliin ang “Idagdag sa Home Screen,” at buksan ang bagong icon."}
               </p>
             ) : isAndroid ? (
               <p className="mt-2 text-sm leading-relaxed text-[#5c6b62]">
-                Sa Chrome, pindutin ang menu na ⋮ at piliin ang “I-install ang app” o “Idagdag sa Home Screen.”
-                Pagkatapos, buksan ang bagong icon.
+                {isEnglish
+                  ? "In Chrome, tap the ⋮ menu and choose “Install app” or “Add to Home Screen.” Then open the new icon."
+                  : "Sa Chrome, pindutin ang menu na ⋮ at piliin ang “I-install ang app” o “Idagdag sa Home Screen.” Pagkatapos, buksan ang bagong icon."}
               </p>
             ) : (
               <p className="mt-2 text-sm leading-relaxed text-[#5c6b62]">
-                Gamitin ang install icon sa address bar, o buksan ang menu ng browser at piliin ang
-                “I-install ang app” o “Idagdag sa Home Screen.” Pagkatapos, buksan ang bagong icon.
+                {isEnglish
+                  ? "Use the install icon in the address bar, or open your browser menu and choose “Install app” or “Add to Home Screen.” Then open the new icon."
+                  : "Gamitin ang install icon sa address bar, o buksan ang menu ng browser at piliin ang “I-install ang app” o “Idagdag sa Home Screen.” Pagkatapos, buksan ang bagong icon."}
               </p>
             )}
             {showInstructions && (
               <p className="mt-3 border-t border-[#e4e0d3] pt-3 text-xs leading-relaxed text-[#5c6b62]">
-                Kung hindi lumalabas ang opsiyong pag-install, buksan ang pahinang ito sa Safari o Chrome
-                at tiyaking may koneksiyon ka sa internet.
+                {isEnglish
+                  ? "If the install option doesn’t appear, open this page in Safari or Chrome and make sure you’re connected to the internet."
+                  : "Kung hindi lumalabas ang opsiyong pag-install, buksan ang pahinang ito sa Safari o Chrome at tiyaking may koneksiyon ka sa internet."}
               </p>
             )}
           </div>
           <p className="mt-5 text-xs text-[#5c6b62]">
-            Isang beses lang itong kailangan sa bawat device.
+            {isEnglish ? "You only need to do this once per device." : "Isang beses lang itong kailangan sa bawat device."}
           </p>
         </div>
       </div>
