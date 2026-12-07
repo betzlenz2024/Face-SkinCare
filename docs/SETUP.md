@@ -40,6 +40,20 @@
    It adds the send marker that keeps the cron from notifying the same person
    twice when Vercel retries a slow run. Without it the cron still works, but a
    retry can deliver duplicate reminders.
+9. Paste and run [`supabase/migrations/0007_service_role_grants.sql`](../supabase/migrations/0007_service_role_grants.sql).
+   `service_role` bypasses RLS but not table privileges. Every other migration
+   grants only to `authenticated`, so without this the reminder cron fails with
+   `permission denied for table push_subscriptions`.
+
+   The cron needs the **`service_role`** key in `SUPABASE_SERVICE_ROLE_KEY`, not
+   the anon key. To check which one is set, paste the value into a terminal:
+
+   ```bash
+   node -e "console.log(JSON.parse(Buffer.from(process.argv[1].split('.')[1],'base64url')).role)" '<key>'
+   ```
+
+   It must print `service_role`. If it prints `anon`, the cron will be denied
+   even with the grants above.
 
 ## 4. Configure authentication
 
