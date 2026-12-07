@@ -52,7 +52,7 @@ export default async function AppLayout({
 
       <div className="flex min-h-screen flex-1 flex-col">
         <header className="sticky top-0 z-10 border-b border-border bg-background/90 px-4 py-3 backdrop-blur lg:hidden">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-3">
             <Link href="/dashboard" className="flex items-center gap-2">
               <span className="grid h-8 w-8 place-items-center rounded-full bg-primary text-primary-foreground">
                 <ScanFace className="h-4 w-4" />
@@ -61,9 +61,7 @@ export default async function AppLayout({
                 SkinSight <span className="text-primary">AI</span>
               </span>
             </Link>
-          </div>
-          <div className="mt-3">
-            <AppNav variant="bar" />
+            <AppNav variant="mobile-menu" />
           </div>
         </header>
 
