@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ScanFace, Sparkles } from "lucide-react";
+import { ChevronDown, ScanFace, Sparkles } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { Card } from "@/components/ui/card";
 import { Badge, SeverityBadge } from "@/components/ui/badge";
@@ -51,101 +51,138 @@ export default async function AnalysisPage({
   }
 
   const data = report.data as SkinReportData;
+  const characteristics = data.characteristics ?? [];
+  const areas = data.areas ?? [];
+  const recommendations = data.recommendations ?? [];
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+    <div className="space-y-5">
+      <header className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div>
-          <h1 className="font-display text-3xl font-semibold">Pagsusuri sa aking balat</h1>
+          <p className="text-sm font-medium text-primary">Ulat ng pagsusuri</p>
+          <h1 className="mt-1 font-display text-3xl font-semibold">Kalagayan ng iyong balat</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Kinuhaan ng larawan noong {formatDate(report.created_at)}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {data.skin_type_guess && <Badge>{data.skin_type_guess}</Badge>}
-          {report.model && <Badge>Modelo: {report.model}</Badge>}
-        </div>
-      </div>
+        {data.skin_type_guess && <Badge>{data.skin_type_guess}</Badge>}
+      </header>
 
-      <Card>
-        <h2 className="font-display text-lg font-semibold">Pangkalahatang-ideya</h2>
-        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-          {data.overall_summary}
-        </p>
+      <nav aria-label="Mga shortcut sa ulat" className="flex gap-2 overflow-x-auto pb-1">
+        <a href="#buod" className="shrink-0 rounded-full border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">Buod</a>
+        <a href="#katangian" className="shrink-0 rounded-full border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">Katangian</a>
+        {areas.length > 0 && <a href="#obserbasyon" className="shrink-0 rounded-full border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">Mga bahagi</a>}
+        {recommendations.length > 0 && <a href="#sangkap" className="shrink-0 rounded-full border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">Mga sangkap</a>}
+        <Link href="/routine" className="shrink-0 rounded-full border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">Rutin</Link>
+      </nav>
+
+      <Card id="buod" className="scroll-mt-6 border-secondary/60 bg-secondary/15 p-5 sm:p-6">
+        <div className="flex items-start gap-3">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-card text-primary">
+            <Sparkles className="h-5 w-5" />
+          </span>
+          <div className="min-w-0">
+            <h2 className="font-display text-xl font-semibold">Buod sa isang tingin</h2>
+            <p className="mt-2 text-sm leading-relaxed text-foreground">{data.overall_summary}</p>
+          </div>
+        </div>
+        {characteristics.length > 0 && (
+          <div className="mt-4 flex flex-wrap gap-2" aria-label="Ilang nakitang katangian">
+            {characteristics.slice(0, 3).map((item) => (
+              <span key={item.name} className="inline-flex items-center gap-2 rounded-full border border-border/80 bg-card px-3 py-1.5 text-sm">
+                <span className="capitalize">{item.name}</span>
+                <SeverityBadge severity={item.severity} />
+              </span>
+            ))}
+            {characteristics.length > 3 && <a href="#katangian" className="inline-flex items-center rounded-full border border-border/80 bg-card px-3 py-1.5 text-sm text-primary hover:underline">+{characteristics.length - 3} pa</a>}
+          </div>
+        )}
       </Card>
 
-      <div>
-        <h2 className="mb-3 font-display text-xl font-semibold">
-          Mga nakikitang katangian
-        </h2>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {data.characteristics?.map((c) => (
-            <div key={c.name} className="card-surface p-4">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-medium capitalize">{c.name}</span>
-                <SeverityBadge severity={c.severity} />
-              </div>
-              <div className="mt-3">
-                <div className="flex items-center justify-between text-xs text-muted-foreground">
-                  <span>Antas ng katiyakan</span>
-                  <span>{Math.round((c.confidence ?? 0) * 100)}%</span>
-                </div>
-                <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                  <div
-                    className="h-full rounded-full bg-primary/70"
-                    style={{
-                      width: `${Math.min(100, Math.max(0, (c.confidence ?? 0) * 100))}%`,
-                    }}
-                  />
-                </div>
-              </div>
-            </div>
-          ))}
+      <section id="katangian" className="scroll-mt-6">
+        <div className="mb-3 flex items-end justify-between gap-3">
+          <div>
+            <h2 className="font-display text-xl font-semibold">Mga nakikitang katangian</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Pindutin ang bawat card para makita ang antas ng katiyakan.</p>
+          </div>
+          <span className="rounded-full bg-muted px-3 py-1 text-xs text-muted-foreground">{characteristics.length} katangian</span>
         </div>
-      </div>
-
-      {data.areas?.length > 0 && (
-        <div>
-          <h2 className="mb-3 font-display text-xl font-semibold">
-            Mga obserbasyon sa bawat bahagi
-          </h2>
+        {characteristics.length > 0 ? (
           <div className="grid gap-3 sm:grid-cols-2">
-            {data.areas.map((a, i) => (
-              <div key={`${a.area}-${i}`} className="card-surface p-4">
-                <p className="font-medium capitalize">{a.area}</p>
-                <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
-                  {a.observations.map((o, j) => (
-                    <li key={j} className="flex gap-2">
-                      <span className="text-primary">•</span> {o}
+            {characteristics.map((item) => (
+              <details key={item.name} className="group rounded-2xl border border-border bg-card p-4 shadow-sm">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 [&::-webkit-details-marker]:hidden">
+                  <span className="min-w-0 truncate font-medium capitalize">{item.name}</span>
+                  <span className="flex shrink-0 items-center gap-2">
+                    <SeverityBadge severity={item.severity} />
+                    <ChevronDown className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180" />
+                  </span>
+                </summary>
+                <div className="mt-4 border-t border-border pt-3">
+                  <div className="flex items-center justify-between text-xs text-muted-foreground">
+                    <span>Antas ng katiyakan</span>
+                    <span>{Math.round((item.confidence ?? 0) * 100)}%</span>
+                  </div>
+                  <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-muted" role="meter" aria-label={`Antas ng katiyakan para sa ${item.name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((item.confidence ?? 0) * 100)}>
+                    <div className="h-full rounded-full bg-primary/70" style={{ width: `${Math.min(100, Math.max(0, (item.confidence ?? 0) * 100))}%` }} />
+                  </div>
+                  <p className="mt-2 text-xs text-muted-foreground">Tantiya lamang ng AI ang antas na ito, hindi sukatan ng medikal na katiyakan.</p>
+                </div>
+              </details>
+            ))}
+          </div>
+        ) : (
+          <Card className="text-sm text-muted-foreground">Walang naitalang katangian sa ulat na ito.</Card>
+        )}
+      </section>
+
+      {areas.length > 0 && (
+        <section id="obserbasyon" className="scroll-mt-6">
+          <h2 className="mb-3 font-display text-xl font-semibold">Mga obserbasyon ayon sa bahagi</h2>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {areas.map((area, index) => (
+              <details key={`${area.area}-${index}`} className="group rounded-2xl border border-border bg-card p-4 shadow-sm">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-medium capitalize focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 [&::-webkit-details-marker]:hidden">
+                  <span>{area.area}</span>
+                  <span className="flex items-center gap-2 text-xs font-normal text-muted-foreground">
+                    {area.observations.length} obserbasyon
+                    <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" />
+                  </span>
+                </summary>
+                <ul className="mt-3 space-y-2 border-t border-border pt-3 text-sm text-muted-foreground">
+                  {area.observations.map((observation, observationIndex) => (
+                    <li key={observationIndex} className="flex gap-2">
+                      <span className="text-primary" aria-hidden="true">•</span>
+                      <span>{observation}</span>
                     </li>
                   ))}
                 </ul>
-              </div>
+              </details>
             ))}
           </div>
-        </div>
+        </section>
       )}
 
-      {data.recommendations?.length > 0 && (
-        <Card>
-          <h2 className="font-display text-lg font-semibold">
-            Mga mungkahing sangkap
-          </h2>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            {data.recommendations.map((r, i) => (
-              <div key={i} className="rounded-xl border border-border bg-muted/40 p-3">
-                <p className="text-sm font-semibold capitalize">{r.ingredient}</p>
-                <p className="mt-1 text-sm text-muted-foreground">{r.why}</p>
-              </div>
+      {recommendations.length > 0 && (
+        <section id="sangkap" className="scroll-mt-6">
+          <h2 className="mb-3 font-display text-xl font-semibold">Mga mungkahing sangkap</h2>
+          <div className="space-y-2">
+            {recommendations.map((recommendation, index) => (
+              <details key={`${recommendation.ingredient}-${index}`} className="group rounded-2xl border border-border bg-card px-4 py-3 shadow-sm">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 [&::-webkit-details-marker]:hidden">
+                  <span className="font-semibold capitalize">{recommendation.ingredient}</span>
+                  <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+                </summary>
+                <p className="mt-3 border-t border-border pt-3 text-sm leading-relaxed text-muted-foreground">{recommendation.why}</p>
+              </details>
             ))}
           </div>
-        </Card>
+        </section>
       )}
 
-      <p className="rounded-2xl border border-border bg-muted/50 px-4 py-3 text-xs text-muted-foreground">
-        {data.disclaimer ||
-          "Mga biswal na pagtataya lamang ito at hindi medikal na diyagnosis. Kumonsulta sa dermatologist kung nagpapatuloy o malubha ang mga alalahanin."}
-      </p>
+      <Card className="border-border bg-muted/50 p-4 text-sm leading-relaxed text-muted-foreground">
+        {data.disclaimer || "Biswal na pagtataya lamang ang mga ito, hindi medikal na diyagnosis. Kumonsulta sa dermatologist para sa nagpapatuloy o malulubhang alalahanin."}
+      </Card>
     </div>
   );
 }
