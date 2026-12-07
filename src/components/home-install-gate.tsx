@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
-import { Download, Share, Smartphone } from "lucide-react";
+import { CheckCircle2, Download, LoaderCircle, Share, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 type InstallPromptEvent = Event & {
@@ -44,7 +44,7 @@ function getAndroidState() {
 export function HomeInstallGate({ children }: { children: React.ReactNode }) {
   const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null);
   const [showInstructions, setShowInstructions] = useState(false);
-  const [message, setMessage] = useState("");
+  const [installStatus, setInstallStatus] = useState<"idle" | "waiting" | "installed" | "dismissed" | "error">("idle");
   const isIOS = useSyncExternalStore(subscribeToNothing, getIOSState, serverSnapshot);
   const isAndroid = useSyncExternalStore(subscribeToNothing, getAndroidState, serverSnapshot);
   const isInstalled = useSyncExternalStore(
@@ -60,7 +60,7 @@ export function HomeInstallGate({ children }: { children: React.ReactNode }) {
     };
     const onInstalled = () => {
       setInstallPrompt(null);
-      setMessage("");
+      setInstallStatus("installed");
     };
 
     window.addEventListener("beforeinstallprompt", onBeforeInstall);
@@ -77,16 +77,19 @@ export function HomeInstallGate({ children }: { children: React.ReactNode }) {
       return;
     }
 
+    setInstallStatus("waiting");
     try {
       await installPrompt.prompt();
       const choice = await installPrompt.userChoice;
-      if (choice.outcome === "dismissed") {
-        setMessage("Hindi natuloy ang pag-install. Sundin ang gabay sa ibaba para subukan muli.");
+      if (choice.outcome === "accepted") {
+        setInstallStatus("installed");
+      } else {
+        setInstallStatus("dismissed");
         setShowInstructions(true);
       }
     } catch (error) {
       console.error("Hindi naumpisahan ang pag-install ng app:", error);
-      setMessage("Hindi naumpisahan ang pag-install. Maaari mong gamitin ang gabay sa ibaba.");
+      setInstallStatus("error");
       setShowInstructions(true);
     } finally {
       setInstallPrompt(null);
@@ -133,15 +136,39 @@ export function HomeInstallGate({ children }: { children: React.ReactNode }) {
             size="lg"
             className="mt-7 min-h-12 w-full max-w-sm"
             onClick={installApp}
+            disabled={installStatus === "waiting" || installStatus === "installed"}
           >
-            <Download className="h-5 w-5" />
-            {installPrompt ? "I-install ang app" : "Tingnan ang gabay sa pag-install"}
+            {installStatus === "waiting" ? (
+              <LoaderCircle className="h-5 w-5 animate-spin" />
+            ) : installStatus === "installed" ? (
+              <CheckCircle2 className="h-5 w-5" />
+            ) : (
+              <Download className="h-5 w-5" />
+            )}
+            {installStatus === "waiting"
+              ? "Hinihintay ang kumpirmasyon..."
+              : installStatus === "installed"
+                ? "Na-install na ang app"
+                : installPrompt
+                  ? "I-install ang app"
+                  : "Tingnan ang gabay sa pag-install"}
           </Button>
 
-          {message && (
-            <p role="status" className="mt-4 max-w-sm text-sm text-[#5c6b62]">
-              {message}
-            </p>
+          {installStatus !== "idle" && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="mt-4 max-w-sm rounded-2xl border border-[#e4e0d3] bg-white px-4 py-3 text-sm leading-relaxed text-[#5c6b62]"
+            >
+              {installStatus === "waiting" &&
+                "Tumugon sa pop-up ng browser. Kapag pinili mo ang “I-install,” ipapakita rito ang kumpirmasyon."}
+              {installStatus === "installed" &&
+                "Kinumpirma ng browser ang pag-install. Buksan ang bagong icon ng SkinSight AI by Bebet sa Home Screen o sa menu ng iyong device."}
+              {installStatus === "dismissed" &&
+                "Hindi pa na-install ang app. Piliin ang “I-install” sa pop-up ng browser, o sundin ang gabay sa ibaba."}
+              {installStatus === "error" &&
+                "Hindi naumpisahan ang pag-install. Maaari mong subukan muli gamit ang gabay sa ibaba."}
+            </div>
           )}
 
           <div className="mt-7 w-full max-w-sm rounded-2xl border border-[#e4e0d3] bg-[#faf8f2] p-4 text-left">
