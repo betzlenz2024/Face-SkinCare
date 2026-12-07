@@ -7,8 +7,11 @@ import { Button } from "@/components/ui/button";
 import { ProgressInsights } from "@/components/progress-insights";
 import { formatDate } from "@/lib/utils";
 import type { SkinReportData } from "@/lib/types";
+import { getLanguage } from "@/lib/language-server";
+import { localized } from "@/lib/language";
 
 export default async function ProgressPage() {
+  const language = await getLanguage();
   const supabase = await createClient();
   const { data: reports } = await supabase
     .from("reports")
@@ -23,14 +26,14 @@ export default async function ProgressPage() {
           <LineChart className="h-8 w-8" />
         </div>
         <h1 className="mt-4 font-display text-2xl font-semibold">
-          Wala pang maipapakitang pagbabago
+          {localized(language, "No progress to show yet", "Wala pang maipapakitang pagbabago")}
         </h1>
         <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-          Lalabas dito ang mga ulat ayon sa petsa. Kumuha muli ng larawan pagkalipas ng ilang araw para maihambing ang mga pagtataya.
+          {localized(language, "Reports will appear here in date order. Scan again in a few days to compare estimates.", "Lalabas dito ang mga ulat ayon sa petsa. Kumuha muli ng larawan pagkalipas ng ilang araw para maihambing ang mga pagtataya.")}
         </p>
         <Link href="/scan" className="mt-6 inline-block">
           <Button size="lg">
-            <ScanFace className="h-4 w-4" /> Kunan ng larawan ang mukha
+            <ScanFace className="h-4 w-4" /> {localized(language, "Scan your face", "Kunan ng larawan ang mukha")}
           </Button>
         </Link>
       </Card>
@@ -45,18 +48,18 @@ export default async function ProgressPage() {
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="font-display text-3xl font-semibold">Pagbabago ng balat</h1>
+        <h1 className="font-display text-3xl font-semibold">{localized(language, "Skin progress", "Pagbabago ng balat")}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Naitala ang {reports.length} ulat. Subukang gumamit ng magkatulad na ilaw at anggulo sa bawat pagkuha ng larawan.
+          {localized(language, `${reports.length} reports recorded. Try to use similar lighting and angles for each scan.`, `Naitala ang ${reports.length} ulat. Subukang gumamit ng magkatulad na ilaw at anggulo sa bawat pagkuha ng larawan.`)}
         </p>
       </header>
 
-      <ProgressInsights reports={progressReports} />
+      <ProgressInsights reports={progressReports} language={language} />
 
       <section aria-labelledby="scan-history-title" className="space-y-4">
         <div>
-          <h2 id="scan-history-title" className="font-display text-xl font-semibold">Kasaysayan ng mga scan</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Piliin ang isang ulat para makita ang buong pagsusuri.</p>
+          <h2 id="scan-history-title" className="font-display text-xl font-semibold">{localized(language, "Scan history", "Kasaysayan ng mga scan")}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{localized(language, "Select a report to view the full analysis.", "Piliin ang isang ulat para makita ang buong pagsusuri.")}</p>
         </div>
 
         <div className="space-y-3">
@@ -71,12 +74,12 @@ export default async function ProgressPage() {
                 <Card className="p-4 sm:p-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <p className="font-display text-base font-semibold">{formatDate(report.created_at)}</p>
-                      {isLatest && <Badge className="bg-secondary/40 text-primary">Pinakabago</Badge>}
+                      <p className="font-display text-base font-semibold">{formatDate(report.created_at, language)}</p>
+                      {isLatest && <Badge className="bg-secondary/40 text-primary">{localized(language, "Latest", "Pinakabago")}</Badge>}
                     </div>
                     <Link href={`/analysis?id=${report.id}`}>
                       <Button variant="ghost" size="sm">
-                        Tingnan ang ulat <ArrowRight className="h-3.5 w-3.5" />
+                        {localized(language, "View report", "Tingnan ang ulat")} <ArrowRight className="h-3.5 w-3.5" />
                       </Button>
                     </Link>
                   </div>
@@ -90,7 +93,7 @@ export default async function ProgressPage() {
                       {report.data.characteristics.slice(0, 5).map((item, itemIndex) => (
                         <span key={`${item.name}-${itemIndex}`} className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/60 px-2.5 py-1 text-xs">
                           <span className="capitalize">{item.name}</span>
-                          <SeverityBadge severity={item.severity} />
+                          <SeverityBadge severity={item.severity} language={language} />
                         </span>
                       ))}
                     </div>
@@ -103,7 +106,7 @@ export default async function ProgressPage() {
       </section>
 
       <p className="rounded-2xl border border-border bg-muted/50 px-4 py-3 text-xs leading-relaxed text-muted-foreground">
-        Mga pagtataya lamang ng AI ang mga ito, batay sa nakikitang katangian sa bawat scan. Hindi patunay ng klinikal na pagbuti o paglala ang pagbabago sa mga ulat. Maaari ring maapektuhan ang resulta ng ilaw, anggulo, at kalidad ng larawan.
+        {localized(language, "These are AI estimates based on visible characteristics in each scan. Changes between reports do not prove clinical improvement or worsening. Lighting, angle, and image quality can also affect results.", "Mga pagtataya lamang ng AI ang mga ito, batay sa nakikitang katangian sa bawat scan. Hindi patunay ng klinikal na pagbuti o paglala ang pagbabago sa mga ulat. Maaari ring maapektuhan ang resulta ng ilaw, anggulo, at kalidad ng larawan.")}
       </p>
     </div>
   );

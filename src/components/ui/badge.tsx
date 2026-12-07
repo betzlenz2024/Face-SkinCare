@@ -1,6 +1,7 @@
 import type { HTMLAttributes } from "react";
 import { cn } from "@/lib/utils";
 import type { Severity } from "@/lib/types";
+import type { Language } from "@/lib/language";
 
 export function Badge({
   className,
@@ -24,7 +25,10 @@ const severityStyles: Record<Severity, string> = {
   noticeable: "bg-[#fbe9e6] text-[#a1443b] border-[#f0cfc9]",
 };
 
-export function SeverityBadge({ severity }: { severity: Severity }) {
+export function SeverityBadge({ severity, language = "fil" }: { severity: Severity; language?: Language }) {
+  const labels: Record<Severity, string> = language === "en"
+    ? { none: "None", mild: "Mild", moderate: "Moderate", noticeable: "Noticeable" }
+    : { none: "Wala", mild: "Banayad", moderate: "Katamtaman", noticeable: "Kapansin-pansin" };
   return (
     <span
       className={cn(
@@ -32,7 +36,7 @@ export function SeverityBadge({ severity }: { severity: Severity }) {
         severityStyles[severity],
       )}
     >
-      {{ none: "Wala", mild: "Banayad", moderate: "Katamtaman", noticeable: "Kapansin-pansin" }[severity]}
+      {labels[severity]}
     </span>
   );
 }
