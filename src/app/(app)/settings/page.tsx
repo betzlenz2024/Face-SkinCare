@@ -181,7 +181,7 @@ export default function SettingsPage() {
       <Card>
         <h2 className="font-display text-lg font-semibold">Pagkapribado at datos</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          SkinSight AI treats your facial images and reports as sensitive personal
+          SkinSight AI by Bebet treats your facial images and reports as sensitive personal
           data. Scan images are processed for analysis and are not sold. You can
           delete your history at any time.
         </p>
@@ -201,7 +201,7 @@ export default function SettingsPage() {
       </Card>
 
       <p className="rounded-2xl border border-border bg-muted/50 px-4 py-3 text-xs text-muted-foreground">
-        SkinSight AI provides visual estimates only — not a medical diagnosis. For
+        SkinSight AI by Bebet provides visual estimates only — not a medical diagnosis. For
         persistent or severe concerns, please consult a dermatologist.
       </p>
     </div>

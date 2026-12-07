@@ -21,7 +21,7 @@ export default function AssistantPage() {
     {
       role: "assistant",
       content:
-        "Kumusta! Ako ang katulong mo sa SkinSight. Magtanong tungkol sa pagsusuri sa balat mo o pangkalahatang pangangalaga rito. Makapagpapaliwanag ako, pero hindi ako dermatologist at hindi ako makapagbibigay ng diyagnosis.",
+        "Kumusta! Ako ang katulong mo sa SkinSight AI by Bebet. Magtanong tungkol sa pagsusuri sa balat mo o pangkalahatang pangangalaga rito. Makapagpapaliwanag ako, pero hindi ako dermatologist at hindi ako makapagbibigay ng diyagnosis.",
     },
   ]);
   const [input, setInput] = useState("");

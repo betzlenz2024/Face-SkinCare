@@ -14,7 +14,7 @@ export default function AuthLayout({
             <Image src="/branding/doctor-avatar.png" alt="" width={36} height={36} className="h-9 w-9 object-contain" />
           </span>
           <span className="font-display text-xl font-semibold tracking-tight">
-            SkinSight <span className="text-primary">AI</span>
+            SkinSight <span className="text-primary">AI by Bebet</span>
           </span>
         </Link>
       </header>
