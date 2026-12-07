@@ -14,40 +14,40 @@ import { Button } from "@/components/ui/button";
 const features = [
   {
     icon: ScanFace,
-    title: "Guided 30-second scan",
-    body: "A calm, multi-angle capture flow that confirms you got the right angles before it finishes.",
+    title: "May gabay na 30-segundong pagkuha ng larawan",
+    body: "Isang mahinahong proseso ng pagkuha ng larawan mula sa iba't ibang anggulo, na tinitiyak na nakuha ang mga kinakailangang anggulo.",
   },
   {
     icon: Sparkles,
-    title: "AI skin observations",
-    body: "Careful, visible-only analysis with severity estimates and confidence indicators — never a diagnosis.",
+    title: "Mga obserbasyon ng AI sa balat",
+    body: "Maingat na pagsusuring batay lamang sa nakikita, may pagtataya sa tindi at antas ng katiyakan—hindi kailanman medikal na diyagnosis.",
   },
   {
     icon: Sun,
-    title: "Personalized routine",
-    body: "Morning and evening routines with clear reasons for each ingredient and patch-test guidance.",
+    title: "Personal na rutin",
+    body: "Mga rutin sa umaga at gabi, paliwanag sa bawat sangkap, at gabay sa paunang pagsubok sa balat.",
   },
   {
     icon: MessageCircle,
-    title: "Skincare assistant",
-    body: "Ask questions and get plain-language explanations grounded in your latest analysis.",
+    title: "Katulong sa pangangalaga ng balat",
+    body: "Magtanong at tumanggap ng malinaw na paliwanag batay sa pinakabago mong pagsusuri.",
   },
   {
     icon: LineChart,
-    title: "Progress tracker",
-    body: "Rescan over time and see how visible characteristics change — with honest, cautious summaries.",
+    title: "Tagasubaybay ng pagbabago",
+    body: "Kumuha muli ng larawan paminsan-minsan at tingnan ang mga nakikitang pagbabago, na may tapat at maingat na buod.",
   },
   {
     icon: ShieldCheck,
-    title: "Privacy-first",
-    body: "You control your data. Clear consent, minimal retention, and one-tap deletion.",
+    title: "Prayoridad ang pagkapribado",
+    body: "Ikaw ang may kontrol sa iyong datos. Malinaw ang pahintulot, kaunti lamang ang iniimbak, at madaling burahin.",
   },
 ];
 
 const steps = [
-  { n: "01", t: "Create your account", d: "Sign up with a username, full name, email, and password." },
-  { n: "02", t: "Scan your face", d: "Follow the guided front, left, right, upper, and lower views." },
-  { n: "03", t: "Understand your skin", d: "Get a structured visual report and a personalized routine." },
+  { n: "01", t: "Gumawa ng account", d: "Mag-sign up gamit ang pangalan ng user, buong pangalan, email, at password." },
+  { n: "02", t: "Kunan ng larawan ang mukha", d: "Sundin ang mga gabay sa pagkuha ng larawan sa harap, kaliwa, kanan, itaas, at ibaba." },
+  { n: "03", t: "Unawain ang iyong balat", d: "Tumanggap ng organisadong biswal na ulat at personal na rutin." },
 ];
 
 export default function LandingPage() {
@@ -64,10 +64,10 @@ export default function LandingPage() {
         </Link>
         <nav className="flex items-center gap-2">
           <Link href="/login">
-            <Button variant="ghost" size="sm">Log in</Button>
+            <Button variant="ghost" size="sm">Mag-log in</Button>
           </Link>
           <Link href="/signup">
-            <Button size="sm">Get started</Button>
+            <Button size="sm">Magsimula</Button>
           </Link>
         </nav>
       </header>
@@ -76,45 +76,44 @@ export default function LandingPage() {
         <div className="mx-auto grid max-w-6xl items-center gap-12 px-6 py-20 md:grid-cols-2 md:py-28">
           <div className="animate-rise">
             <span className="inline-flex items-center gap-2 rounded-full border border-secondary/60 bg-card/70 px-3 py-1 text-xs font-medium text-primary">
-              <Sparkles className="h-3.5 w-3.5" /> AI-powered skincare
+              <Sparkles className="h-3.5 w-3.5" /> Pangangalaga sa balat gamit ang AI
             </span>
             <h1 className="mt-5 font-display text-4xl font-semibold leading-tight text-balance text-foreground sm:text-5xl">
-              See your skin. Understand your skin. Care smarter.
+              Tingnan ang iyong balat. Unawain ito. Alagaan ito nang mas mabuti.
             </h1>
             <p className="mt-5 max-w-lg text-base leading-relaxed text-muted-foreground">
-              SkinSight AI guides a quick multi-angle facial scan, turns what is
-              visible into an organized report, and builds a gentle routine that
-              fits your skin — with honest, non-medical guidance.
+              Ginagabayan ka ng SkinSight AI sa mabilis na pagkuha ng larawan ng mukha mula sa iba’t ibang anggulo, ginagawang organisadong ulat ang mga nakikita, at
+              inaayos ang mga nakikitang katangian sa isang ulat, at gumagawa ng banayad na rutin na angkop sa iyong balat—kasama ang tapat at di-medikal na gabay.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <Link href="/signup">
                 <Button size="lg">
-                  Start your first scan <ArrowRight className="h-4 w-4" />
+                  Simulan ang unang pagkuha ng larawan <ArrowRight className="h-4 w-4" />
                 </Button>
               </Link>
               <Link href="/login">
-                <Button variant="outline" size="lg">I have an account</Button>
+                <Button variant="outline" size="lg">May account na ako</Button>
               </Link>
             </div>
             <p className="mt-4 text-xs text-muted-foreground">
-              For adults 18+. Visual estimates only — not a medical diagnosis.
+              Para lamang sa mga nasa hustong gulang (18+). Biswal na pagtataya lamang ito, hindi medikal na diyagnosis.
             </p>
           </div>
 
           <div className="animate-rise">
             <div className="card-surface relative mx-auto max-w-md p-8">
               <div className="absolute -right-4 -top-4 rounded-full bg-accent/70 px-4 py-2 text-xs font-medium text-accent-foreground shadow-sm">
-                30-second scan
+                30-segundong pagkuha
               </div>
               <div className="flex flex-col items-center gap-4 text-center">
                 <div className="relative grid h-40 w-40 place-items-center rounded-full border-2 border-dashed border-secondary bg-secondary/10">
                   <ScanFace className="h-16 w-16 text-primary" strokeWidth={1.4} />
                   <span className="absolute -bottom-3 rounded-full bg-primary px-3 py-1 text-xs font-medium text-primary-foreground">
-                    <Camera className="mr-1 inline h-3 w-3" /> Front · Left · Right
+                    <Camera className="mr-1 inline h-3 w-3" /> Harap · Kaliwa · Kanan
                   </span>
                 </div>
                 <div className="mt-4 w-full space-y-2">
-                  {["Front", "Left", "Right", "Upper", "Lower"].map((v, i) => (
+                  {["Harap", "Kaliwa", "Kanan", "Itaas", "Ibaba"].map((v, i) => (
                     <div key={v} className="flex items-center gap-3 text-left">
                       <span className="grid h-6 w-6 place-items-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
                         {i + 1}
@@ -139,11 +138,10 @@ export default function LandingPage() {
 
       <section className="mx-auto max-w-6xl px-6 py-20">
         <h2 className="text-center font-display text-3xl font-semibold">
-          Everything you need to care smarter
+          Lahat ng kailangan para maalagaan nang mas mabuti ang iyong balat
         </h2>
         <p className="mx-auto mt-3 max-w-2xl text-center text-muted-foreground">
-          A complete, working experience — from account creation to guided scan,
-          AI analysis, routine, assistant, and progress tracking.
+          Kumpletong karanasan—mula sa paggawa ng account at pagkuha ng larawang may gabay, hanggang sa pagsusuri ng AI, rutin, katulong, at pagsubaybay sa pagbabago.
         </p>
         <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {features.map((f) => (
@@ -160,7 +158,7 @@ export default function LandingPage() {
 
       <section className="bg-primary/95 text-primary-foreground">
         <div className="mx-auto max-w-6xl px-6 py-16">
-          <h2 className="font-display text-3xl font-semibold">How it works</h2>
+          <h2 className="font-display text-3xl font-semibold">Paano ito gumagana</h2>
           <div className="mt-10 grid gap-8 md:grid-cols-3">
             {steps.map((s) => (
               <div key={s.n}>
@@ -173,7 +171,7 @@ export default function LandingPage() {
           <div className="mt-12">
             <Link href="/signup">
               <Button className="bg-highlight text-primary hover:bg-highlight/90" size="lg">
-                Create your account <ArrowRight className="h-4 w-4" />
+                Gumawa ng account <ArrowRight className="h-4 w-4" />
               </Button>
             </Link>
           </div>
@@ -182,8 +180,8 @@ export default function LandingPage() {
 
       <footer className="mx-auto max-w-6xl px-6 py-10 text-sm text-muted-foreground">
         <div className="flex flex-col items-center justify-between gap-3 border-t border-border pt-6 sm:flex-row">
-          <span>© {new Date().getFullYear()} SkinSight AI. All rights reserved.</span>
-          <span>Visual estimates only. Not a medical diagnosis.</span>
+          <span>© {new Date().getFullYear()} SkinSight AI. Nakalaan ang lahat ng karapatan.</span>
+          <span>Biswal na pagtataya lamang ito. Hindi ito medikal na diyagnosis.</span>
         </div>
       </footer>
     </div>

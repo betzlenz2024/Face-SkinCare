@@ -11,9 +11,9 @@ interface Msg {
 }
 
 const suggestions = [
-  "How do I use niacinamide safely?",
-  "What should I do about visible pores?",
-  "Can I use vitamin C with retinol?",
+  "Paano ligtas gamitin ang niacinamide?",
+  "Ano ang maaari kong gawin tungkol sa nakikitang mga pores?",
+  "Maaari ko bang gamitin nang magkasama ang bitamina C at retinol?",
 ];
 
 export default function AssistantPage() {
@@ -21,7 +21,7 @@ export default function AssistantPage() {
     {
       role: "assistant",
       content:
-        "Hi! I'm your SkinSight assistant. Ask me about your skin analysis or general skincare. I can explain things, but I'm not a dermatologist and can't diagnose conditions.",
+        "Kumusta! Ako ang katulong mo sa SkinSight. Magtanong tungkol sa pagsusuri sa balat mo o pangkalahatang pangangalaga rito. Makapagpapaliwanag ako, pero hindi ako dermatologist at hindi ako makapagbibigay ng diyagnosis.",
     },
   ]);
   const [input, setInput] = useState("");
@@ -47,7 +47,7 @@ export default function AssistantPage() {
         }),
       });
       const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Something went wrong");
+      if (!res.ok) throw new Error(json.error || "Nagkaroon ng problema");
       setMessages((m) => [...m, { role: "assistant", content: json.reply }]);
     } catch (e) {
       setError((e as Error).message);
@@ -62,10 +62,9 @@ export default function AssistantPage() {
   return (
     <div className="mx-auto flex h-[calc(100vh-8rem)] max-w-3xl flex-col">
       <div className="mb-4">
-        <h1 className="font-display text-3xl font-semibold">AI skincare assistant</h1>
+        <h1 className="font-display text-3xl font-semibold">Katulong na AI sa pangangalaga ng balat</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Ask questions about your skin or routine. General guidance only — not
-          medical advice.
+          Magtanong tungkol sa balat o rutin mo. Pangkalahatang gabay lamang ito, hindi payong medikal.
         </p>
       </div>
 
@@ -93,7 +92,7 @@ export default function AssistantPage() {
           {loading && (
             <div className="flex justify-start">
               <div className="flex items-center gap-2 rounded-2xl bg-muted px-4 py-2.5 text-sm text-muted-foreground">
-                <Loader2 className="h-4 w-4 animate-spin" /> Thinking…
+                <Loader2 className="h-4 w-4 animate-spin" /> Nag-iisip…
               </div>
             </div>
           )}
@@ -128,7 +127,7 @@ export default function AssistantPage() {
           <Input
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Ask about your skin…"
+            placeholder="Magtanong tungkol sa iyong balat…"
             disabled={loading}
           />
           <Button type="submit" disabled={loading || !input.trim()} className="shrink-0">

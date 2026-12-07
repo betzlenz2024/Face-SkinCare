@@ -21,15 +21,14 @@ export default async function RoutinePage() {
           <Sun className="h-8 w-8" />
         </div>
         <h1 className="mt-4 font-display text-2xl font-semibold">
-          Your routine will appear here
+          Dito lalabas ang rutin mo
         </h1>
         <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-          Complete a scan and we&apos;ll build a gentle morning and evening routine
-          around your visible skin.
+          Kumuha ng larawan at gagawa kami ng banayad na rutin sa umaga at gabi batay sa nakikitang kalagayan ng balat mo.
         </p>
         <Link href="/scan" className="mt-6 inline-block">
           <Button size="lg">
-            <ScanFace className="h-4 w-4" /> Scan my face
+            <ScanFace className="h-4 w-4" /> Kunan ng larawan ang mukha
           </Button>
         </Link>
       </Card>
@@ -41,7 +40,7 @@ export default async function RoutinePage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-display text-3xl font-semibold">Skincare routine</h1>
+        <h1 className="font-display text-3xl font-semibold">Rutin sa pangangalaga ng balat</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Personalized from your latest analysis. Introduce one new product at a
           time.
@@ -52,7 +51,7 @@ export default async function RoutinePage() {
         <Card>
           <div className="flex items-center gap-2">
             <Sun className="h-5 w-5 text-highlight" />
-            <h2 className="font-display text-xl font-semibold">Morning</h2>
+            <h2 className="font-display text-xl font-semibold">Umaga</h2>
           </div>
           <ol className="mt-4 space-y-3">
             {data.morning_routine?.map((step, i) => (
@@ -69,7 +68,7 @@ export default async function RoutinePage() {
         <Card>
           <div className="flex items-center gap-2">
             <Moon className="h-5 w-5 text-primary" />
-            <h2 className="font-display text-xl font-semibold">Evening</h2>
+            <h2 className="font-display text-xl font-semibold">Gabi</h2>
           </div>
           <ol className="mt-4 space-y-3">
             {data.evening_routine?.map((step, i) => (
@@ -86,7 +85,7 @@ export default async function RoutinePage() {
 
       {data.recommendations?.length > 0 && (
         <Card>
-          <h2 className="font-display text-lg font-semibold">Why these ingredients</h2>
+          <h2 className="font-display text-lg font-semibold">Bakit ito ang mga sangkap</h2>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             {data.recommendations.map((r, i) => (
               <div key={i} className="rounded-xl border border-border bg-muted/40 p-3">
@@ -99,12 +98,12 @@ export default async function RoutinePage() {
       )}
 
       <Card className="bg-secondary/10">
-        <h2 className="font-display text-lg font-semibold">A gentle reminder</h2>
+        <h2 className="font-display text-lg font-semibold">Paalala sa banayad na pangangalaga</h2>
         <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
-          <li>• Patch-test new products on your inner arm for 24–48 hours first.</li>
-          <li>• Introduce one active ingredient at a time, not several at once.</li>
-          <li>• Stop using anything that stings, burns, or causes a rash.</li>
-          <li>• See a dermatologist for persistent or severe concerns.</li>
+          <li>• Subukan muna ang bagong produkto sa loob ng braso at maghintay ng 24–48 oras.</li>
+          <li>• Isa-isang ipakilala ang mga aktibong sangkap; huwag gumamit ng marami nang sabay-sabay.</li>
+          <li>• Itigil ang paggamit ng anumang nagdudulot ng hapdi, paso, o pantal.</li>
+          <li>• Magpatingin sa dermatologist kung nagpapatuloy o malubha ang mga alalahanin.</li>
         </ul>
       </Card>
     </div>

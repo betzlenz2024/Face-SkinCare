@@ -9,8 +9,8 @@ import { Button } from "@/components/ui/button";
 import { Input, Label, FieldError } from "@/components/ui/input";
 
 const loginSchema = z.object({
-  email: z.string().email("Enter a valid email address"),
-  password: z.string().min(1, "Enter your password"),
+  email: z.string().email("Maglagay ng wastong email address"),
+  password: z.string().min(1, "Ilagay ang iyong password"),
 });
 
 function LoginForm() {
@@ -44,13 +44,13 @@ function LoginForm() {
         password: form.password,
       });
       if (error) {
-        setErrors({ form: error.message });
+        setErrors({ form: "Hindi makapag-log in. Tiyaking tama ang email at password mo." });
         return;
       }
       router.push(next);
       router.refresh();
     } catch (err) {
-      setErrors({ form: (err as Error).message || "Something went wrong" });
+      setErrors({ form: (err as Error).message || "Nagkaroon ng problema" });
     } finally {
       setLoading(false);
     }
@@ -58,14 +58,14 @@ function LoginForm() {
 
   return (
     <div className="card-surface w-full max-w-md p-8">
-      <h1 className="font-display text-2xl font-semibold">Welcome back</h1>
+      <h1 className="font-display text-2xl font-semibold">Maligayang pagbabalik</h1>
       <p className="mt-1 text-sm text-muted-foreground">
-        Log in to continue your skin journey.
+        Mag-log in to continue your skin journey.
       </p>
 
       <form onSubmit={onSubmit} className="mt-6 space-y-4" noValidate>
         <div>
-          <Label htmlFor="email">Email</Label>
+          <Label htmlFor="email">Adres ng email</Label>
           <Input
             id="email"
             type="email"
@@ -78,13 +78,13 @@ function LoginForm() {
         </div>
 
         <div>
-          <Label htmlFor="password">Password</Label>
+          <Label htmlFor="password">Lihim na salita</Label>
           <Input
             id="password"
             type="password"
             value={form.password}
             onChange={(e) => setForm({ ...form, password: e.target.value })}
-            placeholder="Your password"
+            placeholder="Ang iyong password"
             autoComplete="current-password"
           />
           <FieldError>{errors.password}</FieldError>
@@ -97,14 +97,14 @@ function LoginForm() {
         )}
 
         <Button type="submit" className="w-full" disabled={loading}>
-          {loading ? "Logging in…" : "Log in"}
+          {loading ? "Nagla-log in…" : "Mag-log in"}
         </Button>
       </form>
 
       <p className="mt-6 text-center text-sm text-muted-foreground">
-        New here?{" "}
+        Bago ka rito?{" "}
         <Link href="/signup" className="font-medium text-primary hover:underline">
-          Create an account
+          Gumawa ng account
         </Link>
       </p>
     </div>
@@ -113,7 +113,7 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={<div className="card-surface w-full max-w-md p-8">Loading…</div>}>
+    <Suspense fallback={<div className="card-surface w-full max-w-md p-8">Naglo-load…</div>}>
       <LoginForm />
     </Suspense>
   );

@@ -12,20 +12,20 @@ const signupSchema = z
   .object({
     username: z
       .string()
-      .min(3, "Username must be at least 3 characters")
-      .max(24, "Username must be at most 24 characters")
-      .regex(/^[a-zA-Z0-9_]+$/, "Use letters, numbers, and underscores only"),
-    fullName: z.string().min(2, "Please enter your full name"),
-    email: z.string().email("Enter a valid email address"),
+      .min(3, "Dapat hindi bababa sa 3 karakter ang pangalan ng user")
+      .max(24, "Dapat hindi hihigit sa 24 na karakter ang pangalan ng user")
+      .regex(/^[a-zA-Z0-9_]+$/, "Gumamit lamang ng mga letra, numero, at salungguhit"),
+    fullName: z.string().min(2, "Ilagay ang iyong buong pangalan"),
+    email: z.string().email("Maglagay ng wastong email address"),
     password: z
       .string()
-      .min(8, "Password must be at least 8 characters")
-      .regex(/[A-Za-z]/, "Include at least one letter")
-      .regex(/[0-9]/, "Include at least one number"),
+      .min(8, "Dapat hindi bababa sa 8 karakter ang password")
+      .regex(/[A-Za-z]/, "Magsama ng kahit isang letra")
+      .regex(/[0-9]/, "Magsama ng kahit isang numero"),
     ageConfirmed: z
       .boolean()
       .refine((v) => v === true, {
-        message: "You must confirm you are 18 or older",
+        message: "Kumpirmahing 18 taong gulang ka pataas",
       }),
   });
 
@@ -78,9 +78,9 @@ export function SignupForm() {
         "is_username_available",
         { uname: form.username },
       );
-      if (rpcError) throw new Error(rpcError.message);
+      if (rpcError) throw new Error("Hindi masuri kung magagamit ang pangalan. Pakisubukan muli.");
       if (!available) {
-        setErrors({ username: "That username is already taken" });
+        setErrors({ username: "May gumagamit na ng pangalang iyon" });
         return;
       }
 
@@ -98,7 +98,7 @@ export function SignupForm() {
       });
 
       if (error) {
-        setErrors({ form: error.message });
+        setErrors({ form: "Hindi nagawang gawin ang account. Tiyaking wasto ang mga inilagay mo at subukan muli." });
         return;
       }
 
@@ -107,11 +107,11 @@ export function SignupForm() {
         router.refresh();
       } else {
         setMessage(
-          "Almost there! Check your email to confirm your account, then log in.",
+          "Malapit na! Tingnan ang iyong email para kumpirmahin ang account, pagkatapos ay mag-log in.",
         );
       }
     } catch (err) {
-      setErrors({ form: (err as Error).message || "Something went wrong" });
+      setErrors({ form: (err as Error).message || "Nagkaroon ng problema" });
     } finally {
       setLoading(false);
     }
@@ -119,38 +119,38 @@ export function SignupForm() {
 
   return (
     <div className="card-surface w-full max-w-md p-8">
-      <h1 className="font-display text-2xl font-semibold">Create your account</h1>
+      <h1 className="font-display text-2xl font-semibold">Gumawa ng account</h1>
       <p className="mt-1 text-sm text-muted-foreground">
-        Start understanding your skin in minutes.
+        Simulan nang unawain ang iyong balat sa loob lamang ng ilang minuto.
       </p>
 
       <form onSubmit={onSubmit} className="mt-6 space-y-4" noValidate>
         <div>
-          <Label htmlFor="username">Username</Label>
+          <Label htmlFor="username">Pangalan ng user</Label>
           <Input
             id="username"
             value={form.username}
             onChange={(e) => update("username", e.target.value)}
-            placeholder="e.g. glow_with_ana"
+            placeholder="hal. kintab_ni_ana"
             autoComplete="username"
           />
           <FieldError>{errors.username}</FieldError>
         </div>
 
         <div>
-          <Label htmlFor="fullName">Full name</Label>
+          <Label htmlFor="fullName">Buong pangalan</Label>
           <Input
             id="fullName"
             value={form.fullName}
             onChange={(e) => update("fullName", e.target.value)}
-            placeholder="Your display name"
+            placeholder="Pangalang ipapakita sa iyong profile"
             autoComplete="name"
           />
           <FieldError>{errors.fullName}</FieldError>
         </div>
 
         <div>
-          <Label htmlFor="email">Email</Label>
+          <Label htmlFor="email">Adres ng email</Label>
           <Input
             id="email"
             type="email"
@@ -163,13 +163,13 @@ export function SignupForm() {
         </div>
 
         <div>
-          <Label htmlFor="password">Password</Label>
+          <Label htmlFor="password">Lihim na salita</Label>
           <Input
             id="password"
             type="password"
             value={form.password}
             onChange={(e) => update("password", e.target.value)}
-            placeholder="At least 8 characters"
+            placeholder="Hindi bababa sa 8 karakter"
             autoComplete="new-password"
           />
           <FieldError>{errors.password}</FieldError>
@@ -182,7 +182,7 @@ export function SignupForm() {
             onChange={(e) => update("ageConfirmed", e.target.checked)}
             className="mt-1 h-4 w-4 rounded border-border accent-primary"
           />
-          <span>I confirm I am 18 years old or older.</span>
+          <span>Kinukumpirma kong 18 taong gulang ako o pataas.</span>
         </label>
         <FieldError>{errors.ageConfirmed}</FieldError>
 
@@ -198,14 +198,14 @@ export function SignupForm() {
         )}
 
         <Button type="submit" className="w-full" disabled={loading}>
-          {loading ? "Creating account…" : "Create account"}
+          {loading ? "Ginagawa ang account…" : "Gumawa ng account"}
         </Button>
       </form>
 
       <p className="mt-6 text-center text-sm text-muted-foreground">
-        Already have an account?{" "}
+        May account ka na ba?{" "}
         <Link href="/login" className="font-medium text-primary hover:underline">
-          Log in
+          Mag-log in
         </Link>
       </p>
     </div>

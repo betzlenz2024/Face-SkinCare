@@ -50,17 +50,17 @@ export default async function DashboardPage() {
     <div className="space-y-8">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <p className="text-sm font-medium text-primary">Welcome back</p>
+          <p className="text-sm font-medium text-primary">Maligayang pagbabalik</p>
           <h1 className="mt-1 font-display text-3xl font-semibold">
-            Hi, {firstName} 👋
+            Kumusta, {firstName} 👋
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Here is a snapshot of your skin journey.
+            Narito ang buod ng iyong pag-aalaga sa balat.
           </p>
         </div>
         <Link href="/scan">
           <Button size="lg">
-            <ScanFace className="h-4 w-4" /> Start a scan
+            <ScanFace className="h-4 w-4" /> Simulan ang pagkuha ng larawan
           </Button>
         </Link>
       </div>
@@ -71,7 +71,7 @@ export default async function DashboardPage() {
             <CalendarClock className="h-5 w-5" />
           </span>
           <div>
-            <p className="text-xs text-muted-foreground">Last scan</p>
+            <p className="text-xs text-muted-foreground">Huling kuha ng larawan</p>
             <p className="font-display text-lg font-semibold">
               {formatDate(lastScanDate)}
             </p>
@@ -82,7 +82,7 @@ export default async function DashboardPage() {
             <Sparkles className="h-5 w-5" />
           </span>
           <div>
-            <p className="text-xs text-muted-foreground">Total scans</p>
+            <p className="text-xs text-muted-foreground">Kabuuang bilang ng mga kuha</p>
             <p className="font-display text-lg font-semibold">{scanCount ?? 0}</p>
           </div>
         </Card>
@@ -91,12 +91,12 @@ export default async function DashboardPage() {
             <CalendarClock className="h-5 w-5" />
           </span>
           <div>
-            <p className="text-xs text-muted-foreground">Next suggested scan</p>
+            <p className="text-xs text-muted-foreground">Susunod na inirerekomendang kuha</p>
             <p className="font-display text-lg font-semibold">
               {nextScan
                 ? daysToNext && daysToNext > 0
-                  ? `in ${daysToNext} day${daysToNext === 1 ? "" : "s"}`
-                  : "Ready now"
+                  ? `sa loob ng ${daysToNext} araw`
+                  : "Maaari nang kumuha ngayon"
                 : "—"}
             </p>
           </div>
@@ -109,7 +109,7 @@ export default async function DashboardPage() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 className="font-display text-xl font-semibold">
-                  Latest analysis
+                  Pinakabagong pagsusuri
                 </h2>
                 <p className="text-xs text-muted-foreground">
                   {formatDate(latest?.created_at)}
@@ -134,7 +134,7 @@ export default async function DashboardPage() {
             </div>
             <Link href="/analysis" className="mt-6 inline-block">
               <Button variant="outline">
-                View full report <ArrowRight className="h-4 w-4" />
+                Tingnan ang buong ulat <ArrowRight className="h-4 w-4" />
               </Button>
             </Link>
           </Card>
@@ -143,13 +143,13 @@ export default async function DashboardPage() {
             <div className="flex items-center gap-2">
               <Sun className="h-5 w-5 text-highlight" />
               <h2 className="font-display text-lg font-semibold">
-                Recommended routine
+                Inirerekomendang rutin
               </h2>
             </div>
             <div className="mt-4 space-y-3">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  Morning
+                  Umaga
                 </p>
                 <ul className="mt-1 space-y-1 text-sm">
                   {report.morning_routine?.slice(0, 4).map((s, i) => (
@@ -161,7 +161,7 @@ export default async function DashboardPage() {
               </div>
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  Evening
+                  Gabi
                 </p>
                 <ul className="mt-1 space-y-1 text-sm">
                   {report.evening_routine?.slice(0, 4).map((s, i) => (
@@ -174,7 +174,7 @@ export default async function DashboardPage() {
             </div>
             <Link href="/routine" className="mt-6 inline-block">
               <Button variant="outline" size="sm">
-                Full routine <ArrowRight className="h-3.5 w-3.5" />
+                Buong rutin <ArrowRight className="h-3.5 w-3.5" />
               </Button>
             </Link>
           </Card>
@@ -185,23 +185,22 @@ export default async function DashboardPage() {
             <ScanFace className="h-8 w-8" />
           </div>
           <h2 className="mt-4 font-display text-xl font-semibold">
-            Your first scan awaits
+            Handa na ang unang pagkuha ng larawan mo
           </h2>
           <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-            Complete a guided 30-second facial scan to get your first visual skin
-            analysis and personalized routine.
+            Kumpletuhin ang may gabay na 30-segundong pagkuha ng larawan ng mukha para matanggap ang unang biswal na pagsusuri sa balat at personal na rutin.
           </p>
           <Link href="/scan" className="mt-6 inline-block">
             <Button size="lg">
-              <ScanFace className="h-4 w-4" /> Scan my face
+              <ScanFace className="h-4 w-4" /> Kunan ng larawan ang mukha
             </Button>
           </Link>
         </Card>
       )}
 
       <p className="rounded-2xl border border-border bg-muted/50 px-4 py-3 text-xs text-muted-foreground">
-        SkinSight AI provides visual estimates only — not a medical diagnosis.
-        For persistent or severe concerns, please consult a dermatologist.
+        Biswal na pagtataya lamang ang ibinibigay ng SkinSight AI—hindi ito medikal na diyagnosis.
+        Kumonsulta sa dermatologist kung nagpapatuloy o malubha ang mga alalahanin.
       </p>
     </div>
   );

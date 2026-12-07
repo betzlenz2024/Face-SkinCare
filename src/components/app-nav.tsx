@@ -15,14 +15,14 @@ import {
 import { cn } from "@/lib/utils";
 
 const items = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/scan", label: "Scan My Face", icon: ScanFace },
-  { href: "/analysis", label: "My Skin Analysis", icon: Sparkles },
-  { href: "/routine", label: "Skincare Routine", icon: Sun },
-  { href: "/assistant", label: "AI Assistant", icon: MessageCircle },
-  { href: "/progress", label: "Skin Progress", icon: LineChart },
-  { href: "/profile", label: "Profile", icon: User },
-  { href: "/settings", label: "Settings", icon: Settings },
+  { href: "/dashboard", label: "Pangunahing Pahina", icon: LayoutDashboard },
+  { href: "/scan", label: "Kunan ng Larawan ang Mukha", icon: ScanFace },
+  { href: "/analysis", label: "Pagsusuri sa Balat", icon: Sparkles },
+  { href: "/routine", label: "Rutin sa Pangangalaga ng Balat", icon: Sun },
+  { href: "/assistant", label: "Katulong na AI", icon: MessageCircle },
+  { href: "/progress", label: "Pagbabago ng Balat", icon: LineChart },
+  { href: "/profile", label: "Aking Impormasyon", icon: User },
+  { href: "/settings", label: "Mga Setting", icon: Settings },
 ];
 
 export function AppNav({ variant = "sidebar" }: { variant?: "sidebar" | "bar" }) {

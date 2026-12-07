@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { SignOutButton } from "@/components/sign-out-button";
 
-const skinTypes = ["", "Normal", "Dry", "Oily", "Combination", "Sensitive", "Not sure"];
+const skinTypes = ["", "Normal", "Tuyo", "Mamantika", "Halo-halo", "Sensitibo", "Hindi sigurado"];
 
 export default function SettingsPage() {
   const supabase = createClient();
@@ -70,15 +70,15 @@ export default function SettingsPage() {
       })
       .eq("id", userId);
     setSaving(false);
-    if (error) setError(error.message);
-    else setMessage("Profile updated.");
+    if (error) setError("Hindi nai-save ang mga pagbabago. Pakisubukan muli.");
+    else setMessage("Na-update ang profile.");
   }
 
   async function deleteHistory() {
     if (!userId) return;
     if (
       !window.confirm(
-        "Delete all your scan history, reports, and assistant messages? This cannot be undone.",
+        "Burahin ang lahat ng tala ng mga kuha, ulat, at mensahe sa katulong? Hindi na ito maibabalik.",
       )
     )
       return;
@@ -89,9 +89,9 @@ export default function SettingsPage() {
       await supabase.from("chat_messages").delete().eq("user_id", userId);
       await supabase.from("reports").delete().eq("user_id", userId);
       await supabase.from("scans").delete().eq("user_id", userId);
-      setMessage("Your scan history has been deleted.");
+      setMessage("Nabura na ang mga tala ng mga kuha mo.");
     } catch (err) {
-      setError((err as Error).message);
+      setError("Hindi nabura ang mga tala. Pakisubukan muli.");
     } finally {
       setDeleting(false);
     }
@@ -99,22 +99,22 @@ export default function SettingsPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <h1 className="font-display text-3xl font-semibold">Settings</h1>
+      <h1 className="font-display text-3xl font-semibold">Mga Setting</h1>
 
       <Card>
-        <h2 className="font-display text-lg font-semibold">Skin profile</h2>
+        <h2 className="font-display text-lg font-semibold">Profile ng balat</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          These details help personalize your routine. They are private to you.
+          Nakakatulong ang mga detalyeng ito para iangkop ang rutin mo. Ikaw lamang ang makakakita nito.
         </p>
 
         {loading ? (
           <div className="mt-4 flex items-center gap-2 text-sm text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" /> Loading…
+            <Loader2 className="h-4 w-4 animate-spin" /> Naglo-load…
           </div>
         ) : (
           <form onSubmit={save} className="mt-4 space-y-4">
             <div>
-              <Label htmlFor="full_name">Full name</Label>
+              <Label htmlFor="full_name">Buong pangalan</Label>
               <Input
                 id="full_name"
                 value={form.full_name}
@@ -122,7 +122,7 @@ export default function SettingsPage() {
               />
             </div>
             <div>
-              <Label htmlFor="skin_type">Skin type</Label>
+              <Label htmlFor="skin_type">Uri ng balat</Label>
               <select
                 id="skin_type"
                 value={form.skin_type}
@@ -131,27 +131,27 @@ export default function SettingsPage() {
               >
                 {skinTypes.map((t) => (
                   <option key={t} value={t}>
-                    {t || "Select…"}
+                    {t || "Pumili…"}
                   </option>
                 ))}
               </select>
             </div>
             <div>
-              <Label htmlFor="allergies">Allergies / ingredient restrictions</Label>
+              <Label htmlFor="allergies">Mga allergy / sangkap na dapat iwasan</Label>
               <Input
                 id="allergies"
                 value={form.allergies}
                 onChange={(e) => setForm({ ...form, allergies: e.target.value })}
-                placeholder="e.g. fragrance, nuts"
+                placeholder="hal. pabango, mani"
               />
             </div>
             <div>
-              <Label htmlFor="concerns">Concerns (comma-separated)</Label>
+              <Label htmlFor="concerns">Mga alalahanin (paghiwalayin ng kuwit)</Label>
               <Input
                 id="concerns"
                 value={form.concerns}
                 onChange={(e) => setForm({ ...form, concerns: e.target.value })}
-                placeholder="e.g. acne, redness, dark spots"
+                placeholder="hal. tigyawat, pamumula, maiitim na batik"
               />
             </div>
 
@@ -172,14 +172,14 @@ export default function SettingsPage() {
               ) : (
                 <Save className="h-4 w-4" />
               )}
-              Save changes
+              I-save ang mga pagbabago
             </Button>
           </form>
         )}
       </Card>
 
       <Card>
-        <h2 className="font-display text-lg font-semibold">Privacy & data</h2>
+        <h2 className="font-display text-lg font-semibold">Pagkapribado at datos</h2>
         <p className="mt-1 text-sm text-muted-foreground">
           SkinSight AI treats your facial images and reports as sensitive personal
           data. Scan images are processed for analysis and are not sold. You can
@@ -192,7 +192,7 @@ export default function SettingsPage() {
             ) : (
               <Trash2 className="h-4 w-4" />
             )}
-            Delete scan history
+            Burahin ang mga tala ng kuha
           </Button>
           <div className="ml-auto">
             <SignOutButton />

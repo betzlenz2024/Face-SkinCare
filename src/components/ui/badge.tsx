@@ -32,7 +32,7 @@ export function SeverityBadge({ severity }: { severity: Severity }) {
         severityStyles[severity],
       )}
     >
-      {severity}
+      {{ none: "Wala", mild: "Banayad", moderate: "Katamtaman", noticeable: "Kapansin-pansin" }[severity]}
     </span>
   );
 }

@@ -8,7 +8,7 @@ export function cn(...inputs: ClassValue[]) {
 export function formatDate(value: string | Date | null | undefined) {
   if (!value) return "—";
   const d = typeof value === "string" ? new Date(value) : value;
-  return d.toLocaleDateString("en-PH", {
+  return d.toLocaleDateString("fil-PH", {
     year: "numeric",
     month: "short",
     day: "numeric",
