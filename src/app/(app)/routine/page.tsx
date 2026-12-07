@@ -7,6 +7,8 @@ import { RoutineTabs } from "@/components/routine-tabs";
 import type { SkinReportData } from "@/lib/types";
 import { getLanguage } from "@/lib/language-server";
 import { localized } from "@/lib/language";
+import { addDays, appDateString } from "@/lib/routine";
+import { toggleRoutineStep } from "./actions";
 
 export default async function RoutinePage() {
   const language = await getLanguage();
@@ -42,6 +44,15 @@ export default async function RoutinePage() {
   const data = report.data as SkinReportData;
   const recommendations = data.recommendations ?? [];
 
+  const today = appDateString();
+
+  const { data: routineLogs } = await supabase
+    .from("routine_logs")
+    .select("log_date, step_key")
+    .gte("log_date", addDays(today, -14))
+    .lte("log_date", today)
+    .order("log_date", { ascending: false });
+
   return (
     <div className="space-y-5">
       <header>
@@ -57,6 +68,9 @@ export default async function RoutinePage() {
         <RoutineTabs
           morning={data.morning_routine ?? []}
           evening={data.evening_routine ?? []}
+          logs={routineLogs ?? []}
+          today={today}
+          onToggle={toggleRoutineStep}
         />
       </Card>
 

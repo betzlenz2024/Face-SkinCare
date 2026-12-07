@@ -10,6 +10,8 @@ import { createClient } from "@/lib/supabase/server";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { RoutineStreakCard } from "@/components/routine-streak-card";
+import { addDays, appDateString } from "@/lib/routine";
 import { formatDate, daysBetween } from "@/lib/utils";
 import type { SkinReportData } from "@/lib/types";
 import { getLanguage } from "@/lib/language-server";
@@ -49,6 +51,19 @@ export default async function DashboardPage() {
   const firstName = (profile?.full_name || profile?.username || "there")
     .split(" ")[0];
 
+  const totalSteps =
+    (report?.morning_routine?.length ?? 0) + (report?.evening_routine?.length ?? 0);
+
+  const today = appDateString();
+
+  const { data: routineLogs } = await supabase
+    .from("routine_logs")
+    .select("log_date")
+    .gte("log_date", addDays(today, -30))
+    .lte("log_date", today);
+
+  const routineDates = (routineLogs ?? []).map((log) => log.log_date as string);
+
   return (
     <div className="space-y-8">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
@@ -67,6 +82,10 @@ export default async function DashboardPage() {
           </Button>
         </Link>
       </div>
+
+      {totalSteps > 0 && (
+        <RoutineStreakCard logDates={routineDates} totalSteps={totalSteps} today={today} />
+      )}
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Card className="flex items-center gap-4">
