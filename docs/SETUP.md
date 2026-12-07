@@ -24,10 +24,14 @@
 4. Paste the contents of [`supabase/migrations/0002_authenticated_table_grants.sql`](../supabase/migrations/0002_authenticated_table_grants.sql)
    and run it as well. It grants the signed-in app role the table privileges it
    needs while keeping row-level security enabled.
+5. Paste and run [`supabase/migrations/0003_scan_rate_limit.sql`](../supabase/migrations/0003_scan_rate_limit.sql).
+   It enables an atomic quota of 3 analysis requests per user per rolling 24 hours.
 
    If the initial migration has already been run on an existing project, run
    only `0002_authenticated_table_grants.sql` in the SQL Editor to add the
    missing privileges; do not rerun the initial migration.
+   Existing deployments should also run `0003_scan_rate_limit.sql` once to enable
+   the scan endpoint's database-backed usage protection.
 
 ## 4. Configure authentication
 

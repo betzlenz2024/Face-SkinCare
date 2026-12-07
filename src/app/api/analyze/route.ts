@@ -6,10 +6,10 @@ import { getOpenAI, OPENAI_MODEL } from "@/lib/openai";
 export const maxDuration = 60;
 
 const imageSchema = z.object({
-  angle: z.string().min(1).max(32),
+  angle: z.enum(["front", "left", "right", "upper", "lower"]),
   dataUrl: z
     .string()
-    .startsWith("data:image/")
+    .regex(/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/i)
     .max(2_500_000, "Masyadong malaki ang larawan"),
 });
 
@@ -113,6 +113,21 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Hindi wastong laman ng kahilingan" }, { status: 400 });
   }
 
+  const encodedImageBytes = parsed.images.reduce((total, image) => total + image.dataUrl.length, 0);
+  if (encodedImageBytes > 8_000_000) {
+    return NextResponse.json({ error: "Masyadong malaki ang kabuuang laki ng mga larawan" }, { status: 413 });
+  }
+
+  const { data: profile, error: profileError } = await supabase
+    .from("profiles")
+    .select("allergies")
+    .eq("id", user.id)
+    .maybeSingle();
+  if (profileError) {
+    console.error("analysis profile lookup error:", profileError);
+    return NextResponse.json({ error: "Hindi mabasa ang profile mo. Pakisubukan muli." }, { status: 500 });
+  }
+
   let openai;
   try {
     openai = getOpenAI();
@@ -123,11 +138,29 @@ export async function POST(request: Request) {
     );
   }
 
+  const { data: scanAllowed, error: limitError } = await supabase.rpc("claim_skin_scan");
+  if (limitError) {
+    console.error("scan limit check error:", limitError);
+    return NextResponse.json(
+      { error: "Hindi pa naka-configure ang scan protection. Patakbuhin ang Supabase migration 0003_scan_rate_limit.sql." },
+      { status: 503 },
+    );
+  }
+  if (!scanAllowed) {
+    return NextResponse.json(
+      { error: "Naabot mo na ang limit na 3 pagsusuri sa loob ng 24 oras. Subukan muli kapag may lumang request nang lumampas sa 24 oras." },
+      { status: 429 },
+    );
+  }
+
   const angleList = parsed.images.map((i) => i.angle).join(", ");
+  const allergyContext = profile?.allergies?.trim()
+    ? `Nabanggit ng gumagamit ang mga allergy o sangkap na iniiwasan: ${profile.allergies.trim()}. HUWAG irekomenda ang mga sangkap na ito o mga sangkap na karaniwang kaugnay nito. Banggitin kung kailangang tiyakin sa label ng produkto ang buong ingredient list.`
+    : "Walang nakatalang allergy sa profile. Huwag ipagpalagay na walang allergy ang gumagamit; paalalahanan siyang suriin ang ingredient list at mag-patch test.";
   const userContent = [
     {
       type: "text" as const,
-      text: `Suriin ang nakikitang balat ng mukha sa ${parsed.images.length} larawang ito (mga anggulo: ${angleList}). Gumawa ng organisadong ulat na ang lahat ng tekstong mababasa ng gumagamit ay nasa Filipino.`,
+      text: `Suriin ang nakikitang balat ng mukha sa ${parsed.images.length} larawang ito (mga anggulo: ${angleList}). Gumawa ng organisadong ulat na ang lahat ng tekstong mababasa ng gumagamit ay nasa Filipino. ${allergyContext}`,
     },
     ...parsed.images.map((img) => ({
       type: "image_url" as const,
