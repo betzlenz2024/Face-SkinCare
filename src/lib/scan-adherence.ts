@@ -1,5 +1,6 @@
 import { adherenceSummary } from "./adherence";
 import { appDateString } from "./routine";
+import { canonicalCharacteristic } from "./skin-terms";
 import type { Severity, SkinReportData } from "./types";
 
 const severityRank: Record<Severity, number> = {
@@ -34,17 +35,13 @@ export type ScanAdherenceState =
   | { status: "no-variation"; high: number; low: number }
   | { status: "ready"; comparable: string[]; high: Group; low: Group; delta: number };
 
-function normalizeName(name: string) {
-  return name.trim().toLocaleLowerCase("fil-PH").replace(/\s+/g, " ");
-}
-
 /**
  * Ang mga katangiang lumitaw sa LAHAT ng scan. Kung magkaiba ang set kada scan,
  * hindi maihahambing ang average — kaya ito lang ang isinasama.
  */
 export function comparableCharacteristics(reports: ReportLike[]): string[] {
   const sets = reports
-    .map((report) => (report.data?.characteristics ?? []).map((item) => normalizeName(item.name)))
+    .map((report) => (report.data?.characteristics ?? []).map((item) => canonicalCharacteristic(item.name)))
     .filter((names) => names.length > 0);
 
   if (sets.length === 0) return [];
@@ -75,7 +72,7 @@ export function buildScanPoints(
     if (!firstLog || firstLog > date) continue;
 
     const byName = new Map(
-      (report.data?.characteristics ?? []).map((item) => [normalizeName(item.name), item]),
+      (report.data?.characteristics ?? []).map((item) => [canonicalCharacteristic(item.name), item]),
     );
 
     const ranks: number[] = [];

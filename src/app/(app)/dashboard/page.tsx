@@ -16,6 +16,7 @@ import { formatDate, daysBetween } from "@/lib/utils";
 import type { SkinReportData } from "@/lib/types";
 import { getLanguage } from "@/lib/language-server";
 import { localized } from "@/lib/language";
+import { characteristicLabel } from "@/lib/skin-terms";
 
 export default async function DashboardPage() {
   const language = await getLanguage();
@@ -148,9 +149,9 @@ export default async function DashboardPage() {
               {report.characteristics?.slice(0, 6).map((c) => (
                 <span
                   key={c.name}
-                  className="rounded-full border border-border bg-muted px-3 py-1 text-xs capitalize text-foreground"
+                  className="rounded-full border border-border bg-muted px-3 py-1 text-xs text-foreground"
                 >
-                  {c.name}
+                  {characteristicLabel(c.name, language)}
                 </span>
               ))}
             </div>

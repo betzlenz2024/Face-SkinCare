@@ -3,6 +3,7 @@
 import { Card } from "@/components/ui/card";
 import { useLanguage } from "@/components/language-provider";
 import { localized } from "@/lib/language";
+import { characteristicLabel } from "@/lib/skin-terms";
 import {
   HIGH_ADHERENCE,
   MIN_PER_GROUP,
@@ -148,7 +149,7 @@ export function ScanAdherenceCard({
 
           <p className="text-xs text-muted-foreground">
             {localized(language, "Compared characteristics: ", "Pinaghambing na katangian: ")}
-            {state.comparable.join(", ")}
+            {state.comparable.map((name) => characteristicLabel(name, language)).join(", ")}
           </p>
         </div>
       )}
