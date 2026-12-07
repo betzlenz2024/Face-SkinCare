@@ -67,10 +67,10 @@ export default function LandingPage() {
         </Link>
         <nav className="flex items-center gap-2">
           <Link href="/login">
-            <Button variant="ghost" size="sm">Mag-log in</Button>
+            <Button variant="ghost" size="sm">May account na ako</Button>
           </Link>
           <Link href="/signup">
-            <Button size="sm">Magsimula</Button>
+            <Button size="sm">Gumawa ng account</Button>
           </Link>
         </nav>
       </header>
