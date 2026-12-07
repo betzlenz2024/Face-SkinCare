@@ -54,6 +54,25 @@
 
    It must print `service_role`. If it prints `anon`, the cron will be denied
    even with the grants above.
+10. Paste and run [`supabase/migrations/0008_credits_and_orders.sql`](../supabase/migrations/0008_credits_and_orders.sql).
+    It adds scan credits (1 credit = 1 scan), the three packs, GCash orders with
+    proof uploads, and voucher codes. It also creates the private
+    `payment-proofs` storage bucket.
+
+    **Make yourself the admin** — orders can only be approved by an admin:
+
+    ```sql
+    update public.profiles set is_admin = true where username = 'your_username';
+    ```
+
+    Existing accounts receive 5 trial credits; new signups get them automatically.
+
+    Add your GCash details to the environment so `/buy` can show them:
+
+    ```
+    NEXT_PUBLIC_GCASH_NUMBER=09171234567
+    NEXT_PUBLIC_GCASH_NAME=Juan Dela Cruz
+    ```
 
 ## 4. Configure authentication
 

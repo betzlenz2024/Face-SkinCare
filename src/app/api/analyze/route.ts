@@ -139,17 +139,43 @@ export async function POST(request: Request) {
     );
   }
 
-  const { data: scanAllowed, error: limitError } = await supabase.rpc("claim_skin_scan");
+  const { data: claim, error: limitError } = await supabase.rpc("claim_skin_scan");
   if (limitError) {
-    console.error("scan limit check error:", limitError);
+    console.error("scan credit claim error:", limitError);
     return NextResponse.json(
-      { error: english ? "Scan protection is not configured. Run the Supabase migration 0003_scan_rate_limit.sql." : "Hindi pa naka-configure ang scan protection. Patakbuhin ang Supabase migration 0003_scan_rate_limit.sql." },
+      { error: english ? "Scan credits are not configured. Run the Supabase migration 0008_credits_and_orders.sql." : "Hindi pa naka-configure ang scan credits. Patakbuhin ang Supabase migration 0008_credits_and_orders.sql." },
       { status: 503 },
     );
   }
-  if (!scanAllowed) {
+
+  const claimResult = claim as { ok?: boolean; reason?: string; balance?: number } | null;
+  if (!claimResult?.ok) {
+    if (claimResult?.reason === "no_credits") {
+      return NextResponse.json(
+        {
+          error: english
+            ? "You have no scan credits left. Buy a pack to keep scanning."
+            : "Wala nang natitirang scan credit. Bumili ng pack para makapag-scan muli.",
+          code: "no_credits",
+          balance: 0,
+        },
+        { status: 402 },
+      );
+    }
+    if (claimResult?.reason === "daily_limit") {
+      return NextResponse.json(
+        {
+          error: english
+            ? "You have reached the limit of 10 analyses in 24 hours. Try again later."
+            : "Naabot mo na ang limit na 10 pagsusuri sa loob ng 24 oras. Subukan muli mamaya.",
+          code: "daily_limit",
+          balance: claimResult.balance ?? 0,
+        },
+        { status: 429 },
+      );
+    }
     return NextResponse.json(
-      { error: english ? "You have reached the limit of 3 analyses in 24 hours. Try again after an earlier request is more than 24 hours old." : "Naabot mo na ang limit na 3 pagsusuri sa loob ng 24 oras. Subukan muli kapag may lumang request nang lumampas sa 24 oras." },
+      { error: english ? "Your scan could not be started. Please try again." : "Hindi masimulan ang scan mo. Pakisubukan muli." },
       { status: 429 },
     );
   }

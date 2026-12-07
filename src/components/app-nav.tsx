@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   LayoutDashboard, LineChart, Menu, MessageCircle, ScanFace, Settings,
-  Sparkles, Sun, User, X,
+  Sparkles, Sun, Ticket, User, Wallet, X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/components/language-provider";
@@ -19,6 +19,8 @@ const items = [
   { href: "/routine", en: "Skincare routine", fil: "Rutin sa Pangangalaga ng Balat", icon: Sun },
   { href: "/assistant", en: "AI assistant", fil: "Katulong na AI", icon: MessageCircle },
   { href: "/progress", en: "Skin progress", fil: "Pagbabago ng Balat", icon: LineChart },
+  { href: "/buy", en: "Buy scans", fil: "Bumili ng Scan", icon: Wallet },
+  { href: "/redeem", en: "Redeem code", fil: "Mag-redeem ng Code", icon: Ticket },
   { href: "/profile", en: "My profile", fil: "Aking Impormasyon", icon: User },
   { href: "/settings", en: "Settings", fil: "Mga Setting", icon: Settings },
 ];
