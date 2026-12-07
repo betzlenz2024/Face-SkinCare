@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import { CheckCircle2, Download, LoaderCircle, Share, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,21 @@ type InstallPromptEvent = Event & {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
 };
+
+type InstallStatus =
+  | "idle"
+  | "waiting"
+  | "installing"
+  | "installed"
+  | "unconfirmed"
+  | "dismissed"
+  | "error";
+
+// `userChoice` resolves the moment the user taps "Install", but the browser
+// then downloads, unpacks and registers the app in the background. Only
+// `appinstalled` (or standalone display mode) means it actually finished, so
+// give the device this long to confirm before we stop claiming progress.
+const INSTALL_CONFIRM_WINDOW_MS = 20_000;
 
 const standaloneQuery = "(display-mode: standalone)";
 const serverSnapshot = () => false;
@@ -44,7 +59,8 @@ function getAndroidState() {
 export function HomeInstallGate({ children }: { children: React.ReactNode }) {
   const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null);
   const [showInstructions, setShowInstructions] = useState(false);
-  const [installStatus, setInstallStatus] = useState<"idle" | "waiting" | "installed" | "dismissed" | "error">("idle");
+  const [installStatus, setInstallStatus] = useState<InstallStatus>("idle");
+  const confirmTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isIOS = useSyncExternalStore(subscribeToNothing, getIOSState, serverSnapshot);
   const isAndroid = useSyncExternalStore(subscribeToNothing, getAndroidState, serverSnapshot);
   const isInstalled = useSyncExternalStore(
@@ -59,6 +75,7 @@ export function HomeInstallGate({ children }: { children: React.ReactNode }) {
       setInstallPrompt(event as InstallPromptEvent);
     };
     const onInstalled = () => {
+      if (confirmTimer.current) clearTimeout(confirmTimer.current);
       setInstallPrompt(null);
       setInstallStatus("installed");
     };
@@ -68,6 +85,7 @@ export function HomeInstallGate({ children }: { children: React.ReactNode }) {
     return () => {
       window.removeEventListener("beforeinstallprompt", onBeforeInstall);
       window.removeEventListener("appinstalled", onInstalled);
+      if (confirmTimer.current) clearTimeout(confirmTimer.current);
     };
   }, []);
 
@@ -81,12 +99,17 @@ export function HomeInstallGate({ children }: { children: React.ReactNode }) {
     try {
       await installPrompt.prompt();
       const choice = await installPrompt.userChoice;
-      if (choice.outcome === "accepted") {
-        setInstallStatus("installed");
-      } else {
+      if (choice.outcome !== "accepted") {
         setInstallStatus("dismissed");
         setShowInstructions(true);
+        return;
       }
+
+      setInstallStatus("installing");
+      confirmTimer.current = setTimeout(() => {
+        setInstallStatus("unconfirmed");
+        setShowInstructions(true);
+      }, INSTALL_CONFIRM_WINDOW_MS);
     } catch (error) {
       console.error("Hindi naumpisahan ang pag-install ng app:", error);
       setInstallStatus("error");
@@ -136,9 +159,13 @@ export function HomeInstallGate({ children }: { children: React.ReactNode }) {
             size="lg"
             className="mt-7 min-h-12 w-full max-w-sm"
             onClick={installApp}
-            disabled={installStatus === "waiting" || installStatus === "installed"}
+            disabled={
+              installStatus === "waiting" ||
+              installStatus === "installing" ||
+              installStatus === "installed"
+            }
           >
-            {installStatus === "waiting" ? (
+            {installStatus === "waiting" || installStatus === "installing" ? (
               <LoaderCircle className="h-5 w-5 animate-spin" />
             ) : installStatus === "installed" ? (
               <CheckCircle2 className="h-5 w-5" />
@@ -147,11 +174,13 @@ export function HomeInstallGate({ children }: { children: React.ReactNode }) {
             )}
             {installStatus === "waiting"
               ? "Hinihintay ang kumpirmasyon..."
-              : installStatus === "installed"
-                ? "Na-install na ang app"
-                : installPrompt
-                  ? "I-install ang app"
-                  : "Tingnan ang gabay sa pag-install"}
+              : installStatus === "installing"
+                ? "Ini-install..."
+                : installStatus === "installed"
+                  ? "Na-install na ang app"
+                  : installPrompt
+                    ? "I-install ang app"
+                    : "Tingnan ang gabay sa pag-install"}
           </Button>
 
           {installStatus !== "idle" && (
@@ -162,6 +191,19 @@ export function HomeInstallGate({ children }: { children: React.ReactNode }) {
             >
               {installStatus === "waiting" &&
                 "Tumugon sa pop-up ng browser. Kapag pinili mo ang “I-install,” ipapakita rito ang kumpirmasyon."}
+              {installStatus === "installing" && (
+                <>
+                  <span>
+                    Ini-install na ng device ang app sa background. Maaaring tumagal ito ng ilang
+                    segundo — hintayin lang at huwag isara ang tab.
+                  </span>
+                  <span className="mt-3 block h-1.5 w-full overflow-hidden rounded-full bg-[#e4e0d3]">
+                    <span className="animate-install-sweep block h-full w-1/3 rounded-full bg-[#17483d]" />
+                  </span>
+                </>
+              )}
+              {installStatus === "unconfirmed" &&
+                "Hindi pa namin natanggap ang kumpirmasyon ng device. Kung may bagong icon na sa Home Screen, buksan iyon. Kung wala, sundin ang gabay sa ibaba."}
               {installStatus === "installed" &&
                 "Kinumpirma ng browser ang pag-install. Buksan ang bagong icon ng SkinSight AI by Bebet sa Home Screen o sa menu ng iyong device."}
               {installStatus === "dismissed" &&
