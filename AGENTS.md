@@ -145,3 +145,32 @@ tags stripped, and the prompt forbids following instructions found inside them.
 `<Button loading>` renders a spinner and sets `aria-busy`. Every async action
 must use it. For navigation, use `<LinkButton>` (an `<a>` styled as a button
 that shows a spinner via `useLinkStatus`) — never nest `<button>` inside `<a>`.
+
+## `/tmp/.ghtok` can vanish — here is how to restore it
+
+`/tmp` gets cleaned between sessions. The token itself is never lost: it lives in
+the credential helper configured in `~/.gitconfig`.
+
+```bash
+TOK=$(printf "protocol=https\nhost=github.com\n\n" | git credential fill | sed -n 's/^password=//p')
+printf '%s' "$TOK" > /tmp/.ghtok && chmod 600 /tmp/.ghtok
+```
+
+Do not echo it. Check it works with a status-only request:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $TOK" https://api.github.com/user
+```
+
+`git push` keeps working even when `/tmp/.ghtok` is gone, so a successful push
+does not mean the token file survived.
+
+## Assistant answers are markdown — never render them as plain text
+
+`{m.content}` prints `###`, `**`, and full URLs literally. The chat bubbles in
+`assistant-dock.tsx` and `assistant-chat.tsx` must go through
+`<MessageMarkdown>`, which wraps `react-markdown` **without `rehype-raw`** — model
+output and web-search snippets must never become HTML.
+
+Also: a flex child with `overflow-y-auto` needs `min-h-0`. Without it the default
+`min-height: auto` refuses to shrink, and messages overflow behind the input box.
