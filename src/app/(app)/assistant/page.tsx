@@ -9,9 +9,9 @@ import { localized } from "@/lib/language";
 
 interface Msg { role: "user" | "assistant"; content: string }
 const suggestions: [string, string][] = [
-  ["How can I use niacinamide safely?", "Paano ligtas gamitin ang niacinamide?"],
+  ["How do I build a simple skincare routine?", "Paano gumawa ng simpleng skincare routine?"],
+  ["What should I look for when choosing a moisturizer?", "Ano ang dapat kong hanapin kapag pumipili ng moisturizer?"],
   ["What can I do about visible pores?", "Ano ang maaari kong gawin tungkol sa nakikitang mga pores?"],
-  ["Can I use vitamin C and retinol together?", "Maaari ko bang gamitin nang magkasama ang bitamina C at retinol?"],
 ];
 
 export default function AssistantPage() {

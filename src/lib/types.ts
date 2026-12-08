@@ -14,6 +14,8 @@ export interface SkinCharacteristic {
 export interface IngredientRecommendation {
   ingredient: string;
   why: string;
+  /** Canonical characteristic key na tinutugunan. Wala sa mga lumang ulat. */
+  for?: string;
 }
 
 export interface SkinReportData {
