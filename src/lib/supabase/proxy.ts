@@ -4,6 +4,20 @@ import { NextResponse, type NextRequest } from "next/server";
 const FALLBACK_URL = "https://placeholder.supabase.co";
 const FALLBACK_KEY = "placeholder-anon-key";
 
+function isInvalidRefreshToken(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) return false;
+  const code = "code" in error ? (error as { code?: unknown }).code : undefined;
+  return code === "refresh_token_not_found";
+}
+
+function clearAuthCookies(request: NextRequest, response: NextResponse) {
+  for (const { name } of request.cookies.getAll()) {
+    if (!name.startsWith("sb-") || !name.includes("-auth-token")) continue;
+    request.cookies.delete(name);
+    response.cookies.set(name, "", { path: "/", maxAge: 0 });
+  }
+}
+
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL || FALLBACK_URL;
@@ -26,9 +40,21 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  try {
+    const {
+      data: { user },
+      error,
+    } = await supabase.auth.getUser();
 
-  return { response, user };
+    if (error && isInvalidRefreshToken(error)) {
+      clearAuthCookies(request, response);
+      return { response, user: null };
+    }
+
+    return { response, user };
+  } catch (error) {
+    if (!isInvalidRefreshToken(error)) throw error;
+    clearAuthCookies(request, response);
+    return { response, user: null };
+  }
 }
