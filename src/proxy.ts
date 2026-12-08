@@ -14,6 +14,32 @@ const PROTECTED_PREFIXES = [
 
 const AUTH_PAGES = ["/login", "/signup"];
 
+/**
+ * Ang redirect ay bagong response, kaya nawawala ang refreshed na cookies na
+ * inilagay ng updateSession(). Kapag nawala iyon, lumang refresh token ang
+ * gagamitin sa susunod na request at puwedeng ma-invalidate — kaya kailangang
+ * kopyahin.
+ */
+function redirectWithCookies(
+  request: NextRequest,
+  response: NextResponse,
+  pathname: string,
+  params?: Record<string, string>,
+) {
+  const url = request.nextUrl.clone();
+  url.pathname = pathname;
+  url.search = "";
+  for (const [key, value] of Object.entries(params ?? {})) {
+    url.searchParams.set(key, value);
+  }
+
+  const redirect = NextResponse.redirect(url);
+  for (const cookie of response.cookies.getAll()) {
+    redirect.cookies.set(cookie);
+  }
+  return redirect;
+}
+
 export async function proxy(request: NextRequest) {
   const { response, user } = await updateSession(request);
   const { pathname } = request.nextUrl;
@@ -24,18 +50,11 @@ export async function proxy(request: NextRequest) {
   const isAuthPage = AUTH_PAGES.includes(pathname);
 
   if (isProtected && !user) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/login";
-    url.search = "";
-    url.searchParams.set("next", pathname);
-    return NextResponse.redirect(url);
+    return redirectWithCookies(request, response, "/login", { next: pathname });
   }
 
   if (isAuthPage && user) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/dashboard";
-    url.search = "";
-    return NextResponse.redirect(url);
+    return redirectWithCookies(request, response, "/dashboard");
   }
 
   return response;

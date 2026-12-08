@@ -164,7 +164,7 @@ export function WalletConnectCeloSignIn() {
         </label>
       </div>
       {errorMessage && <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{errorMessage}</p>}
-      <Button type="button" className="w-full" disabled={loading} onClick={onConnect}>
+      <Button type="button" className="w-full" loading={loading} onClick={onConnect}>
         <Wallet aria-hidden="true" className="h-4 w-4" />
         {status === "connecting"
           ? t("Waiting for wallet approval…", "Naghihintay sa approval ng wallet…")

@@ -75,7 +75,7 @@ export default function AdminVouchersPage() {
 
         {error && <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
 
-        <Button onClick={generate} disabled={busy} className="w-full">
+        <Button onClick={generate} loading={busy} className="w-full">
           {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Ticket className="size-4" aria-hidden="true" />}
           {localized(language, "Generate", "Gumawa")}
         </Button>

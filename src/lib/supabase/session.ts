@@ -7,7 +7,17 @@
  */
 export const AUTH_COOKIE_MAX_AGE = 60 * 60 * 24 * 400;
 
-/** Panatilihin ang lahat ng options, dagdagan lang ng maxAge. */
-export function persistentCookieOptions<T extends object>(options: T): T & { maxAge: number } {
+/**
+ * Panatilihin ang lahat ng options, dagdagan lang ng maxAge.
+ *
+ * Huwag pilitin ang maxAge kapag may explicit na halaga ang SDK: ang
+ * `maxAge: 0` ay pagbura (sign-out), at may pagkakataon ding mas maikli ang
+ * gustong lifetime ng library. Kung i-override natin iyon, hindi nabubura
+ * ang cookie kapag nag-sign out.
+ */
+export function persistentCookieOptions<T extends { maxAge?: number }>(
+  options: T,
+): T & { maxAge: number } {
+  if (typeof options.maxAge === "number") return options as T & { maxAge: number };
   return { ...options, maxAge: AUTH_COOKIE_MAX_AGE };
 }

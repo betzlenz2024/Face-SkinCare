@@ -334,7 +334,7 @@ export function GoodDollarCheckout({ packId, pricePhp, credits, onPaid }: Props)
       )}
       {error && <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
       {quote && error && /expired/i.test(error) && !paid && (
-        <Button type="button" variant="outline" className="w-full" disabled={busy} onClick={createQuote}>
+        <Button type="button" variant="outline" className="w-full" loading={busy} onClick={createQuote}>
           {t("Request a fresh G$ quote", "Kumuha ng bagong G$ quote")}
         </Button>
       )}

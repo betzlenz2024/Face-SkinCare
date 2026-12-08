@@ -11,12 +11,19 @@ function isInvalidRefreshToken(error: unknown): boolean {
   return code === "refresh_token_not_found";
 }
 
-function clearAuthCookies(request: NextRequest, response: NextResponse) {
-  for (const { name } of request.cookies.getAll()) {
-    if (!name.startsWith("sb-") || !name.includes("-auth-token")) continue;
-    request.cookies.delete(name);
-    response.cookies.set(name, "", { path: "/", maxAge: 0 });
-  }
+/**
+ * Ang `refresh_token_not_found` ay madalas hindi tunay na sign-out: kapag
+ * dalawang request (o dalawang tab) sabay na nag-refresh, mananalo ang isa at
+ * mababasa ng isa ang lumang token. Dati, binubura ng natatalo ang cookie —
+ * pinapatay nito ang session na kaka-refresh lang ng nanalo.
+ *
+ * Kaya ngayon: iwanan lang ang cookie. Mababalewala ito sa susunod na
+ * matagumpay na refresh, o mapapalitan kapag nag-sign in ulit.
+ */
+function warnInvalidRefreshToken() {
+  console.warn(
+    "[auth] refresh_token_not_found — session cookie iniwan (posibleng refresh race).",
+  );
 }
 
 export async function updateSession(request: NextRequest) {
@@ -48,14 +55,14 @@ export async function updateSession(request: NextRequest) {
     } = await supabase.auth.getUser();
 
     if (error && isInvalidRefreshToken(error)) {
-      clearAuthCookies(request, response);
+      warnInvalidRefreshToken();
       return { response, user: null };
     }
 
     return { response, user };
   } catch (error) {
     if (!isInvalidRefreshToken(error)) throw error;
-    clearAuthCookies(request, response);
+    warnInvalidRefreshToken();
     return { response, user: null };
   }
 }

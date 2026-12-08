@@ -88,7 +88,7 @@ export function SignupForm({ onSwitchToLogin }: { onSwitchToLogin?: () => void }
         {errors.code && <p id="email-code-error" className="mt-1 text-xs text-destructive">{errors.code}</p>}
       </div>
       {message && <p role="status" className="rounded-lg bg-secondary/30 px-3 py-2 text-sm text-primary">{message}</p>}
-      <Button type="submit" className="w-full" disabled={loading || emailCode.length !== 6}>{loading ? t("Verifying…", "Tine-verify…") : t("Confirm email", "Kumpirmahin ang email")}</Button></form>
+      <Button type="submit" className="w-full" loading={loading} disabled={emailCode.length !== 6}>{loading ? t("Verifying…", "Tine-verify…") : t("Confirm email", "Kumpirmahin ang email")}</Button></form>
       <button type="button" onClick={onResendCode} disabled={loading} className="mt-4 w-full text-center text-sm font-medium text-primary hover:underline disabled:opacity-60">{t("Resend code", "Magpadala muli ng code")}</button>
       <p className="mt-3 text-center text-xs text-muted-foreground">{t("Didn't receive it? Check your spam folder before requesting another code.", "Hindi dumating? Tingnan ang spam folder bago humingi ng panibagong code.")}</p>
     </div>
@@ -107,7 +107,7 @@ export function SignupForm({ onSwitchToLogin }: { onSwitchToLogin?: () => void }
         <FieldError>{errors.ageConfirmed}</FieldError>
         {errors.form && <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{errors.form}</p>}
         {message && <p className="rounded-lg bg-secondary/30 px-3 py-2 text-sm text-primary">{message}</p>}
-        <Button type="submit" className="w-full" disabled={loading}>{loading ? t("Creating account…", "Ginagawa ang account…") : t("Create an account", "Gumawa ng account")}</Button>
+        <Button type="submit" className="w-full" loading={loading}>{loading ? t("Creating account…", "Ginagawa ang account…") : t("Create an account", "Gumawa ng account")}</Button>
       </form>
       <p className="mt-6 text-center text-sm text-muted-foreground">{t("Already have an account?", "May account ka na ba?")} {" "}
         {onSwitchToLogin ? (

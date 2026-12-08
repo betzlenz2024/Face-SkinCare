@@ -299,7 +299,7 @@ export default function BuyPage() {
 
           {error && <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
 
-          <Button onClick={submit} disabled={busy || !file || refNo.trim().length < 6} className="w-full">
+          <Button onClick={submit} loading={busy} disabled={!file || refNo.trim().length < 6} className="w-full">
             {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Upload className="size-4" aria-hidden="true" />}
             {localized(language, "Send order", "I-submit ang order")}
           </Button>
