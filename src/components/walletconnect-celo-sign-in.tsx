@@ -45,6 +45,7 @@ export function WalletConnectCeloSignIn() {
     setStatus("connecting");
 
     let provider: WalletConnectProvider | null = null;
+    let stage: "provider" | "wallet" | "signing" | "profile" = "provider";
     try {
       const { EthereumProvider } = await import("@walletconnect/ethereum-provider");
       provider = await EthereumProvider.init({
@@ -76,6 +77,7 @@ export function WalletConnectCeloSignIn() {
       // enable() is WalletConnect's complete EIP-1193 connection flow: it
       // opens AppKit's wallet picker, waits for the selected wallet or QR
       // approval, and then requests the wallet accounts.
+      stage = "wallet";
       const accounts = await provider.enable();
 
       const chain = await provider.request({ method: "eth_chainId" });
@@ -93,6 +95,8 @@ export function WalletConnectCeloSignIn() {
       const wallet = {
         request: (args: { method: string; params?: unknown[] | object }) => provider!.request(args),
       };
+      stage = "signing";
+      setStatus("signing");
       const credentials = {
         chain: "ethereum",
         wallet,
@@ -102,15 +106,12 @@ export function WalletConnectCeloSignIn() {
           signInWithEthereum: { chainId: CELO_CHAIN_ID },
         },
       } as unknown as Parameters<typeof supabase.auth.signInWithWeb3>[0];
-      setStatus("signing");
       const { data, error } = await supabase.auth.signInWithWeb3(credentials);
       if (error) throw error;
       if (!data.user || !data.session) throw new Error("Wallet sign-in did not create a session.");
 
-      const { error: profileError } = await supabase
-        .from("profiles")
-        .update({ age_confirmed: true })
-        .eq("id", data.user.id);
+      stage = "profile";
+      const { error: profileError } = await supabase.rpc("confirm_wallet_age");
       if (profileError) {
         await supabase.auth.signOut();
         throw new Error(t("Your account profile could not be prepared. Apply the latest Supabase migration and try again.", "Hindi naihanda ang profile ng account. Ilapat ang pinakabagong Supabase migration at subukan muli."));
@@ -119,12 +120,18 @@ export function WalletConnectCeloSignIn() {
       router.replace("/dashboard");
       router.refresh();
     } catch (error) {
+      console.error("WalletConnect sign-in failed", {
+        stage,
+        message: error instanceof Error ? error.message : String(error),
+      });
       if (errorCode(error) === 4001) {
         setErrorMessage(t("Wallet request was cancelled.", "Kinansela ang kahilingan sa wallet."));
       } else if (error instanceof Error && (error.message.startsWith("Connect to Celo") || error.message.startsWith("Kumonekta sa Celo"))) {
         setErrorMessage(error.message);
       } else if (error instanceof Error && (error.message.startsWith("Your account profile") || error.message.startsWith("Hindi naihanda"))) {
         setErrorMessage(error.message);
+      } else if (stage === "signing") {
+        setErrorMessage(t("The wallet approved the message, but Supabase could not create the sign-in session. Please try again or contact support.", "Inaprubahan ng wallet ang mensahe, pero hindi nakagawa ang Supabase ng sign-in session. Subukan muli o makipag-ugnayan sa support."));
       } else {
         setErrorMessage(t("Could not connect or sign in. Check your WalletConnect project settings and Supabase Web3 Wallet provider, then try again.", "Hindi nakonekta o nakapag-sign in. Suriin ang WalletConnect project settings at Supabase Web3 Wallet provider, saka subukan muli."));
       }
