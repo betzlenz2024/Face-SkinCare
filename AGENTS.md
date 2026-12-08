@@ -126,3 +126,22 @@ Never fail open here — it would spend real money per message.
 
 Brave results are untrusted. Only `title`/`url`/`description` reach the model,
 tags stripped, and the prompt forbids following instructions found inside them.
+
+## Session cookies: three invariants
+
+1. **Never override an explicit `maxAge`.** `persistentCookieOptions()` must
+   pass through `maxAge: 0` (sign-out deletion) and any shorter lifetime the
+   SDK asks for. Forcing 400 days made sign-out a no-op.
+2. **Redirects must carry refreshed cookies.** `NextResponse.redirect()` builds
+   a fresh response; copy `response.cookies` onto it, otherwise the rotated
+   refresh token is dropped and the next request presents a dead token.
+3. **Never delete cookies on `refresh_token_not_found`.** When two requests
+   refresh concurrently, the loser reads a token the winner just rotated. Wiping
+   cookies there killed a session that had just been refreshed successfully.
+   Log it and leave the cookie; the next successful refresh replaces it.
+
+## Loading feedback
+
+`<Button loading>` renders a spinner and sets `aria-busy`. Every async action
+must use it. For navigation, use `<LinkButton>` (an `<a>` styled as a button
+that shows a spinner via `useLinkStatus`) — never nest `<button>` inside `<a>`.

@@ -205,7 +205,8 @@ export default function AdminOrdersPage() {
                   <Button
                     size="sm"
                     variant="danger"
-                    disabled={busyId === order.id || reason.trim().length === 0}
+                    loading={busyId === order.id}
+                    disabled={reason.trim().length === 0}
                     onClick={() => decline(order.id)}
                   >
                     {localized(language, "Decline", "I-reject")}

@@ -70,7 +70,7 @@ export function LoginForm({ onSwitchToSignup }: { onSwitchToSignup?: () => void 
           <FieldError>{errors.password}</FieldError>
         </div>
         {errors.form && <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{errors.form}</p>}
-        <Button type="submit" className="w-full" disabled={loading}>{loading ? t("Logging in…", "Nagla-log in…") : t("Log in", "Mag-log in")}</Button>
+        <Button type="submit" className="w-full" loading={loading}>{loading ? t("Logging in…", "Nagla-log in…") : t("Log in", "Mag-log in")}</Button>
       </form>
       <p className="mt-6 text-center text-sm text-muted-foreground">
         {t("New here?", "Bago ka rito?")} {" "}

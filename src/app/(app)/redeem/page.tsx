@@ -89,7 +89,7 @@ export default function RedeemPage() {
           </div>
         )}
 
-        <Button onClick={redeem} disabled={busy || code.trim().length < 4} className="w-full">
+        <Button onClick={redeem} loading={busy} disabled={code.trim().length < 4} className="w-full">
           {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Ticket className="size-4" aria-hidden="true" />}
           {localized(language, "Redeem", "I-redeem")}
         </Button>
