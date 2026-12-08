@@ -479,6 +479,39 @@ Nasa `src/lib/chat-limit.ts` ang mga numero (`CHAT_FREE_DAILY_LIMIT`,
 `CHAT_PURCHASE_WINDOW_DAYS`, `CHAT_PURCHASE_BONUS_CAP`). Walang SQL na
 kailangan para dito.
 
+### Bago mag-push: `npm run verify`
+
+| Utos | Ano |
+|---|---|
+| `npm run verify` | typecheck + lint + copy:check + test |
+| `npm test` | 51 test (vitest) |
+| `npm run test:watch` | habang nagde-develop |
+
+Bawat PR ay tumatakbo rin sa GitHub Actions (`.github/workflows/ci.yml`).
+
+**Kasama sa test ang migration** (pglite — totoong Postgres sa wasm):
+
+- `0020` — bago ang migration, kayang i-edit ng user ang sariling
+  `scan_credits`; pagkatapos, **permission denied**. Ito ang butas na
+  hinahanap natin, nasusubukan na ngayon.
+- `0021` — 3 search tapos hinarang, `claim_web_search(999)` error, walang
+  direct insert, bumabalik ang slot kapag nabigo, bagong araw = reset.
+
+Kaya kapag may nabago sa `supabase/migrations/`, **mahuhuli agad** kung
+nasira ang RLS, grants, o RPC — bago pa ma-merge.
+
+### Analytics at error log
+
+- **Vercel Analytics** — i-enable sa Vercel → Project → Analytics. Walang
+  env var, walang cookie.
+- **Error boundary** (`src/app/error.tsx`, `global-error.tsx`) — kapag may
+  crash, may "Subukan ulit" na button at ipinapadala ang error sa
+  `/api/log-error`.
+- Tingnan ang **Vercel → Logs**, hanapin ang `[client-error]`.
+
+Walang third-party error service. Kung kailangan mo ng history at alerts,
+dagdagan ng Sentry (kailangan ng DSN).
+
 ### Web search (Brave) — 3 kada araw
 
 Kapag humingi ang user ng **specific products**, puwedeng mag-search ang AI sa

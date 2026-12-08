@@ -10,6 +10,7 @@ import { CHAT_PURCHASE_WINDOW_DAYS } from "@/lib/chat-limit";
 import { Input, Label } from "@/components/ui/input";
 import { useLanguage } from "@/components/language-provider";
 import { localized } from "@/lib/language";
+import { compressImage } from "@/lib/compress-image";
 import { GoodDollarCheckout } from "@/components/gooddollar-checkout";
 
 type Pack = { id: string; label: string; price_php: number; credits: number };
@@ -100,12 +101,14 @@ export default function BuyPage() {
     setError(null);
     setBusy(true);
 
-    const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
+    // Paliitin muna — ang litrato ng phone ay puwedeng 8 MB, at 5 MB ang limit.
+    const upload = await compressImage(file);
+    const ext = upload.name.split(".").pop()?.toLowerCase() || "jpg";
     const path = `${userId}/${crypto.randomUUID()}.${ext}`;
 
     const { error: uploadError } = await supabase.storage
       .from("payment-proofs")
-      .upload(path, file, { contentType: file.type, upsert: false });
+      .upload(path, upload, { contentType: upload.type, upsert: false });
 
     if (uploadError) {
       setBusy(false);

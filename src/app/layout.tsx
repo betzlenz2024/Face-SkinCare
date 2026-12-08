@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Fraunces, Geist } from "next/font/google";
+import { Analytics } from "@vercel/analytics/next";
 import { PwaBootstrap } from "@/components/pwa-bootstrap";
 import { LanguageProvider } from "@/components/language-provider";
 import { getLanguage } from "@/lib/language-server";
@@ -41,6 +42,7 @@ export default async function RootLayout({
       <body className="min-h-full bg-background text-foreground">
         <LanguageProvider initialLanguage={language}>
           {children}
+        <Analytics />
           <PwaBootstrap />
         </LanguageProvider>
       </body>

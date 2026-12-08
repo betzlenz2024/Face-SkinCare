@@ -15,9 +15,10 @@ export const AUTH_COOKIE_MAX_AGE = 60 * 60 * 24 * 400;
  * gustong lifetime ng library. Kung i-override natin iyon, hindi nabubura
  * ang cookie kapag nag-sign out.
  */
-export function persistentCookieOptions<T extends { maxAge?: number }>(
+export function persistentCookieOptions<T extends object>(
   options: T,
 ): T & { maxAge: number } {
-  if (typeof options.maxAge === "number") return options as T & { maxAge: number };
+  const { maxAge } = options as { maxAge?: number };
+  if (typeof maxAge === "number") return options as T & { maxAge: number };
   return { ...options, maxAge: AUTH_COOKIE_MAX_AGE };
 }
