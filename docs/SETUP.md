@@ -172,6 +172,13 @@
     bucket. Optional — the app renders a coloured fallback tile for every
     ingredient until the bucket has images, so nothing breaks if you skip it.
 
+20. Paste and run [`supabase/migrations/0018_chat_messages_select_grant.sql`](../supabase/migrations/0018_chat_messages_select_grant.sql).
+    **Kailangan ito para gumana ang assistant.** Nagbibigay ito ng `select` grant
+    sa `chat_messages`. Ang `0002` ay nagbigay ng `insert` at `delete` lang, kaya
+    bumabagsak ang count query ng daily limit at lumalabas ang *"Hindi mabasa
+    ang chat limit mo. Pakisubukan muli."* Ang `chat_select_own` policy pa rin
+    ang humahawak, kaya sariling messages lang ang mababasa.
+
 ## 4. Configure authentication
 
 - **Authentication → Providers → Email**: enable email/password.
@@ -431,5 +438,7 @@ mukha o ng tilt ng phone.
 | Scan misses pores / fine texture | Check the amber banner over the camera preview — it appears when the stream is under 480px. Use a rear camera or a brighter room. The pipeline applies no filters; capture is at 720px, JPEG q0.9. |
 | Ingredient shows a letter tile instead of a photo | Run `npm run art:ingredients`. Until images exist the fallback tile is expected. |
 | `art:ingredients` says "Hindi mabasa ang ingredient_media" | Run migration `0017` first. |
+| Assistant says "Hindi mabasa ang chat limit mo" | Run migration `0018` — kulang ang `select` grant sa `chat_messages`. |
+| Assistant says "Hindi pa kumpleto ang setup ng katulong" | Kapareho ng itaas; sinasabi na ng app na hindi transient ang problema. |
 | Ingredient image missing but the script reported `ok` | The slug in `scripts/ingredient-catalog.json` does not match `ingredientSlug()`. Check `src/lib/ingredient-slug.ts`. |
 | Confirmation email links to `localhost` | The Site URL is still `localhost` and/or the deployed origin is missing from Redirect URLs, so Supabase discarded the app's `redirect_to`. Fix both in Authentication → URL Configuration, then resend. |
