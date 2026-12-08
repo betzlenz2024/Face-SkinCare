@@ -39,7 +39,8 @@ export const routineStepJsonSchema = {
   },
 };
 
-export const reportJsonSchema = {
+function buildReportSchema(routineItem: object) {
+  return {
   name: "skin_report",
   strict: true,
   schema: {
@@ -99,12 +100,22 @@ export const reportJsonSchema = {
           },
         },
       },
-      morning_routine: { type: "array", items: routineStepJsonSchema },
-      evening_routine: { type: "array", items: routineStepJsonSchema },
+      morning_routine: { type: "array", items: routineItem },
+      evening_routine: { type: "array", items: routineItem },
       disclaimer: { type: "string" },
+      },
     },
-  },
-};
+  };
+}
+
+export const reportJsonSchema = buildReportSchema(routineStepJsonSchema);
+
+/**
+ * Kung tanggihan ng API ang structured routine (hindi natin kayang subukan
+ * dito), huwag hayaang mabigo ang buong scan. Bumabalik sa dating string[]
+ * — normalizeRoutine() ay tumatanggap pa rin no'n.
+ */
+export const legacyReportJsonSchema = buildReportSchema({ type: "string" });
 
 function systemPrompt(language: "en" | "fil") {
   const responseLanguage = language === "en" ? "natural, clear English" : "natural at malinaw na Filipino";
@@ -254,18 +265,31 @@ export async function POST(request: Request) {
   ];
 
   try {
-    const completion = await openai.chat.completions.create({
-      model: OPENAI_MODEL,
-      temperature: 0.5,
-      messages: [
-        { role: "system", content: systemPrompt(language) },
-        { role: "user", content: userContent as never },
-      ],
-      response_format: {
-        type: "json_schema",
-        json_schema: reportJsonSchema,
-      },
-    });
+    const requestCompletion = (schema: typeof reportJsonSchema) =>
+      openai.chat.completions.create({
+        model: OPENAI_MODEL,
+        temperature: 0.5,
+        messages: [
+          { role: "system", content: systemPrompt(language) },
+          { role: "user", content: userContent as never },
+        ],
+        response_format: {
+          type: "json_schema",
+          json_schema: schema,
+        },
+      });
+
+    let completion;
+    try {
+      completion = await requestCompletion(reportJsonSchema);
+    } catch (schemaError) {
+      // 400 lang — iyon ang "invalid schema". Ang 429/timeout ay hindi
+      // dapat i-retry, kundi dodoble ang oras at lalampas sa maxDuration.
+      const status = (schemaError as { status?: number })?.status;
+      if (status !== 400) throw schemaError;
+      console.error("structured routine schema rejected, retrying with string steps:", schemaError);
+      completion = await requestCompletion(legacyReportJsonSchema);
+    }
 
     const content = completion.choices[0]?.message?.content;
     if (!content) throw new Error(english ? "No analysis result was returned." : "Walang natanggap na resulta mula sa pagsusuri.");

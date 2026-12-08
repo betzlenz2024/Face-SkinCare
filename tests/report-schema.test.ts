@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { reportJsonSchema, routineStepJsonSchema } from "@/app/api/analyze/route";
+import { legacyReportJsonSchema, reportJsonSchema, routineStepJsonSchema } from "@/app/api/analyze/route";
 
 /**
  * Hinihingi ng OpenAI strict mode: lahat ng property ay nasa `required`, at
@@ -51,5 +51,16 @@ describe("OpenAI strict schema", () => {
   it("required lahat ng routine field", () => {
     const required = (routineStepJsonSchema as unknown as Node).required as string[];
     expect(required.sort()).toEqual(["frequency", "ingredient", "product", "step"]);
+  });
+
+  it("valid din ang fallback schema (string steps)", () => {
+    const problems: string[] = [];
+    walk(legacyReportJsonSchema as unknown as Node, "legacy", problems);
+    expect(problems).toEqual([]);
+  });
+
+  it("string ang routine sa fallback — dating hugis", () => {
+    const props = ((legacyReportJsonSchema as unknown as Node).schema as Node).properties as Record<string, Node>;
+    expect((props.morning_routine.items as Node).type).toBe("string");
   });
 });
