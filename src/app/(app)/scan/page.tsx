@@ -25,29 +25,16 @@ import {
   type FaceCheckFailure,
   type PoseDetector,
 } from "@/lib/face-landmarker";
-import {
-  RETAKE_MIN_BAD,
-  brightnessVerdict,
-  laplacianVariance,
-  meanBrightness,
-  summarizeFrames,
-  type BrightnessVerdict,
-  type QualitySummary,
-} from "@/lib/frame-quality";
 
 
-type Phase = "idle" | "preview" | "scanning" | "quality" | "uploading" | "error";
+type Phase = "idle" | "preview" | "scanning" | "uploading" | "error";
 
 interface CapturedImage {
   angle: string;
   dataUrl: string;
-  brightness: number;
-  sharpness: number;
 }
 
-type CapturedFrame = { dataUrl: string; brightness: number; sharpness: number };
-
-type CaptureResult = CapturedFrame & { baseline: PoseSample | null };
+type CaptureResult = { dataUrl: string; baseline: PoseSample | null };
 
 /** Gaano katagal hintayin ang tamang pose bago laktawan ang anggulo. */
 const STEP_TIMEOUT_MS = 15_000;
@@ -101,10 +88,6 @@ export default function ScanPage() {
   const [detectionMode, setDetectionMode] = useState<"pose" | "timer" | null>(null);
   const [faceCheckReason, setFaceCheckReason] = useState<FaceCheckFailure | null>(null);
   const [startingCamera, setStartingCamera] = useState(false);
-  const [quality, setQuality] = useState<QualitySummary | null>(null);
-  const [liveBrightness, setLiveBrightness] = useState<BrightnessVerdict>("ok");
-  const sampleCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  const lastSampleRef = useRef(0);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -172,7 +155,7 @@ export default function ScanPage() {
    * pagbabago sa kulay. Ang tanging pagbabago ay laki (downscale) at salamin
    * (para tugma sa preview) — wala itong epekto sa kondisyon ng balat.
    */
-  function captureFrame(): CapturedFrame | null {
+  function captureFrame(): string | null {
     const video = videoRef.current;
     if (!video || !video.videoWidth) return null;
     const max = 720;
@@ -180,7 +163,7 @@ export default function ScanPage() {
     const canvas = document.createElement("canvas");
     canvas.width = Math.round(video.videoWidth * scale);
     canvas.height = Math.round(video.videoHeight * scale);
-    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    const ctx = canvas.getContext("2d");
     if (!ctx) return null;
 
     // Tahasang "none" para hindi ito maipasok nang hindi sinasadya sa hinaharap.
@@ -195,40 +178,7 @@ export default function ScanPage() {
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
     // 0.9 para hindi madurog ng JPEG ang pores at texture.
-    const dataUrl = canvas.toDataURL("image/jpeg", 0.9);
-
-    // Sinusukat bago ang JPEG — binabago ng compression ang detalye.
-    let brightness = 0;
-    let sharpness = 0;
-    try {
-      const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      brightness = meanBrightness(data);
-      sharpness = laplacianVariance(data, canvas.width, canvas.height);
-    } catch {
-      // Kung hindi mabasa ang pixels, huwag humarang — ituloy lang.
-    }
-
-    return { dataUrl, brightness, sharpness };
-  }
-
-  /** Mabilis na ilaw check sa maliit na sample — hindi kasama ang blur, na kailangan ng buong res. */
-  function sampleLiveBrightness() {
-    const video = videoRef.current;
-    if (!video || !video.videoWidth) return;
-    const now = performance.now();
-    if (now - lastSampleRef.current < 400) return;
-    lastSampleRef.current = now;
-    try {
-      const canvas = (sampleCanvasRef.current ??= document.createElement("canvas"));
-      canvas.width = 64;
-      canvas.height = 64;
-      const ctx = canvas.getContext("2d", { willReadFrequently: true });
-      if (!ctx) return;
-      ctx.drawImage(video, 0, 0, 64, 64);
-      setLiveBrightness(brightnessVerdict(meanBrightness(ctx.getImageData(0, 0, 64, 64).data)));
-    } catch {
-      // Hindi kritikal.
-    }
+    return canvas.toDataURL("image/jpeg", 0.9);
   }
 
   async function analyze() {
@@ -256,15 +206,14 @@ export default function ScanPage() {
   async function captureWithTimer(step: (typeof SCAN_STEPS)[number]): Promise<CaptureResult | null> {
     const startedAt = performance.now();
     while (!cancelRef.current && mountedRef.current) {
-      sampleLiveBrightness();
       const elapsed = performance.now() - startedAt;
       if (elapsed >= step.durationMs) break;
       setStepProgress(Math.min(1, elapsed / step.durationMs));
       await sleep(100);
     }
     if (cancelRef.current) return null;
-    const frame = captureFrame();
-    return frame ? { ...frame, baseline: null } : null;
+    const dataUrl = captureFrame();
+    return dataUrl ? { dataUrl, baseline: null } : null;
   }
 
   async function captureWithPose(
@@ -281,7 +230,6 @@ export default function ScanPage() {
     while (!cancelRef.current && mountedRef.current) {
       if (performance.now() - startedAt > STEP_TIMEOUT_MS) return null;
 
-      sampleLiveBrightness();
       const pose = detector.detect(video, performance.now());
       if (!pose) {
         setPoseHint("no_face");
@@ -306,8 +254,8 @@ export default function ScanPage() {
       setStepProgress(Math.min(1, held / HOLD_MS));
 
       if (held >= HOLD_MS) {
-        const frame = captureFrame();
-        return frame ? { ...frame, baseline: baseline ? null : pose } : null;
+        const dataUrl = captureFrame();
+        return dataUrl ? { dataUrl, baseline: baseline ? null : pose } : null;
       }
 
       await sleep(DETECT_INTERVAL_MS);
@@ -348,12 +296,7 @@ export default function ScanPage() {
 
       if (result) {
         if (result.baseline) baseline = result.baseline;
-        imagesRef.current.push({
-          angle: step.id,
-          dataUrl: result.dataUrl,
-          brightness: result.brightness,
-          sharpness: result.sharpness,
-        });
+        imagesRef.current.push({ angle: step.id, dataUrl: result.dataUrl });
         setCaptured(imagesRef.current.length);
       }
       await sleep(200);
@@ -380,26 +323,7 @@ export default function ScanPage() {
 
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
-
-    // Hihinto muna kung sapat ang bilang ng madilim o malabong kuha — sayang
-    // ang credit at masama ang ulat kung tuloy pa. Ang user ang pipili.
-    const summary = summarizeFrames(imagesRef.current);
-    if (summary.needsRetake) {
-      setQuality(summary);
-      setPhase("quality");
-      return;
-    }
-
     await analyze();
-  }
-
-  async function retake() {
-    imagesRef.current = [];
-    setCaptured(0);
-    setStepIndex(0);
-    setQuality(null);
-    setLiveBrightness("ok");
-    await startCamera();
   }
 
   function reset() {
@@ -413,8 +337,6 @@ export default function ScanPage() {
     setPoseHint("ok");
     setDetectionMode(null);
     setFaceCheckReason(null);
-    setQuality(null);
-    setLiveBrightness("ok");
     setError(null);
     setPhase("idle");
   }
@@ -496,13 +418,6 @@ export default function ScanPage() {
                 )}
               </div>
               <p className="mt-2 text-sm text-white/90">{localized(language, ({front:"Look straight at the camera and make sure your whole face is visible.",left:"Slowly turn your head to the left.",right:"Slowly turn your head to the right.",upper:"Raise your chin slightly to show the upper part of your face.",lower:"Lower your chin slightly to show the lower part of your face."} as Record<string,string>)[step.id] ?? step.instruction, step.instruction)}</p>
-              {liveBrightness !== "ok" && (
-                <p className="mt-1 text-xs font-semibold text-amber-300">
-                  {liveBrightness === "dark"
-                    ? localized(language, "Too dark — move toward a window.", "Kulang ang ilaw — lumapit sa bintana.")
-                    : localized(language, "Too bright — avoid direct light.", "Masyadong maliwanag — iwasan ang direktang ilaw.")}
-                </p>
-              )}
               {detectionMode === "timer" && (
                 <p className="mt-1 text-xs text-amber-300">
                   {localized(language, "Face check is unavailable — using a timer instead.", "Hindi available ang face check — timer na lang ang gagamitin.")}
@@ -550,33 +465,6 @@ export default function ScanPage() {
                 <p className="mx-auto mt-1 max-w-xs text-sm text-primary-foreground/70">
                   {localized(language, `AI is analyzing ${captured} captured angles. This usually takes 10–30 seconds.`, `Sinusuri ng AI ang ${captured} anggulong nakuha. Karaniwang tumatagal ito ng 10–30 segundo.`)}
                 </p>
-              </div>
-            </div>
-          )}
-
-          {/* Quality gate — hihinto bago mag-analisa */}
-          {phase === "quality" && quality && (
-            <div className="absolute inset-0 grid place-items-center bg-[#0f231d]/90 p-6 text-center text-primary-foreground">
-              <div>
-                <AlertCircle className="mx-auto h-10 w-10 text-accent" />
-                <p className="mt-3 font-display text-xl font-semibold">
-                  {localized(language, "These photos may not be clear enough", "Baka hindi sapat ang linaw ng mga kuha")}
-                </p>
-                <p className="mx-auto mt-1 max-w-sm text-sm text-primary-foreground/70">
-                  {quality.dark >= RETAKE_MIN_BAD
-                    ? localized(language, `${quality.dark} of ${quality.total} angles look too dark.`, `Madilim ang ${quality.dark} sa ${quality.total} anggulo.`)
-                    : localized(language, `${quality.blurry} of ${quality.total} angles look blurry.`, `Malabo ang ${quality.blurry} sa ${quality.total} anggulo.`)}{" "}
-                  {localized(language, "A retake gives a better result.", "Mas maayos ang resulta kapag inulit.")}
-                </p>
-                <div className="mt-5 flex flex-wrap justify-center gap-2">
-                  <Button onClick={retake} size="lg">
-                    <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                    {localized(language, "Retake", "Ulitin")}
-                  </Button>
-                  <Button onClick={() => void analyze()} variant="outline" size="lg">
-                    {localized(language, "Use these anyway", "Ituloy pa rin")}
-                  </Button>
-                </div>
               </div>
             </div>
           )}
