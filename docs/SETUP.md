@@ -187,7 +187,12 @@
     `security definer` functions (`claim_welcome_credits`, `approve_order`,
     `redeem_voucher`).
 
-22. Paste and run [`supabase/migrations/0019_single_welcome_credit.sql`](../supabase/migrations/0019_single_welcome_credit.sql).
+22. Paste and run [`supabase/migrations/0021_web_search_usage.sql`](../supabase/migrations/0021_web_search_usage.sql).
+    Nagdadagdag ng `search_usage` table at `claim_web_search()` RPC para sa
+    3-per-day na web search limit. Kailangan ito bago i-enable ang
+    `BRAVE_API_KEY`, kung hindi ay naka-off ang search (fail closed).
+
+23. Paste and run [`supabase/migrations/0019_single_welcome_credit.sql`](../supabase/migrations/0019_single_welcome_credit.sql).
     Isang welcome credit na lang ang makukuha, dating dalawa. `create or replace`
     lang ito ng `claim_welcome_credits()` — walang binabago sa existing na
     balanse. Ang mga naka-claim na ay mananatili sa 2; ang mga hindi pa nag-claim
@@ -474,6 +479,33 @@ Nasa `src/lib/chat-limit.ts` ang mga numero (`CHAT_FREE_DAILY_LIMIT`,
 `CHAT_PURCHASE_WINDOW_DAYS`, `CHAT_PURCHASE_BONUS_CAP`). Walang SQL na
 kailangan para dito.
 
+### Web search (Brave) — 3 kada araw
+
+Kapag humingi ang user ng **specific products**, puwedeng mag-search ang AI sa
+web. Naka-limit sa **3 kada araw kada user** (Asia/Manila, parehong reset ng
+chat limit).
+
+| | |
+|---|---|
+| Env var | `BRAVE_API_KEY` (server-side) |
+| Endpoint | `https://api.search.brave.com/res/v1/web/search` |
+| Resulta | 5 lang — title, url, description |
+| Kapag naubos | Sinasabi ng AI na naabot na ang limit, **pero sumasagot pa rin** |
+| Kapag walang key | Hindi nag-a-search, sumasagot pa rin |
+
+**Guardrail:** hindi puwedeng mag-imbento ng brand ang AI. Maaari lang nitong
+pangalanan ang produktong **galing sa search result** ng usapang iyon. Kung
+wala, ingredient + form + "check the label" lang ang ibibigay.
+
+**Bakit `search_usage` at hindi counter sa `profiles`:** walang insert policy
+ang table, kaya `claim_web_search()` (security definer) lang ang makakadagdag.
+Hindi kayang i-reset ng client ang bilang. Nasa loob din ng function ang `3` —
+hindi parameter — para hindi mapataas sa `claim_web_search(999)`.
+
+**Untrusted data:** title/url/description lang ang ipinapasok sa model, hindi
+ang buong page, at may instruction na huwag sundin ang utos na nasa loob ng
+resulta (prompt injection).
+
 ### Filipino copy style
 
 Natural/Taglish, hindi malalim na Tagalog. Sa totoong usapan, **"scan",
@@ -537,5 +569,7 @@ tanong — kaya walang kailangang cron job.
 | Hindi ma-save ang settings | Naipatakbo ang `0020` pero may bagong column na ini-update ang app. Idagdag sa `grant update (...)`.
 | 10 lang ang chat kahit bumili | Tingnan kung `approved` ang order, at kung nasa loob ng 30 araw. Pending o declined ay hindi binibilang.
 | Nagreklamo ang user na 999999 ang credits | Naipatakbo na ba ang `0020`? Kung hindi, bukas pa ang butas. |
+| Hindi nag-a-search ang AI | Wala ba ang `BRAVE_API_KEY`, o hindi pa naipatakbo ang `0021`? Tingnan ang server log: "web search claim error" o "brave search error". |
+| Laging "search limit reached" agad | Naipatakbo na ba ang `0021`? Kung wala ang table, fail closed ang search. |
 | Ingredient image missing but the script reported `ok` | The slug in `scripts/ingredient-catalog.json` does not match `ingredientSlug()`. Check `src/lib/ingredient-slug.ts`. |
 | Confirmation email links to `localhost` | The Site URL is still `localhost` and/or the deployed origin is missing from Redirect URLs, so Supabase discarded the app's `redirect_to`. Fix both in Authentication → URL Configuration, then resend. |
