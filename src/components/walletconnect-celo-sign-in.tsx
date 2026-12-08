@@ -97,13 +97,20 @@ export function WalletConnectCeloSignIn() {
       };
       stage = "signing";
       setStatus("signing");
+      // Supabase validates the EIP-4361 message after the wallet signs it.
+      // Supply a fresh nonce explicitly because the SDK option is optional,
+      // while the SIWE standard requires a nonce for replay protection. Use a
+      // stable origin URI instead of forwarding query strings from the login
+      // page into Supabase's redirect-URL validation.
+      const siweNonce = crypto.randomUUID().replaceAll("-", "");
+      const siweUrl = `${window.location.origin}/`;
       const credentials = {
         chain: "ethereum",
         wallet,
         statement: "I confirm that I am 18 years or older and want to sign in to SkinSight AI on Celo Mainnet (chain ID 42220).",
         options: {
-          url: window.location.href,
-          signInWithEthereum: { chainId: CELO_CHAIN_ID },
+          url: siweUrl,
+          signInWithEthereum: { chainId: CELO_CHAIN_ID, nonce: siweNonce },
         },
       } as unknown as Parameters<typeof supabase.auth.signInWithWeb3>[0];
       const { data, error } = await supabase.auth.signInWithWeb3(credentials);
