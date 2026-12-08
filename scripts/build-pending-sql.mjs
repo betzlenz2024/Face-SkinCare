@@ -8,11 +8,12 @@ const SECTIONS = [
   { file: "0019_single_welcome_credit.sql", title: "0019 — welcome credit: 2 → 1" },
   { file: "0020_profile_update_column_grants.sql", title: "0020 — profiles: column-level update grants" },
   { file: "0021_web_search_usage.sql", title: "0021 — search_usage + claim_web_search(): 3 kada araw" },
+  { file: "0022_web_search_limit_5.sql", title: "0022 — search limit: 3 -> 5 kada araw" },
 ];
 
 const HEADER = `-- ============================================================================
 --  RUN_PENDING.sql
---  Tatlong migration na hindi pa naipapatakbo sa Supabase.
+--  Apat na migration na hindi pa naipapatakbo sa Supabase.
 -- ============================================================================
 --
 --  PAANO GAMITIN
@@ -30,11 +31,14 @@ const HEADER = `-- =============================================================
 --          sariling scan_credits at i-reset ang welcome_credits_claimed.
 --          Pagkatapos nito, apat na settings column lang ang kayang i-update.
 --    0021  search_usage table + claim_web_search(): 3 web search kada araw.
+--    0022  Itinaas ang search limit: 3 -> 5 kada araw. Function lang ang
+--          pinapalitan; buhay pa rin ang table, policy, at grant ng 0021.
 --
 --  HINDI ITO ANG MIGRATION SOURCE. Generated ito mula sa:
 --    supabase/migrations/0019_single_welcome_credit.sql
 --    supabase/migrations/0020_profile_update_column_grants.sql
 --    supabase/migrations/0021_web_search_usage.sql
+--    supabase/migrations/0022_web_search_limit_5.sql
 --  I-regenerate: npm run sql:pending
 -- ============================================================================
 `;

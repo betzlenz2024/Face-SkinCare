@@ -10,6 +10,7 @@ const SOURCES = [
   "0019_single_welcome_credit.sql",
   "0020_profile_update_column_grants.sql",
   "0021_web_search_usage.sql",
+  "0022_web_search_limit_5.sql",
 ];
 
 describe("RUN_PENDING.sql", () => {
@@ -20,7 +21,7 @@ describe("RUN_PENDING.sql", () => {
     }
   });
 
-  it("tamang pagkakasunod-sunod: 0019 → 0020 → 0021", () => {
+  it("tamang pagkakasunod-sunod: 0019 → 0020 → 0021 → 0022", () => {
     const positions = SOURCES.map((f) => pending.indexOf(`-- ${f.slice(0, 4)}`));
     expect(positions.every((p) => p > -1)).toBe(true);
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
@@ -87,7 +88,7 @@ describe("RUN_PENDING.sql — tumatakbo sa bagong DB", () => {
     expect(row).toEqual({ full_name: "Ana", skin_type: "oily" });
   });
 
-  it("0021: 3 search tapos hinarang", async () => {
+  it("0022: 5 search tapos hinarang (dating 3 sa 0021)", async () => {
     const claim = () =>
       asUser(db, USER_A, async () => {
         const r = await db.query<{ r: { ok: boolean; remaining?: number; reason?: string } }>(
@@ -96,9 +97,9 @@ describe("RUN_PENDING.sql — tumatakbo sa bagong DB", () => {
         return r.rows[0].r;
       });
 
-    expect((await claim()).ok).toBe(true);
-    expect((await claim()).ok).toBe(true);
-    expect((await claim()).ok).toBe(true);
+    for (let i = 0; i < 5; i += 1) {
+      expect((await claim()).ok).toBe(true);
+    }
     expect(await claim()).toMatchObject({ ok: false, reason: "limit_reached" });
   });
 

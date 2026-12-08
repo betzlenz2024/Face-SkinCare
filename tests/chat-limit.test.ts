@@ -52,6 +52,6 @@ describe("startOfManilaDay", () => {
 
 describe("search limit", () => {
   it("3 kada araw", () => {
-    expect(CHAT_SEARCH_DAILY_LIMIT).toBe(3);
+    expect(CHAT_SEARCH_DAILY_LIMIT).toBe(5);
   });
 });
