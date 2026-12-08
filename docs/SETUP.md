@@ -154,6 +154,11 @@
 16. Paste and run [`supabase/migrations/0014_confirm_wallet_age.sql`](../supabase/migrations/0014_confirm_wallet_age.sql).
     This enables the WalletConnect age-confirmation RPC used after wallet sign-in.
 
+17. Paste and run [`supabase/migrations/0015_gooddollar_direct_payments.sql`](../supabase/migrations/0015_gooddollar_direct_payments.sql).
+    It creates server-only G$ payment orders, transaction and top-up records,
+    replay-safe credit settlement, and the ledger link. Do not deploy the G$
+    checkout before applying this migration to the production Supabase project.
+
 ## 4. Configure authentication
 
 - **Authentication → Providers → Email**: enable email/password.
@@ -201,6 +206,24 @@ Create a WalletConnect/Reown project and copy its **Project ID** into
 `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID`. It is a public client identifier, not a
 wallet secret. Restart the dev server after changing `.env.local`, and add the
 same variable to the hosting provider before deploying.
+
+For direct GoodDollar payments, configure these **server-side** variables in
+Vercel (**Settings → Environment Variables**) before deploying:
+
+```
+GOODDOLLAR_RECEIVER_ADDRESS=0x<your receiving wallet address>
+COINGECKO_DEMO_API_KEY=<optional CoinGecko Demo API key>
+CELO_RPC_URL=https://forno.celo.org
+```
+
+`GOODDOLLAR_RECEIVER_ADDRESS` is required and must be a wallet address on Celo.
+The other two variables are optional; CoinGecko's public endpoint and the
+official Celo RPC are used by default. Never add a receiver private key or use
+the `NEXT_PUBLIC_` prefix for these server variables. Set the receiver address
+in Vercel yourself, then run migration `0015` in the matching Supabase database.
+After configuring environment variables, redeploy so the server routes can read
+them. The G$ payment is sent directly from the user's wallet; CELO is needed to
+pay network gas. GCash remains available as the existing proof-upload flow.
 
 Optional, only for routine reminders — see section 9:
 

@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { useLanguage } from "@/components/language-provider";
 import { localized } from "@/lib/language";
+import { GoodDollarCheckout } from "@/components/gooddollar-checkout";
 
 type Pack = { id: string; label: string; price_php: number; credits: number };
 type Order = {
@@ -35,6 +36,7 @@ export default function BuyPage() {
   const [packs, setPacks] = useState<Pack[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [selected, setSelected] = useState<Pack | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<"gcash" | "gooddollar">("gcash");
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [refNo, setRefNo] = useState("");
@@ -211,6 +213,34 @@ export default function BuyPage() {
       </div>
 
       {selected && (
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-2" role="group" aria-label={localized(language, "Payment method", "Paraan ng pagbabayad")}>
+            <Button type="button" variant={paymentMethod === "gcash" ? "primary" : "outline"} onClick={() => setPaymentMethod("gcash")}>
+              GCash
+            </Button>
+            <Button type="button" variant={paymentMethod === "gooddollar" ? "primary" : "outline"} onClick={() => setPaymentMethod("gooddollar")}>
+              GoodDollar (G$)
+            </Button>
+          </div>
+          {paymentMethod === "gooddollar" ? (
+            <GoodDollarCheckout
+              key={selected.id}
+              packId={selected.id}
+              pricePhp={selected.price_php}
+              credits={selected.credits}
+              onPaid={(creditsAdded) => {
+                void supabase
+                  .from("profiles")
+                  .select("scan_credits")
+                  .eq("id", userId ?? "")
+                  .maybeSingle()
+                  .then(({ data }) => {
+                    if (data) setBalance(data.scan_credits);
+                    else setBalance((current) => (current ?? 0) + creditsAdded);
+                  });
+              }}
+            />
+          ) : (
         <Card className="space-y-4">
           <div>
             <h2 className="font-display text-lg font-semibold">
@@ -266,6 +296,8 @@ export default function BuyPage() {
             {localized(language, "Send order", "Ipadala ang order")}
           </Button>
         </Card>
+          )}
+        </div>
       )}
 
       {orders.length > 0 && (
