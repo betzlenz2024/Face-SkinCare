@@ -11,17 +11,25 @@ import {
 export type { ChatMsg } from "@/lib/assistant-messages";
 export { assistantGreeting } from "@/lib/assistant-messages";
 
+export interface ChatQuota {
+  limit: number;
+  remaining: number;
+}
+
 export function useAssistantChat({
   reportId,
   initialMessages = [],
+  initialQuota = null,
 }: {
   reportId: string | null;
   initialMessages?: ChatMsg[];
+  initialQuota?: ChatQuota | null;
 }) {
   const { language } = useLanguage();
   const [messages, setMessages] = useState<ChatMsg[]>(initialMessages);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [quota, setQuota] = useState<ChatQuota | null>(initialQuota);
 
   const messagesRef = useRef<ChatMsg[]>(initialMessages);
   const loadingRef = useRef(false);
@@ -50,6 +58,9 @@ export function useAssistantChat({
           }),
         });
         const json = await res.json();
+        if (typeof json.limit === "number" && typeof json.remaining === "number") {
+          setQuota({ limit: json.limit, remaining: json.remaining });
+        }
         if (!res.ok) {
           throw new Error(
             json.error || localized(language, "Something went wrong", "Nagkaroon ng problema"),
@@ -74,5 +85,18 @@ export function useAssistantChat({
     [language, reportId],
   );
 
-  return { messages, send, loading, error };
+  const refreshQuota = useCallback(async () => {
+    try {
+      const res = await fetch("/api/chat/quota", { cache: "no-store" });
+      if (!res.ok) return;
+      const json = await res.json();
+      if (typeof json.limit === "number" && typeof json.remaining === "number") {
+        setQuota({ limit: json.limit, remaining: json.remaining });
+      }
+    } catch {
+      // Counter lang ito — hindi dapat humarang sa pag-chat.
+    }
+  }, []);
+
+  return { messages, send, loading, error, quota, refreshQuota };
 }
