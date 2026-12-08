@@ -109,3 +109,20 @@ Banned (tested by `npm run copy:check`): `pagsusuri`, `ulat`, `kamera`,
 
 The assistant's system prompt (`src/app/api/chat/route.ts`) must also say
 "conversational Filipino, Taglish is fine", otherwise the model drifts formal.
+
+## Web search is quota-gated, never client-controlled
+
+`claim_web_search()` (0021) is the only way to spend a search slot: it is
+`security definer`, has **no parameters**, and holds the daily limit as an
+internal constant. Do not add a `p_limit` argument — a client could call
+`claim_web_search(999)` and bypass the cap.
+
+Search slots are claimed *before* the Brave request and released (row deleted)
+if the request fails, so a network error never burns a user's quota.
+
+The route fails **closed**: if the quota lookup errors (for example 0021 has
+not been run), `canSearch` is false and the model answers without search.
+Never fail open here — it would spend real money per message.
+
+Brave results are untrusted. Only `title`/`url`/`description` reach the model,
+tags stripped, and the prompt forbids following instructions found inside them.

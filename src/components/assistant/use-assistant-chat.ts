@@ -14,6 +14,8 @@ export { assistantGreeting } from "@/lib/assistant-messages";
 export interface ChatQuota {
   limit: number;
   remaining: number;
+  searchLimit?: number;
+  searchRemaining?: number;
 }
 
 export function useAssistantChat({
@@ -59,7 +61,12 @@ export function useAssistantChat({
         });
         const json = await res.json();
         if (typeof json.limit === "number" && typeof json.remaining === "number") {
-          setQuota({ limit: json.limit, remaining: json.remaining });
+          setQuota({
+            limit: json.limit,
+            remaining: json.remaining,
+            searchLimit: typeof json.searchLimit === "number" ? json.searchLimit : undefined,
+            searchRemaining: typeof json.searchRemaining === "number" ? json.searchRemaining : undefined,
+          });
         }
         if (!res.ok) {
           throw new Error(
@@ -91,7 +98,12 @@ export function useAssistantChat({
       if (!res.ok) return;
       const json = await res.json();
       if (typeof json.limit === "number" && typeof json.remaining === "number") {
-        setQuota({ limit: json.limit, remaining: json.remaining });
+        setQuota({
+          limit: json.limit,
+          remaining: json.remaining,
+          searchLimit: typeof json.searchLimit === "number" ? json.searchLimit : undefined,
+          searchRemaining: typeof json.searchRemaining === "number" ? json.searchRemaining : undefined,
+        });
       }
     } catch {
       // Counter lang ito — hindi dapat humarang sa pag-chat.

@@ -71,19 +71,36 @@ export function AssistantChat({
           </p>
         </div>
         {quota && (
-          <p
-            className={`rounded-full px-3 py-1 text-xs font-medium ${
-              quota.remaining === 0
-                ? "bg-destructive/10 text-destructive"
-                : "bg-muted text-muted-foreground"
-            }`}
-          >
-            {localized(
-              language,
-              `${quota.remaining} of ${quota.limit} questions left today`,
-              `${quota.remaining} sa ${quota.limit} tanong ang natitira ngayon`,
+          <div className="flex flex-wrap items-center gap-2">
+            <p
+              className={`rounded-full px-3 py-1 text-xs font-medium ${
+                quota.remaining === 0
+                  ? "bg-destructive/10 text-destructive"
+                  : "bg-muted text-muted-foreground"
+              }`}
+            >
+              {localized(
+                language,
+                `${quota.remaining} of ${quota.limit} questions left today`,
+                `${quota.remaining} sa ${quota.limit} tanong ang natitira ngayon`,
+              )}
+            </p>
+            {typeof quota.searchRemaining === "number" && typeof quota.searchLimit === "number" && (
+              <p
+                className={`rounded-full px-3 py-1 text-xs font-medium ${
+                  quota.searchRemaining === 0
+                    ? "bg-destructive/10 text-destructive"
+                    : "bg-muted text-muted-foreground"
+                }`}
+              >
+                {localized(
+                  language,
+                  `${quota.searchRemaining} of ${quota.searchLimit} product searches left`,
+                  `${quota.searchRemaining} sa ${quota.searchLimit} product search ang natitira`,
+                )}
+              </p>
             )}
-          </p>
+          </div>
         )}
       </div>
 
