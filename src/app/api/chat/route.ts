@@ -91,6 +91,21 @@ export async function POST(request: Request) {
 
   if (quotaError) {
     console.error("chat quota lookup error:", quotaError);
+
+    // Permission/schema ang problema, hindi transient — walang saysay ang "retry".
+    // Karaniwang dahilan: hindi pa naipatakbo ang 0018 migration.
+    const misconfigured = ["42501", "42P01", "PGRST205"].includes(quotaError.code ?? "");
+    if (misconfigured) {
+      return NextResponse.json(
+        {
+          error: english
+            ? "The assistant is not fully set up yet. Please contact support."
+            : "Hindi pa kumpleto ang setup ng katulong. Makipag-ugnayan sa support.",
+        },
+        { status: 503 },
+      );
+    }
+
     return NextResponse.json(
       { error: english ? "Your chat limit could not be checked. Please try again." : "Hindi mabasa ang chat limit mo. Pakisubukan muli." },
       { status: 500 },
