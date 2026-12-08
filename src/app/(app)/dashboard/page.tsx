@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { RoutineStreakCard } from "@/components/routine-streak-card";
-import { addDays, appDateString } from "@/lib/routine";
+import { addDays, appDateString, normalizeRoutine, routineStepLabel } from "@/lib/routine";
 import { formatDate, daysBetween } from "@/lib/utils";
 import type { SkinReportData } from "@/lib/types";
 import { getLanguage } from "@/lib/language-server";
@@ -246,9 +246,9 @@ export default async function DashboardPage() {
                   {localized(language, "Morning", "Umaga")}
                 </p>
                 <ul className="mt-1 space-y-1 text-sm">
-                  {report.morning_routine?.slice(0, 4).map((s, i) => (
+                  {normalizeRoutine(report.morning_routine).slice(0, 4).map((s, i) => (
                     <li key={i} className="flex gap-2">
-                      <span className="text-primary">•</span> {s}
+                      <span className="text-primary">•</span> {routineStepLabel(s)}
                     </li>
                   ))}
                 </ul>
@@ -258,9 +258,9 @@ export default async function DashboardPage() {
                   {localized(language, "Evening", "Gabi")}
                 </p>
                 <ul className="mt-1 space-y-1 text-sm">
-                  {report.evening_routine?.slice(0, 4).map((s, i) => (
+                  {normalizeRoutine(report.evening_routine).slice(0, 4).map((s, i) => (
                     <li key={i} className="flex gap-2">
-                      <span className="text-primary">•</span> {s}
+                      <span className="text-primary">•</span> {routineStepLabel(s)}
                     </li>
                   ))}
                 </ul>

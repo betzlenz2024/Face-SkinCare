@@ -81,3 +81,25 @@ describe("braveSearch", () => {
     expect(await braveSearch("q")).toEqual([]);
   });
 });
+
+describe("braveSearch — hindi pinagkakatiwalaan ang URL", () => {
+  it("tinatanggihan ang javascript: at hindi-URL", async () => {
+    process.env.BRAVE_API_KEY = "k";
+    global.fetch = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        web: {
+          results: [
+            { title: "Mali", url: "javascript:alert(1)", description: "d" },
+            { title: "Wala", url: "not a url", description: "d" },
+            { title: "Tama", url: "https://shop.example.ph/x", description: "d" },
+          ],
+        },
+      }),
+    })) as unknown as typeof fetch;
+
+    const results = await braveSearch("x");
+    expect(results).toHaveLength(1);
+    expect(results[0].url).toBe("https://shop.example.ph/x");
+  });
+});

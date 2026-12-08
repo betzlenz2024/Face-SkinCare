@@ -1,4 +1,5 @@
 import type { SkinReportData } from "@/lib/types";
+import { normalizeRoutine, routineStepLabel } from "@/lib/routine";
 
 /** Bawal lumaki nang todo ang prompt kapag mahaba ang report. */
 const MAX_CHARS = 1400;
@@ -40,8 +41,11 @@ export function reportDigest(data: SkinReportData | null | undefined): string {
     );
   }
 
-  if (data.morning_routine?.length) parts.push(`Morning: ${data.morning_routine.join(" → ")}`);
-  if (data.evening_routine?.length) parts.push(`Evening: ${data.evening_routine.join(" → ")}`);
+  const morning = normalizeRoutine(data.morning_routine);
+  if (morning.length) parts.push(`Morning: ${morning.map(routineStepLabel).join(" → ")}`);
+
+  const evening = normalizeRoutine(data.evening_routine);
+  if (evening.length) parts.push(`Evening: ${evening.map(routineStepLabel).join(" → ")}`);
 
   const text = parts.join("\n");
   return text.length > MAX_CHARS ? `${text.slice(0, MAX_CHARS)}…` : text;
