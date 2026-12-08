@@ -27,6 +27,7 @@ export function WalletConnectCeloSignIn() {
   const supabase = createClient();
   const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [status, setStatus] = useState<"connecting" | "signing" | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [connectionUri, setConnectionUri] = useState<string | null>(null);
   const [qrImage, setQrImage] = useState<string | null>(null);
@@ -56,6 +57,7 @@ export function WalletConnectCeloSignIn() {
     setQrError(false);
     setCopied(false);
     setLoading(true);
+    setStatus("connecting");
 
     let provider: WalletConnectProvider | null = null;
     let onDisplayUri: ((uri: string) => void) | null = null;
@@ -95,7 +97,10 @@ export function WalletConnectCeloSignIn() {
       };
       provider.on("display_uri", onDisplayUri);
 
-      await provider.connect({ chains: [CELO_CHAIN_ID] });
+      // enable() is WalletConnect's complete EIP-1193 connection flow: it
+      // waits for the QR approval and then requests the wallet accounts. This
+      // avoids leaving the page waiting after the pairing has been approved.
+      const accounts = await provider.enable();
       if (onDisplayUri) provider.removeListener("display_uri", onDisplayUri);
       pairingUriRef.current = null;
       setConnectionUri(null);
@@ -106,7 +111,6 @@ export function WalletConnectCeloSignIn() {
       if (chainId !== CELO_CHAIN_ID) {
         throw new Error(t("Connect to Celo Mainnet (chain ID 42220) in your wallet and try again.", "Kumonekta sa Celo Mainnet (chain ID 42220) sa wallet at subukan muli."));
       }
-      const accounts = await provider.request({ method: "eth_requestAccounts" });
       if (!Array.isArray(accounts) || typeof accounts[0] !== "string") {
         throw new Error("WalletConnect did not return a wallet account.");
       }
@@ -126,6 +130,7 @@ export function WalletConnectCeloSignIn() {
           signInWithEthereum: { chainId: CELO_CHAIN_ID },
         },
       } as unknown as Parameters<typeof supabase.auth.signInWithWeb3>[0];
+      setStatus("signing");
       const { data, error } = await supabase.auth.signInWithWeb3(credentials);
       if (error) throw error;
       if (!data.user || !data.session) throw new Error("Wallet sign-in did not create a session.");
@@ -161,6 +166,7 @@ export function WalletConnectCeloSignIn() {
     } finally {
       activeProvider.current = null;
       setLoading(false);
+      setStatus(null);
     }
   }
 
@@ -171,6 +177,7 @@ export function WalletConnectCeloSignIn() {
     setQrImage(null);
     const provider = activeProvider.current;
     if (provider) await provider.disconnect().catch(() => undefined);
+    setStatus(null);
   }
 
   async function copyUri() {
@@ -200,7 +207,11 @@ export function WalletConnectCeloSignIn() {
       {errorMessage && <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{errorMessage}</p>}
       <Button type="button" className="w-full" disabled={loading} onClick={onConnect}>
         <Wallet aria-hidden="true" className="h-4 w-4" />
-        {loading ? t("Waiting for wallet…", "Naghihintay sa wallet…") : t("Login using WalletConnect", "Mag-login gamit ang WalletConnect")}
+        {status === "connecting"
+          ? t("Waiting for wallet approval…", "Naghihintay sa approval ng wallet…")
+          : status === "signing"
+            ? t("Approve the sign-in message…", "I-approve ang sign-in message…")
+            : t("Login using WalletConnect", "Mag-login gamit ang WalletConnect")}
       </Button>
       <p className="text-center text-xs text-muted-foreground">
         {t("Celo Mainnet · Chain ID 42220 · No transaction is sent", "Celo Mainnet · Chain ID 42220 · Walang transaksyong ipapadala")}
