@@ -9,6 +9,9 @@ import type { SkinReportData } from "@/lib/types";
 import { getLanguage } from "@/lib/language-server";
 import { localized } from "@/lib/language";
 import { characteristicLabel } from "@/lib/skin-terms";
+import { IngredientArt } from "@/components/ingredient-art";
+import { ingredientSlug } from "@/lib/ingredient-slug";
+import { loadIngredientArt } from "@/lib/ingredient-art";
 
 export default async function AnalysisPage({
   searchParams,
@@ -58,6 +61,10 @@ export default async function AnalysisPage({
   const characteristics = data.characteristics ?? [];
   const areas = data.areas ?? [];
   const recommendations = data.recommendations ?? [];
+  const ingredientArt = await loadIngredientArt(
+    supabase,
+    recommendations.map((item) => item.ingredient),
+  );
 
   return (
     <div className="space-y-5">
@@ -177,13 +184,20 @@ export default async function AnalysisPage({
             {recommendations.map((recommendation, index) => (
               <details key={`${recommendation.ingredient}-${index}`} className="group rounded-2xl border border-border bg-card px-4 py-3 shadow-sm">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 [&::-webkit-details-marker]:hidden">
-                  <span className="flex min-w-0 items-center gap-2">
-                    <span className="truncate font-semibold capitalize">{recommendation.ingredient}</span>
-                    {recommendation.for && (
-                      <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
-                        {characteristicLabel(recommendation.for, language)}
-                      </span>
-                    )}
+                  <span className="flex min-w-0 items-center gap-3">
+                    <IngredientArt
+                      slug={ingredientSlug(recommendation.ingredient)}
+                      name={recommendation.ingredient}
+                      imageUrl={ingredientArt[ingredientSlug(recommendation.ingredient)]}
+                    />
+                    <span className="flex min-w-0 flex-wrap items-center gap-2">
+                      <span className="truncate font-semibold capitalize">{recommendation.ingredient}</span>
+                      {recommendation.for && (
+                        <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                          {characteristicLabel(recommendation.for, language)}
+                        </span>
+                      )}
+                    </span>
                   </span>
                   <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
                 </summary>
@@ -191,6 +205,11 @@ export default async function AnalysisPage({
               </details>
             ))}
           </div>
+          {Object.keys(ingredientArt).length > 0 && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              {localized(language, "Images are illustrative, not a specific product.", "Ang mga larawan ay halimbawa lamang, hindi partikular na produkto.")}
+            </p>
+          )}
         </section>
       )}
 
