@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useLanguage } from "@/components/language-provider";
 import { localized } from "@/lib/language";
+import { MessageMarkdown } from "@/components/message-markdown";
 import { assistantGreeting, useAssistantChat } from "@/components/assistant/use-assistant-chat";
 
 const TEASER_KEY = "assistant-teaser-seen";
@@ -102,7 +103,9 @@ export function AssistantDock({
             </button>
           </div>
 
-          <div className="flex-1 space-y-3 overflow-y-auto px-4 py-3">
+          {/* min-h-0: kung wala ito, hindi lumiliit ang flex child at
+              umaapaw ang mensahe sa ilalim ng input box. */}
+          <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
             <div className="flex justify-start">
               <div className="max-w-[90%] rounded-2xl bg-muted px-3 py-2 text-sm leading-relaxed text-foreground">
                 <Sparkles className="mb-1 inline h-3.5 w-3.5 text-primary" aria-hidden="true" /> {greeting}
@@ -116,7 +119,11 @@ export function AssistantDock({
                     m.role === "user" ? "bg-primary text-primary-foreground" : "bg-muted text-foreground"
                   }`}
                 >
-                  {m.content}
+                  {m.role === "assistant" ? (
+                    <MessageMarkdown content={m.content} />
+                  ) : (
+                    <span className="whitespace-pre-wrap break-words">{m.content}</span>
+                  )}
                 </div>
               </div>
             ))}

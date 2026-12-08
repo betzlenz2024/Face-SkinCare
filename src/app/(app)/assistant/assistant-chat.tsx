@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useLanguage } from "@/components/language-provider";
 import { localized } from "@/lib/language";
+import { MessageMarkdown } from "@/components/message-markdown";
 import {
   assistantGreeting,
   useAssistantChat,
@@ -105,7 +106,7 @@ export function AssistantChat({
       </div>
 
       <div className="card-surface flex flex-1 flex-col overflow-hidden p-0">
-        <div className="flex-1 space-y-4 overflow-y-auto p-5">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
           <div className="flex justify-start">
             <div className="max-w-[85%] rounded-2xl bg-muted px-4 py-2.5 text-sm leading-relaxed text-foreground">
               <Sparkles className="mb-1 inline h-3.5 w-3.5 text-primary" aria-hidden="true" /> {greeting}
@@ -119,8 +120,14 @@ export function AssistantChat({
                   m.role === "user" ? "bg-primary text-primary-foreground" : "bg-muted text-foreground"
                 }`}
               >
-                {m.role === "assistant" && <Sparkles className="mb-1 inline h-3.5 w-3.5 text-primary" aria-hidden="true" />}{" "}
-                {m.content}
+                {m.role === "assistant" && (
+                  <Sparkles className="mb-1 inline h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                )}{" "}
+                {m.role === "assistant" ? (
+                  <MessageMarkdown content={m.content} />
+                ) : (
+                  <span className="whitespace-pre-wrap break-words">{m.content}</span>
+                )}
               </div>
             </div>
           ))}
