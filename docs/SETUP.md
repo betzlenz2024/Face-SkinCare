@@ -144,6 +144,16 @@
     It allows new wallet-only users (who have no email address) to receive a
     valid profile. Run this on both existing and new Supabase projects.
 
+15. Paste and run [`supabase/migrations/0013_credit_welcome_notice.sql`](../supabase/migrations/0013_credit_welcome_notice.sql).
+    This adds the `credits_welcome_seen` profile field and the RPC used to show
+    the one-time **“You received 2 free credits”** banner on the dashboard. The
+    banner requires both this migration and `0010_two_free_scans.sql`; it appears
+    for a signed-in user who has a 2-credit `trial` ledger entry and has not
+    already seen the notice. This works the same for email and wallet sign-ins.
+
+16. Paste and run [`supabase/migrations/0014_confirm_wallet_age.sql`](../supabase/migrations/0014_confirm_wallet_age.sql).
+    This enables the WalletConnect age-confirmation RPC used after wallet sign-in.
+
 ## 4. Configure authentication
 
 - **Authentication → Providers → Email**: enable email/password.
