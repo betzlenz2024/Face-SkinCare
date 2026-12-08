@@ -110,14 +110,21 @@ export function WalletConnectCeloSignIn() {
       if (!Array.isArray(accounts) || typeof accounts[0] !== "string") {
         throw new Error("WalletConnect did not return a wallet account.");
       }
-      const wallet = Object.assign(provider, { address: accounts[0] });
 
-      // Both packages implement EIP-1193; their typed event maps differ, while
-      // Supabase's sign-in call only uses request() after this point.
+      // Supabase only needs the EIP-1193 request method for SIWE. Keep the
+      // adapter deliberately small instead of passing WalletConnect's class
+      // instance through its incompatible event typings.
+      const wallet = {
+        request: (args: { method: string; params?: unknown[] | object }) => provider!.request(args),
+      };
       const credentials = {
         chain: "ethereum",
         wallet,
         statement: "I confirm that I am 18 years or older and want to sign in to SkinSight AI on Celo Mainnet (chain ID 42220).",
+        options: {
+          url: window.location.href,
+          signInWithEthereum: { chainId: CELO_CHAIN_ID },
+        },
       } as unknown as Parameters<typeof supabase.auth.signInWithWeb3>[0];
       const { data, error } = await supabase.auth.signInWithWeb3(credentials);
       if (error) throw error;
