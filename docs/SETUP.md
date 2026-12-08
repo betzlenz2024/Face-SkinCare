@@ -416,6 +416,35 @@ Bago magsimula ang limang anggulo, kumukuha ang app ng **baseline** sa front
 step. Delta mula doon ang lahat ng threshold, kaya hindi apektado ng hugis ng
 mukha o ng tilt ng phone.
 
+## 12. Session, assistant dock, at chat history
+
+### Nananatiling naka-login
+
+Walang `maxAge` ang default na cookie ng `@supabase/ssr`, kaya **session cookie**
+ito — binubura ng browser pagkasara. Kaya parang automatic logout ang user sa
+tuwing aalis siya.
+
+Ngayon 400 araw (`AUTH_COOKIE_MAX_AGE` sa `src/lib/supabase/session.ts`), at
+inilalapat sa tatlong lugar: server client, proxy, at browser client. Ang user
+lang ang makakapag-log out.
+
+Kung gusto mong may hangganan pa rin: Supabase → **Authentication → Sessions →
+Time-box user sessions**. Kapag naka-on iyon, mag-e-expire ang session kahit
+may cookie pa.
+
+### Assistant dock
+
+Kapag may resulta na ang user, may lumulutang na button sa kanang ibaba ng
+lahat ng pahina (maliban sa `/scan` at `/assistant`). May mensaheng
+*"How can I help you with this result, {pangalan}?"* at bukas ang chat sa loob
+ng pahina — hindi kailangang lumipat.
+
+### 30 araw ang chat history
+
+Naka-load ang history sa `/assistant`. Binubura ang mas matanda sa 30 araw
+(`CHAT_HISTORY_DAYS` sa `src/lib/chat-limit.ts`), isinasabay sa bawat bagong
+tanong — kaya walang kailangang cron job.
+
 ## Troubleshooting
 
 | Symptom | Fix |
@@ -440,5 +469,7 @@ mukha o ng tilt ng phone.
 | `art:ingredients` says "Hindi mabasa ang ingredient_media" | Run migration `0017` first. |
 | Assistant says "Hindi mabasa ang chat limit mo" | Run migration `0018` — kulang ang `select` grant sa `chat_messages`. |
 | Assistant says "Hindi pa kumpleto ang setup ng katulong" | Kapareho ng itaas; sinasabi na ng app na hindi transient ang problema. |
+| Nag-log out ang user pagkatapos isara ang browser | Dapat 400 araw ang auth cookie. Tingnan ang `Set-Cookie` sa DevTools — kung walang `Max-Age`, hindi na-deploy ang `session.ts`. |
+| Nawala ang chat history | 30 araw lang ang itinatago. Kung mas bago pa, tingnan kung naipatakbo ang `0018` (select grant). |
 | Ingredient image missing but the script reported `ok` | The slug in `scripts/ingredient-catalog.json` does not match `ingredientSlug()`. Check `src/lib/ingredient-slug.ts`. |
 | Confirmation email links to `localhost` | The Site URL is still `localhost` and/or the deployed origin is missing from Redirect URLs, so Supabase discarded the app's `redirect_to`. Fix both in Authentication → URL Configuration, then resend. |

@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { AppNav } from "@/components/app-nav";
 import { SignOutButton } from "@/components/sign-out-button";
 import { NotificationPrompt } from "@/components/notification-prompt";
+import { AssistantDock } from "@/components/assistant/assistant-dock";
 
 export default async function AppLayout({
   children,
@@ -25,6 +26,13 @@ export default async function AppLayout({
     .maybeSingle();
 
   const displayName = profile?.full_name || profile?.username || user.email;
+
+  const { data: latestReport } = await supabase
+    .from("reports")
+    .select("id")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
 
   return (
     <div className="min-h-screen lg:flex">
@@ -69,6 +77,10 @@ export default async function AppLayout({
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 lg:px-10">
           <NotificationPrompt />
           {children}
+          <AssistantDock
+            reportId={latestReport?.id ?? null}
+            userName={profile?.full_name || profile?.username || null}
+          />
         </main>
       </div>
     </div>

@@ -87,6 +87,7 @@ export default function ScanPage() {
   const [poseHint, setPoseHint] = useState<PoseHint>("ok");
   const [detectionMode, setDetectionMode] = useState<"pose" | "timer" | null>(null);
   const [faceCheckReason, setFaceCheckReason] = useState<FaceCheckFailure | null>(null);
+  const [startingCamera, setStartingCamera] = useState(false);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -108,6 +109,7 @@ export default function ScanPage() {
       setPhase("error");
       return;
     }
+    setStartingCamera(true);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: {
@@ -143,6 +145,8 @@ export default function ScanPage() {
         localized(language, "We could not access your camera. Allow camera access in your browser and try again.", "Hindi namin ma-access ang kamera mo. Pahintulutan ang paggamit nito sa browser at subukan muli."),
       );
       setPhase("error");
+    } finally {
+      setStartingCamera(false);
     }
   }
 
@@ -384,8 +388,11 @@ export default function ScanPage() {
                 <p className="mx-auto mt-1 max-w-xs text-sm text-primary-foreground/70">
                   {localized(language, "Allow camera access to begin the guided scan.", "Pahintulutan ang paggamit ng kamera para masimulan ang pagkuha ng larawang may gabay.")}
                 </p>
-                <Button onClick={startCamera} className="mt-5" size="lg">
-                  <Camera className="h-4 w-4" /> {localized(language, "Turn on camera", "Buksan ang kamera")}
+                <Button onClick={startCamera} className="mt-5" size="lg" loading={startingCamera}>
+                  <Camera className="h-4 w-4" aria-hidden="true" />
+                  {startingCamera
+                    ? localized(language, "Opening camera…", "Binubuksan ang kamera…")
+                    : localized(language, "Turn on camera", "Buksan ang kamera")}
                 </Button>
               </div>
             </div>
