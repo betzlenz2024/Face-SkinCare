@@ -161,7 +161,7 @@
     Apply it before deploying the matching app code. It disables the automatic
     signup-credit trigger and adds an authenticated, one-time claim RPC. New
     users start with no free scan credits; the dashboard keeps the claim banner
-    visible until the user presses **Claim 2 free credits**. Only then are the
+    visible until the user presses **Claim 1 free credit**. Only then is the
     credits added to `profiles.scan_credits` and recorded in `credit_ledger`.
     Existing profiles keep their current balances and are marked ineligible for
     another welcome grant, so this migration does not claw back or duplicate
@@ -178,6 +178,12 @@
     bumabagsak ang count query ng daily limit at lumalabas ang *"Hindi mabasa
     ang chat limit mo. Pakisubukan muli."* Ang `chat_select_own` policy pa rin
     ang humahawak, kaya sariling messages lang ang mababasa.
+
+21. Paste and run [`supabase/migrations/0019_single_welcome_credit.sql`](../supabase/migrations/0019_single_welcome_credit.sql).
+    Isang welcome credit na lang ang makukuha, dating dalawa. `create or replace`
+    lang ito ng `claim_welcome_credits()` — walang binabago sa existing na
+    balanse. Ang mga naka-claim na ay mananatili sa 2; ang mga hindi pa nag-claim
+    at lahat ng bagong account ay 1.
 
 ## 4. Configure authentication
 
@@ -471,5 +477,7 @@ tanong — kaya walang kailangang cron job.
 | Assistant says "Hindi pa kumpleto ang setup ng katulong" | Kapareho ng itaas; sinasabi na ng app na hindi transient ang problema. |
 | Nag-log out ang user pagkatapos isara ang browser | Dapat 400 araw ang auth cookie. Tingnan ang `Set-Cookie` sa DevTools — kung walang `Max-Age`, hindi na-deploy ang `session.ts`. |
 | Nawala ang chat history | 30 araw lang ang itinatago. Kung mas bago pa, tingnan kung naipatakbo ang `0018` (select grant). |
+| Nakakuha ng 2 credits ang bagong user | Hindi pa naipatakbo ang `0019`; `0016` pa rin ang gumagana. |
+| Nakakuha ng 1 credit pero "2 free credits" ang text | Baliktad naman — naipatakbo ang `0019` pero luma pa ang deployed app code. |
 | Ingredient image missing but the script reported `ok` | The slug in `scripts/ingredient-catalog.json` does not match `ingredientSlug()`. Check `src/lib/ingredient-slug.ts`. |
 | Confirmation email links to `localhost` | The Site URL is still `localhost` and/or the deployed origin is missing from Redirect URLs, so Supabase discarded the app's `redirect_to`. Fix both in Authentication → URL Configuration, then resend. |
