@@ -3,8 +3,8 @@ import { appDateString } from "./routine";
 /** Libreng tanong kada araw, para sa lahat — may binili man o wala. */
 export const CHAT_FREE_DAILY_LIMIT = 10;
 
-/** Web searches kada araw. Kapareho ng search_limit sa 0021. */
-export const CHAT_SEARCH_DAILY_LIMIT = 3;
+/** Web searches kada araw. Kapareho ng search_limit sa 0022. */
+export const CHAT_SEARCH_DAILY_LIMIT = 5;
 
 /** Hanggang kailan binibilang ang biniling credits para sa bonus. */
 export const CHAT_PURCHASE_WINDOW_DAYS = 30;

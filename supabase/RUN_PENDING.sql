@@ -1,6 +1,6 @@
 -- ============================================================================
 --  RUN_PENDING.sql
---  Tatlong migration na hindi pa naipapatakbo sa Supabase.
+--  Apat na migration na hindi pa naipapatakbo sa Supabase.
 -- ============================================================================
 --
 --  PAANO GAMITIN
@@ -18,11 +18,14 @@
 --          sariling scan_credits at i-reset ang welcome_credits_claimed.
 --          Pagkatapos nito, apat na settings column lang ang kayang i-update.
 --    0021  search_usage table + claim_web_search(): 3 web search kada araw.
+--    0022  Itinaas ang search limit: 3 -> 5 kada araw. Function lang ang
+--          pinapalitan; buhay pa rin ang table, policy, at grant ng 0021.
 --
 --  HINDI ITO ANG MIGRATION SOURCE. Generated ito mula sa:
 --    supabase/migrations/0019_single_welcome_credit.sql
 --    supabase/migrations/0020_profile_update_column_grants.sql
 --    supabase/migrations/0021_web_search_usage.sql
+--    supabase/migrations/0022_web_search_limit_5.sql
 --  I-regenerate: npm run sql:pending
 -- ============================================================================
 
@@ -154,6 +157,67 @@ set search_path = public, pg_temp
 as $$
 declare
   search_limit constant integer := 3;
+  claimant uuid := auth.uid();
+  used integer;
+  new_id bigint;
+begin
+  if claimant is null then
+    return jsonb_build_object('ok', false, 'reason', 'unauthenticated');
+  end if;
+
+  -- I-lock ang profile row para hindi magka-race ang dalawang sabay na request.
+  perform 1 from public.profiles where id = claimant for update;
+
+  select count(*) into used
+  from public.search_usage
+  where user_id = claimant
+    and created_at >= date_trunc('day', now() at time zone 'Asia/Manila') at time zone 'Asia/Manila';
+
+  if used >= search_limit then
+    return jsonb_build_object(
+      'ok', false,
+      'reason', 'limit_reached',
+      'used', used,
+      'limit', search_limit,
+      'remaining', 0
+    );
+  end if;
+
+  insert into public.search_usage (user_id) values (claimant) returning id into new_id;
+
+  return jsonb_build_object(
+    'ok', true,
+    'id', new_id,
+    'used', used + 1,
+    'limit', search_limit,
+    'remaining', search_limit - used - 1
+  );
+end;
+$$;
+
+revoke all on function public.claim_web_search() from public, anon;
+grant execute on function public.claim_web_search() to authenticated;
+
+-- ============================================================================
+-- 0022 — search limit: 3 -> 5 kada araw
+-- ============================================================================
+
+-- 5 web searches kada araw kada user (dating 3 sa 0021).
+--
+-- Nananatili ang prinsipyo ng 0021: nasa loob ng function ang bilang, hindi
+-- parameter — para hindi mapataas ng client sa claim_web_search(999).
+--
+-- Isang linya lang ang binago: search_limit 3 -> 5. Walang ibang ginagalaw,
+-- kaya hindi na kailangang ulitin ang table, index, policy, at grant.
+
+create or replace function public.claim_web_search()
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  search_limit constant integer := 5;
   claimant uuid := auth.uid();
   used integer;
   new_id bigint;
