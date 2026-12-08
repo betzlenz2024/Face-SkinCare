@@ -32,36 +32,12 @@ export default async function DashboardPage() {
 
   const { data: profile, error: profileError } = await supabase
     .from("profiles")
-    .select("full_name, username, is_admin, scan_credits, credits_welcome_seen")
+    .select("full_name, username, is_admin, scan_credits, welcome_credits_claimed")
     .eq("id", user!.id)
     .maybeSingle();
 
   if (profileError) {
-    console.error("Could not load the dashboard profile, including welcome-notice state", profileError);
-  }
-
-  const { data: trialCredit, error: trialCreditError } = await supabase
-    .from("credit_ledger")
-    .select("delta")
-    .eq("user_id", user!.id)
-    .eq("reason", "trial")
-    .eq("delta", 2)
-    .order("created_at", { ascending: true })
-    .limit(1)
-    .maybeSingle();
-
-  if (trialCreditError) {
-    console.error("Could not check the signed-in user's signup credit grant", trialCreditError);
-  }
-
-  let showCreditsWelcome = false;
-  if (trialCredit && profile && !profile.credits_welcome_seen) {
-    const { data: marked, error: markError } = await supabase.rpc("mark_credits_welcome_seen");
-    if (markError) {
-      console.error("Could not mark the welcome-credit notice as seen", markError);
-    } else {
-      showCreditsWelcome = marked === true;
-    }
+    console.error("Could not load the dashboard profile, including welcome-credit claim state", profileError);
   }
 
   // Ang RLS ay nagpapakita ng lahat ng order sa admin, kaya siya lang ang
@@ -166,7 +142,7 @@ export default async function DashboardPage() {
         </Card>
       )}
 
-      {showCreditsWelcome && <CreditsWelcomeNotice />}
+      <CreditsWelcomeNotice canClaim={profile ? !profile.welcome_credits_claimed : false} />
 
       {totalSteps > 0 && (
         <RoutineStreakCard logDates={routineDates} totalSteps={totalSteps} today={today} />

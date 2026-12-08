@@ -65,7 +65,8 @@
     update public.profiles set is_admin = true where username = 'your_username';
     ```
 
-    New signups receive 2 free scan credits automatically (migration `0010`).
+    Migration `0010` originally granted new signups 2 free scan credits automatically.
+    Migration `0016` below replaces that behavior with an explicit dashboard claim.
 
     Add your GCash details to the environment so `/buy` can show them:
 
@@ -145,11 +146,8 @@
     valid profile. Run this on both existing and new Supabase projects.
 
 15. Paste and run [`supabase/migrations/0013_credit_welcome_notice.sql`](../supabase/migrations/0013_credit_welcome_notice.sql).
-    This adds the `credits_welcome_seen` profile field and the RPC used to show
-    the one-time **“You received 2 free credits”** banner on the dashboard. The
-    banner requires both this migration and `0010_two_free_scans.sql`; it appears
-    for a signed-in user who has a 2-credit `trial` ledger entry and has not
-    already seen the notice. This works the same for email and wallet sign-ins.
+    This is the earlier one-time notice mechanism; migration `0016` below
+    replaces it with an explicit claim flow.
 
 16. Paste and run [`supabase/migrations/0014_confirm_wallet_age.sql`](../supabase/migrations/0014_confirm_wallet_age.sql).
     This enables the WalletConnect age-confirmation RPC used after wallet sign-in.
@@ -158,6 +156,16 @@
     It creates server-only G$ payment orders, transaction and top-up records,
     replay-safe credit settlement, and the ledger link. Do not deploy the G$
     checkout before applying this migration to the production Supabase project.
+
+18. Paste and run [`supabase/migrations/0016_deferred_signup_credits.sql`](../supabase/migrations/0016_deferred_signup_credits.sql).
+    Apply it before deploying the matching app code. It disables the automatic
+    signup-credit trigger and adds an authenticated, one-time claim RPC. New
+    users start with no free scan credits; the dashboard keeps the claim banner
+    visible until the user presses **Claim 2 free credits**. Only then are the
+    credits added to `profiles.scan_credits` and recorded in `credit_ledger`.
+    Existing profiles keep their current balances and are marked ineligible for
+    another welcome grant, so this migration does not claw back or duplicate
+    previously issued credits.
 
 ## 4. Configure authentication
 
@@ -273,6 +281,8 @@ the serverless function (e.g., a queue-based pipeline). Not required for the MVP
 - [ ] Assistant answers and stores messages.
 - [ ] Settings: update skin profile; delete scan history.
 - [ ] RLS: a second account cannot read the first account's rows.
+- [ ] A new signup starts with 0 scan credits, sees a persistent welcome-credit
+      claim on the dashboard, and receives 2 credits only after pressing the claim button.
 
 ## 9. Routine reminders (push notifications)
 
