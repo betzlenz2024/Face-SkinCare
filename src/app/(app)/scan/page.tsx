@@ -16,6 +16,8 @@ import { SCAN_STEPS } from "@/lib/scan-config";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/components/language-provider";
 import { localized } from "@/lib/language";
+import { poseVerdict, relativePose, type PoseHint, type PoseSample } from "@/lib/face-pose";
+import { loadPoseDetector, withTimeout, type PoseDetector } from "@/lib/face-landmarker";
 
 
 type Phase = "idle" | "preview" | "scanning" | "uploading" | "error";
@@ -24,6 +26,34 @@ interface CapturedImage {
   angle: string;
   dataUrl: string;
 }
+
+type CaptureResult = { dataUrl: string; baseline: PoseSample | null };
+
+/** Gaano katagal hintayin ang tamang pose bago laktawan ang anggulo. */
+const STEP_TIMEOUT_MS = 15_000;
+/** Kailangang steady ang pose nang ganito katagal bago kumuha. */
+const HOLD_MS = 600;
+const DETECT_INTERVAL_MS = 70;
+
+const HINT_COPY: Record<PoseHint, [string, string]> = {
+  ok: ["Hold still…", "Huwag gumalaw…"],
+  no_face: ["Move your face into the oval", "Ilagay ang mukha sa loob ng hugis"],
+  too_far: ["Move closer to the camera", "Lumapit sa kamera"],
+  turn_left: ["Turn a little more to your left", "Lumingon pa nang bahagya pakaliwa"],
+  turn_right: ["Turn a little more to your right", "Lumingon pa nang bahagya pakanan"],
+  chin_up: ["Raise your chin a little", "Itaas nang bahagya ang baba"],
+  chin_down: ["Lower your chin a little", "Ibaba nang bahagya ang baba"],
+};
+
+const HINT_TONE: Record<PoseHint, string> = {
+  ok: "bg-emerald-400/90 text-emerald-950",
+  no_face: "bg-red-500/90 text-white",
+  too_far: "bg-red-500/90 text-white",
+  turn_left: "bg-amber-400/90 text-amber-950",
+  turn_right: "bg-amber-400/90 text-amber-950",
+  chin_up: "bg-amber-400/90 text-amber-950",
+  chin_down: "bg-amber-400/90 text-amber-950",
+};
 
 export default function ScanPage() {
   const router = useRouter();
@@ -41,6 +71,8 @@ export default function ScanPage() {
   const [error, setError] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<string | null>(null);
   const [streamNote, setStreamNote] = useState<string | null>(null);
+  const [poseHint, setPoseHint] = useState<PoseHint>("ok");
+  const [detectionMode, setDetectionMode] = useState<"pose" | "timer" | null>(null);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -151,6 +183,67 @@ export default function ScanPage() {
     }
   }
 
+  async function captureWithTimer(step: (typeof SCAN_STEPS)[number]): Promise<CaptureResult | null> {
+    const startedAt = performance.now();
+    while (!cancelRef.current && mountedRef.current) {
+      const elapsed = performance.now() - startedAt;
+      if (elapsed >= step.durationMs) break;
+      setStepProgress(Math.min(1, elapsed / step.durationMs));
+      await sleep(100);
+    }
+    if (cancelRef.current) return null;
+    const dataUrl = captureFrame();
+    return dataUrl ? { dataUrl, baseline: null } : null;
+  }
+
+  async function captureWithPose(
+    step: (typeof SCAN_STEPS)[number],
+    detector: PoseDetector,
+    baseline: PoseSample | null,
+  ): Promise<CaptureResult | null> {
+    const video = videoRef.current;
+    if (!video) return null;
+
+    const startedAt = performance.now();
+    let holdStart: number | null = null;
+
+    while (!cancelRef.current && mountedRef.current) {
+      if (performance.now() - startedAt > STEP_TIMEOUT_MS) return null;
+
+      const pose = detector.detect(video, performance.now());
+      if (!pose) {
+        setPoseHint("no_face");
+        holdStart = null;
+        setStepProgress(0);
+        await sleep(DETECT_INTERVAL_MS);
+        continue;
+      }
+
+      const verdict = poseVerdict(baseline ? relativePose(pose, baseline) : pose, step.target);
+      setPoseHint(verdict.hint);
+
+      if (!verdict.ok) {
+        holdStart = null;
+        setStepProgress(0);
+        await sleep(DETECT_INTERVAL_MS);
+        continue;
+      }
+
+      if (holdStart === null) holdStart = performance.now();
+      const held = performance.now() - holdStart;
+      setStepProgress(Math.min(1, held / HOLD_MS));
+
+      if (held >= HOLD_MS) {
+        const dataUrl = captureFrame();
+        return dataUrl ? { dataUrl, baseline: baseline ? null : pose } : null;
+      }
+
+      await sleep(DETECT_INTERVAL_MS);
+    }
+
+    return null;
+  }
+
   async function runScan() {
     if (!streamRef.current) {
       await startCamera();
@@ -160,31 +253,50 @@ export default function ScanPage() {
     cancelRef.current = false;
     imagesRef.current = [];
     setCaptured(0);
+    setPoseHint("ok");
     setPhase("scanning");
 
+    const detector = await withTimeout(loadPoseDetector());
+    setDetectionMode(detector ? "pose" : "timer");
+
+    let baseline: PoseSample | null = null;
+
     for (let i = 0; i < SCAN_STEPS.length; i++) {
-      if (cancelRef.current) break;
+      if (cancelRef.current || !mountedRef.current) break;
+      const step = SCAN_STEPS[i];
       setStepIndex(i);
       setStepProgress(0);
-      const step = SCAN_STEPS[i];
-      const start = performance.now();
-      while (performance.now() - start < step.durationMs) {
-        if (cancelRef.current || !mountedRef.current) break;
-        setStepProgress(Math.min(1, (performance.now() - start) / step.durationMs));
-        await sleep(100);
-      }
-      if (cancelRef.current) break;
 
-      const dataUrl = captureFrame();
-      if (dataUrl) {
-        imagesRef.current.push({ angle: step.id, dataUrl });
+      const result: CaptureResult | null = detector
+        ? await captureWithPose(step, detector, baseline)
+        : await captureWithTimer(step);
+
+      if (cancelRef.current || !mountedRef.current) break;
+
+      if (result) {
+        if (result.baseline) baseline = result.baseline;
+        imagesRef.current.push({ angle: step.id, dataUrl: result.dataUrl });
         setCaptured(imagesRef.current.length);
       }
-      await sleep(250);
+      await sleep(200);
     }
 
-    if (cancelRef.current) {
+    if (cancelRef.current || !mountedRef.current) {
       setPhase("preview");
+      return;
+    }
+
+    if (imagesRef.current.length < 3) {
+      streamRef.current?.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+      setError(
+        localized(
+          language,
+          "We could not capture enough angles. Move to a brighter spot and try again.",
+          "Hindi kami nakakuha ng sapat na anggulo. Lumipat sa mas maliwanag na lugar at subukan muli.",
+        ),
+      );
+      setPhase("error");
       return;
     }
 
@@ -201,6 +313,8 @@ export default function ScanPage() {
     setCaptured(0);
     setStepIndex(0);
     setStepProgress(0);
+    setPoseHint("ok");
+    setDetectionMode(null);
     setError(null);
     setPhase("idle");
   }
@@ -266,11 +380,24 @@ export default function ScanPage() {
                 <span className="rounded-full bg-white/15 px-3 py-1">
                   {localized(language, "Step", "Hakbang")} {stepIndex + 1} {localized(language, "of", "sa")} {SCAN_STEPS.length} · {localized(language, ({front:"Front",left:"Left",right:"Right",upper:"Chin up",lower:"Chin down"} as Record<string,string>)[step.id] ?? step.label, step.label)}
                 </span>
-                <span className="font-display text-2xl font-semibold tabular-nums">
-                  {remaining}s
-                </span>
+                {detectionMode === "timer" ? (
+                  <span className="font-display text-2xl font-semibold tabular-nums">{remaining}s</span>
+                ) : detectionMode === null ? (
+                  <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">
+                    {localized(language, "Preparing face check…", "Inihahanda ang face check…")}
+                  </span>
+                ) : (
+                  <span className={`rounded-full px-3 py-1 text-xs font-semibold ${HINT_TONE[poseHint]}`}>
+                    {localized(language, HINT_COPY[poseHint][0], HINT_COPY[poseHint][1])}
+                  </span>
+                )}
               </div>
               <p className="mt-2 text-sm text-white/90">{localized(language, ({front:"Look straight at the camera and make sure your whole face is visible.",left:"Slowly turn your head to the left.",right:"Slowly turn your head to the right.",upper:"Raise your chin slightly to show the upper part of your face.",lower:"Lower your chin slightly to show the lower part of your face."} as Record<string,string>)[step.id] ?? step.instruction, step.instruction)}</p>
+              {detectionMode === "timer" && (
+                <p className="mt-1 text-xs text-amber-300">
+                  {localized(language, "Face check is unavailable on this device — using a timer instead.", "Hindi available ang face check sa device na ito — timer ang gagamitin.")}
+                </p>
+              )}
               <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white/20">
                 <div
                   className="h-full rounded-full bg-highlight transition-[width] duration-100"

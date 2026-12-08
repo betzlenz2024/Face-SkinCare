@@ -42,3 +42,6 @@ next-env.d.ts
 
 # allow committing the example env file
 !.env.example
+
+# MediaPipe runtime — kinokopya ng scripts/copy-mediapipe-wasm.mjs
+public/mediapipe/
