@@ -33,8 +33,8 @@ export function AuthMethodPicker() {
         </Link>
 
         <div className="mt-7 text-center">
-          <h1 className="font-display text-2xl font-semibold">{t("Welcome to SkinSight AI", "Maligayang pagdating sa SkinSight AI")}</h1>
-          <p className="mt-2 text-sm text-muted-foreground">{t("Choose how you want to continue.", "Piliin kung paano magpapatuloy.")}</p>
+          <h1 className="font-display text-2xl font-semibold">{t("Welcome to SkinSight AI", "Welcome sa SkinSight AI")}</h1>
+          <p className="mt-2 text-sm text-muted-foreground">{t("Choose how you want to continue.", "Paano ka gustong magpatuloy?")}</p>
         </div>
 
         <div className="mt-7 space-y-3">
@@ -42,7 +42,7 @@ export function AuthMethodPicker() {
             <span className="grid h-9 w-9 place-items-center rounded-lg bg-primary-foreground/15">
               <AtSign aria-hidden="true" className="h-5 w-5" />
             </span>
-            <span className="flex-1 text-left">{t("Use Email", "Gumamit ng Email")}</span>
+            <span className="flex-1 text-left">{t("Use Email", "Gamitin ang Email")}</span>
           </Button>
           <Button type="button" variant="outline" size="lg" className="w-full justify-start gap-3" onClick={() => setSelectedMethod("wallet")}>
             <span className="grid h-9 w-9 place-items-center rounded-lg bg-secondary/40 text-primary">
@@ -53,7 +53,7 @@ export function AuthMethodPicker() {
         </div>
 
         <p className="mt-5 text-center text-xs text-muted-foreground">
-          {t("For adults 18+. Wallet login signs a message only; no transaction is sent.", "Para sa mga nasa hustong gulang (18+). Login message lang ang pipirmahan; walang transaksyong ipapadala.")}
+          {t("For adults 18+. Wallet login signs a message only; no transaction is sent.", "Para sa 18+. Login message lang ang pipirmahan; walang transaction na ipapadala.")}
         </p>
       </section>
 

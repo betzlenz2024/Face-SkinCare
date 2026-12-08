@@ -171,10 +171,10 @@ export function GoodDollarCheckout({ packId, pricePhp, credits, onPaid }: Props)
       setQuote(response.quote);
       setTopup(null);
       setActiveTransaction(null);
-      setMessage(t("Fresh G$ quote ready. Review the amount and expiry before paying.", "Handa na ang bagong G$ quote. Suriin ang halaga at expiration bago magbayad."));
+      setMessage(t("Fresh G$ quote ready. Review the amount and expiry before paying.", "Ready na ang bagong G$ quote. Check ang amount at expiration bago magbayad."));
     } catch (cause) {
       console.error("Could not create GoodDollar quote", cause);
-      setError(cause instanceof Error ? cause.message : t("Could not create a G$ quote.", "Hindi nakagawa ng G$ quote."));
+      setError(cause instanceof Error ? cause.message : t("Could not create a G$ quote.", "Hindi nagawa ang G$ quote."));
     } finally {
       setBusy(false);
     }
@@ -203,7 +203,7 @@ export function GoodDollarCheckout({ packId, pricePhp, credits, onPaid }: Props)
       }
       setTopup(topupQuote);
       setActiveTransaction(null);
-      setMessage(t("A G$ transfer fee reduced the received amount. The next step will quote only the remaining amount.", "Binawasan ng G$ transfer fee ang natanggap. Ang susunod na quote ay para lamang sa kulang na halaga."));
+      setMessage(t("A G$ transfer fee reduced the received amount. The next step will quote only the remaining amount.", "Nabawasan ang natanggap dahil sa G$ transfer fee. Ang susunod na quote ay para lang sa kulang."));
       return "underpaid" as const;
     }
     setMessage(t(
@@ -236,7 +236,7 @@ export function GoodDollarCheckout({ packId, pricePhp, credits, onPaid }: Props)
         amountWei = topup.sendAmountWei;
         topupQuoteId = topup.quoteId;
       } else if (!authorized) {
-        setMessage(t("Approve the one-time wallet authorization. It does not move tokens.", "Aprubahan ang isang beses na wallet authorization. Hindi ito paglilipat ng token."));
+        setMessage(t("Approve the one-time wallet authorization. It does not move tokens.", "I-approve ang one-time wallet authorization. Hindi ito token transfer."));
         const signature = await provider.request({
           method: "personal_sign",
           params: [stringToHex(authorizationMessage), payer],
@@ -270,7 +270,7 @@ export function GoodDollarCheckout({ packId, pricePhp, credits, onPaid }: Props)
         if (result !== "confirming") break;
       }
       if (result === "confirming") {
-        setMessage(t("Still waiting for Celo confirmations. Use Check payment status to retry verification.", "Hinihintay pa ang Celo confirmations. Pindutin ang Check payment status para subukang muli."));
+        setMessage(t("Still waiting for Celo confirmations. Use Check payment status to retry verification.", "Hinihintay pa ang Celo confirmations. Pindutin ang Check payment status para subukan ulit."));
       }
     } catch (cause) {
       console.error("GoodDollar checkout failed", cause);
@@ -288,7 +288,7 @@ export function GoodDollarCheckout({ packId, pricePhp, credits, onPaid }: Props)
       await verifyTransaction(activeTransaction, orderId);
     } catch (cause) {
       console.error("Could not refresh GoodDollar payment status", cause);
-      setError(cause instanceof Error ? cause.message : t("Could not check payment status.", "Hindi masuri ang status ng bayad."));
+      setError(cause instanceof Error ? cause.message : t("Could not check payment status.", "Hindi ma-check ang status ng bayad."));
     } finally {
       setBusy(false);
     }
@@ -310,7 +310,7 @@ export function GoodDollarCheckout({ packId, pricePhp, credits, onPaid }: Props)
           <p className="flex justify-between gap-2"><span>{t("Required G$ received", "G$ na kailangang matanggap")}</span><strong>{displayG(quote.requiredAmountWei)} G$</strong></p>
           <p className="flex justify-between gap-2"><span>{t("Send amount", "Halagang ipapadala")}</span><strong>{displayG(quote.sendAmountWei)} G$</strong></p>
           {BigInt(quote.estimatedFeeWei) > 0n && (
-            <p className="flex justify-between gap-2 text-muted-foreground"><span>{t("Estimated token transfer fee", "Tinatayang transfer fee ng token")}</span><span>{displayG(quote.estimatedFeeWei)} G${quote.senderPaysFee ? t(" (extra from wallet balance)", " (dagdag sa balance ng wallet)") : ""}</span></p>
+            <p className="flex justify-between gap-2 text-muted-foreground"><span>{t("Estimated token transfer fee", "Estimated token transfer fee")}</span><span>{displayG(quote.estimatedFeeWei)} G${quote.senderPaysFee ? t(" (extra from wallet balance)", " (dagdag sa balance ng wallet)") : ""}</span></p>
           )}
           <p className="flex justify-between gap-2"><span>{t("CoinGecko rate", "Rate mula sa CoinGecko")}</span><span>₱{quote.phpPerG.toPrecision(6)} / G$</span></p>
           <p className="text-xs text-muted-foreground">{t("Rate updated", "Na-update ang rate")}: {new Date(quote.rateUpdatedAt).toLocaleString()}</p>
@@ -348,7 +348,7 @@ export function GoodDollarCheckout({ packId, pricePhp, credits, onPaid }: Props)
       {quote && !paid && !activeTransaction && !topup && (
         <Button type="button" className="w-full" disabled={busy} onClick={() => pay(false)}>
           {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Wallet className="size-4" aria-hidden="true" />}
-          {busy ? t("Waiting for wallet…", "Naghihintay sa wallet…") : authorized ? t("Retry G$ transfer", "Subukang muli ang G$ transfer") : t("Authorize and pay with G$", "I-authorize at magbayad gamit ang G$")}
+          {busy ? t("Waiting for wallet…", "Naghihintay sa wallet…") : authorized ? t("Retry G$ transfer", "Subukan ulit ang G$ transfer") : t("Authorize and pay with G$", "I-authorize at magbayad gamit ang G$")}
         </Button>
       )}
       {topup && !paid && !activeTransaction && (
@@ -367,7 +367,7 @@ export function GoodDollarCheckout({ packId, pricePhp, credits, onPaid }: Props)
         </div>
       )}
       <p className="text-xs text-muted-foreground">
-        {t("The rate is locked for this quote. Token transfers cannot be reversed; verify the amount and receiver before approving.", "Naka-lock ang rate para sa quote na ito. Hindi na mababawi ang token transfer; tiyakin muna ang halaga at tatanggap bago aprubahan.")}
+        {t("The rate is locked for this quote. Token transfers cannot be reversed; verify the amount and receiver before approving.", "Naka-lock ang rate para sa quote na ito. Hindi na mababawi ang token transfer; i-check muna ang amount at tatanggap bago i-approve.")}
       </p>
     </Card>
   );
