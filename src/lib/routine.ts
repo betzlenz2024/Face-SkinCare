@@ -1,4 +1,41 @@
+import type { RoutineItem, RoutineStep } from "@/lib/types";
+
 export type RoutinePeriod = "morning" | "evening";
+
+/**
+ * Isang hugis lang ang ginagamit ng UI at ng digest. May naka-save nang ulat na
+ * string[] bago tayo lumipat sa structured steps — kailangang buksan pa rin.
+ */
+export function normalizeRoutine(items: RoutineItem[] | null | undefined): RoutineStep[] {
+  if (!Array.isArray(items)) return [];
+
+  return items.flatMap((item): RoutineStep[] => {
+    if (typeof item === "string") {
+      const text = item.trim();
+      return text ? [{ step: "", product: text, ingredient: null, frequency: null }] : [];
+    }
+    if (!item || typeof item !== "object") return [];
+
+    const step = typeof item.step === "string" ? item.step.trim() : "";
+    const product = typeof item.product === "string" ? item.product.trim() : "";
+    if (!step && !product) return [];
+
+    return [
+      {
+        step,
+        product: product || step,
+        ingredient: typeof item.ingredient === "string" && item.ingredient.trim() ? item.ingredient.trim() : null,
+        frequency: typeof item.frequency === "string" && item.frequency.trim() ? item.frequency.trim() : null,
+      },
+    ];
+  });
+}
+
+/** Isang linya para sa listahan at sa prompt. */
+export function routineStepLabel(step: RoutineStep): string {
+  const label = step.step && step.step !== step.product ? `${step.step} — ${step.product}` : step.product;
+  return step.frequency ? `${label} (${step.frequency})` : label;
+}
 
 export interface RoutineLogRow {
   log_date: string;

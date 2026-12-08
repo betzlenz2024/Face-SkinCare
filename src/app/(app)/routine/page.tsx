@@ -11,7 +11,7 @@ import { characteristicLabel } from "@/lib/skin-terms";
 import { IngredientArt } from "@/components/ingredient-art";
 import { ingredientSlug } from "@/lib/ingredient-slug";
 import { loadIngredientArt } from "@/lib/ingredient-art";
-import { addDays, appDateString } from "@/lib/routine";
+import { addDays, appDateString, normalizeRoutine, routineStepLabel } from "@/lib/routine";
 import { toggleRoutineStep } from "./actions";
 
 export default async function RoutinePage() {
@@ -74,8 +74,8 @@ export default async function RoutinePage() {
         <h2 className="mb-1 font-display text-xl font-semibold">{localized(language, "Your routine steps", "Mga step sa routine mo")}</h2>
         <p className="mb-4 text-sm text-muted-foreground">{localized(language, "Choose Morning or Evening to see the suggested steps.", "Piliin ang Umaga o Gabi para makita ang mga suggested na step.")}</p>
         <RoutineTabs
-          morning={data.morning_routine ?? []}
-          evening={data.evening_routine ?? []}
+          morning={normalizeRoutine(data.morning_routine)}
+          evening={normalizeRoutine(data.evening_routine)}
           logs={routineLogs ?? []}
           today={today}
           onToggle={toggleRoutineStep}

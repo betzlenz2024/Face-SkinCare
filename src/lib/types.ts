@@ -18,14 +18,27 @@ export interface IngredientRecommendation {
   for?: string;
 }
 
+export interface RoutineStep {
+  /** Aksyon: cleanse, treat, moisturize, protect. Wala ito sa lumang ulat. */
+  step: string;
+  /** Uri ng produkto — o ang buong hakbang, para sa lumang string[] na ulat. */
+  product: string;
+  ingredient?: string | null;
+  /** Gaano kadalas. Mahalaga ito sa actives — "2x per week", hindi "araw-araw". */
+  frequency?: string | null;
+}
+
+/** Lumang ulat ay string[]; bago ay RoutineStep[]. Parehong tinatanggap. */
+export type RoutineItem = string | RoutineStep;
+
 export interface SkinReportData {
   overall_summary: string;
   skin_type_guess: string;
   areas: SkinAreaObservation[];
   characteristics: SkinCharacteristic[];
   recommendations: IngredientRecommendation[];
-  morning_routine: string[];
-  evening_routine: string[];
+  morning_routine: RoutineItem[];
+  evening_routine: RoutineItem[];
   disclaimer: string;
 }
 

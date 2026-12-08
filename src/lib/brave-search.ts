@@ -46,12 +46,28 @@ export async function braveSearch(query: string): Promise<SearchResult[]> {
   const json = (await res.json()) as { web?: { results?: unknown[] } };
   const items = Array.isArray(json.web?.results) ? json.web.results : [];
 
-  return items.slice(0, MAX_RESULTS).map((raw) => {
-    const item = raw as { title?: unknown; url?: unknown; description?: unknown };
-    return {
-      title: clean(item.title, 160),
-      url: clean(item.url, 300),
-      description: clean(item.description, 400),
-    };
-  });
+  // Ang URL ay galing sa labas — tanggapin lang ang http(s), kundi
+  // makakalusot ang javascript: sa href.
+  const safeUrl = (value: unknown): string | null => {
+    try {
+      const url = new URL(clean(value, 300));
+      return url.protocol === "http:" || url.protocol === "https:" ? url.toString() : null;
+    } catch {
+      return null;
+    }
+  };
+
+  return items
+    .map((raw): SearchResult | null => {
+      const item = raw as { title?: unknown; url?: unknown; description?: unknown };
+      const url = safeUrl(item.url);
+      if (!url) return null;
+      return {
+        title: clean(item.title, 160),
+        url,
+        description: clean(item.description, 400),
+      };
+    })
+    .filter((result): result is SearchResult => result !== null)
+    .slice(0, MAX_RESULTS);
 }

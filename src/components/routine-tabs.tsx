@@ -4,7 +4,8 @@ import { useState, useTransition } from "react";
 import { Check, Moon, Sun } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import { localized } from "@/lib/language";
-import { routineStepKey, type RoutineLogRow, type RoutinePeriod } from "@/lib/routine";
+import { routineStepKey, routineStepLabel, type RoutineLogRow, type RoutinePeriod } from "@/lib/routine";
+import type { RoutineStep } from "@/lib/types";
 
 export type RoutineToggle = (input: { period: RoutinePeriod; stepKey: string; completed: boolean; logDate: string }) => Promise<void>;
 
@@ -12,7 +13,7 @@ function todayKeys(logs: RoutineLogRow[], today: string) {
   return new Set(logs.filter((log) => log.log_date === today).map((log) => log.step_key));
 }
 
-export function RoutineTabs({ morning, evening, logs, today, onToggle }: { morning: string[]; evening: string[]; logs: RoutineLogRow[]; today: string; onToggle: RoutineToggle }) {
+export function RoutineTabs({ morning, evening, logs, today, onToggle }: { morning: RoutineStep[]; evening: RoutineStep[]; logs: RoutineLogRow[]; today: string; onToggle: RoutineToggle }) {
   const { language } = useLanguage();
   const [active, setActive] = useState<RoutinePeriod>("morning");
   const [done, setDone] = useState<Set<string>>(() => todayKeys(logs, today));
@@ -81,7 +82,7 @@ export function RoutineTabs({ morning, evening, logs, today, onToggle }: { morni
                 <span aria-hidden="true" className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full border text-xs font-semibold transition-colors ${isDone ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-primary"}`}>
                   {isDone ? <Check className="h-3.5 w-3.5" /> : index + 1}
                 </span>
-                <span className={isDone ? "text-muted-foreground line-through" : undefined}>{step}</span>
+                <span className={isDone ? "text-muted-foreground line-through" : undefined}>{routineStepLabel(step)}</span>
               </button>
             </li>
           );

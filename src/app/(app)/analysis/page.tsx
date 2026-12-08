@@ -12,6 +12,7 @@ import { characteristicLabel } from "@/lib/skin-terms";
 import { IngredientArt } from "@/components/ingredient-art";
 import { ingredientSlug } from "@/lib/ingredient-slug";
 import { loadIngredientArt } from "@/lib/ingredient-art";
+import { ProductFinder } from "@/components/product-finder";
 
 export default async function AnalysisPage({
   searchParams,
@@ -214,6 +215,7 @@ export default async function AnalysisPage({
                   <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
                 </summary>
                 <p className="mt-3 border-t border-border pt-3 text-sm leading-relaxed text-muted-foreground">{recommendation.why}</p>
+                <ProductFinder ingredient={recommendation.ingredient} />
               </details>
             ))}
           </div>
