@@ -5,6 +5,8 @@ import { getOpenAI, OPENAI_MODEL } from "@/lib/openai";
 import { normalizeLanguage } from "@/lib/language";
 import { getLanguage } from "@/lib/language-server";
 import { CHAT_DAILY_LIMIT, startOfManilaDay } from "@/lib/chat-limit";
+import { reportDigest } from "@/lib/report-digest";
+import type { SkinReportData } from "@/lib/types";
 
 export const maxDuration = 60;
 
@@ -19,11 +21,17 @@ const bodySchema = z.object({
     .min(1)
     .max(20),
   language: z.enum(["en", "fil"]).optional(),
+  /** Kapag galing sa isang partikular na ulat — hindi lang sa pinakabago. */
+  reportId: z
+    .string()
+    .regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)
+    .optional(),
 });
 
 function systemPrompt(language: "en" | "fil") {
   const responseLanguage = language === "en" ? "natural, clear English" : "natural at malinaw na Filipino";
-  return `You are SkinSight AI by Bebet, a careful skincare assistant.\n- Always answer in ${responseLanguage}, regardless of the language used by the user.\n- Answer general skincare questions in a friendly, easy-to-understand way.\n- Use the latest skin analysis summary if provided, only as context.\n- You are NOT a dermatologist: do not diagnose diseases, prescribe medication, or present estimates as certain.\n- Suggest general skincare ingredients and gentle routines; recommend patch testing and consulting a dermatologist for persistent or severe concerns.\n- Never recommend allergies or ingredients to avoid listed in the profile. Do not assume no allergies when none are listed; remind the user to check the complete ingredient list.\n- Keep responses concise (a few short paragraphs or brief bullets).`;
+  return `You are SkinSight AI by Bebet, a careful skincare assistant.\n- Always answer in ${responseLanguage}, regardless of the language used by the user.\n- Answer general skincare questions in a friendly, easy-to-understand way.\n- When a skin analysis is provided, use it to answer questions about the user's own result: explain what a finding means, why an ingredient was suggested, and what to do first.
+- Never invent findings that are not in the provided analysis. If the analysis does not cover something, say so.\n- You are NOT a dermatologist: do not diagnose diseases, prescribe medication, or present estimates as certain.\n- Suggest general skincare ingredients and gentle routines; recommend patch testing and consulting a dermatologist for persistent or severe concerns.\n- Never recommend allergies or ingredients to avoid listed in the profile. Do not assume no allergies when none are listed; remind the user to check the complete ingredient list.\n- Keep responses concise (a few short paragraphs or brief bullets).`;
 }
 
 export async function POST(request: Request) {
@@ -56,12 +64,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: english ? "The AI assistant is not configured right now." : "Hindi pa naka-configure ang katulong na AI sa ngayon." }, { status: 500 });
   }
 
-  const { data: latestReport } = await supabase
-    .from("reports")
-    .select("summary")
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+  const reportQuery = supabase.from("reports").select("summary, data, created_at");
+  const { data: latestReport } = parsed.reportId
+    ? await reportQuery.eq("id", parsed.reportId).maybeSingle()
+    : await reportQuery.order("created_at", { ascending: false }).limit(1).maybeSingle();
 
   const { data: profile, error: profileError } = await supabase
     .from("profiles")
@@ -103,9 +109,12 @@ export async function POST(request: Request) {
     );
   }
 
-  const context = latestReport?.summary
-    ? `\n\nLatest skin analysis summary (context only): ${latestReport.summary}`
-    : "";
+  const digest = reportDigest(latestReport?.data as SkinReportData | null);
+  const context = digest
+    ? `\n\nTHE USER'S OWN SKIN ANALYSIS (from their face scan — this is the result they are asking about):\n${digest}`
+    : latestReport?.summary
+      ? `\n\nLatest skin analysis summary (context only): ${latestReport.summary}`
+      : "";
   const allergyContext = profile?.allergies?.trim()
     ? `\n\nUSER-REPORTED ALLERGIES / INGREDIENTS TO AVOID: ${profile.allergies.trim()}. Do not suggest these; when uncertain about related ingredients, do not recommend them and advise checking with a dermatologist or pharmacist.`
     : "\n\nNo allergies are listed in the profile. Do not assume the user has no allergies; remind them to check the ingredient list.";

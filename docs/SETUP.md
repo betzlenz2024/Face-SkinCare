@@ -387,9 +387,17 @@ JS at WASM na bersyon. Kung may bagong clone, `npm install` lang ang kailangan.
 
 ### Fallback
 
-Kung mabigo ang pag-load (lumang device, walang WebGL, mahinang data) sa loob ng
-25 segundo, babalik ang scan sa dating timer mode at may amber na paalala. Hindi
-kailanman magiging blangko ang `/scan`.
+### Bakit nabigo sa ibang device, at ano ang ginawa
+
+| Sanhi | Tugon |
+|---|---|
+| Mabagal ang data (19 MB ang wasm + model) | Nagsisimula ang pag-load pagbukas pa lang ng camera, hindi kapag scan na — kaya may 10–30s na abante |
+| Hindi sumasagot ang GPU sa ilang device | **9s palugit kada delegate**, tapos lilipat sa CPU. Dati walang palugit, kaya nauubos ang buong oras sa GPU |
+| Nasa cache na dapat | Cache-first na ngayon sa service worker (`v2`) — isang beses lang ang 19 MB |
+| Hindi malaman kung bakit | May dahilan na sa amber na paalala: *hindi natapos ang pag-load sa oras*, *hindi nagsimula ang detector dito*, o *hindi na-load ang mga file nito* |
+
+Bago magsimula ang scan, 45 segundo ang palugit sa pag-load. Kung mabigo pa rin,
+babalik sa timer mode. Hindi kailanman magiging blangko ang `/scan`.
 
 ### Pag-calibrate ng direksyon
 
@@ -418,7 +426,7 @@ mukha o ng tilt ng phone.
 | "The proof could not be uploaded" / "Payment storage is not set up yet" | Run `supabase/migrations/0011_payment_proofs_bucket.sql`, then refresh `/buy`. |
 | "The upload was blocked. Please sign out, sign in again" | Expired session, or the `proofs_upload_own` policy is missing — run `0011`. |
 | Scan keeps saying "Turn a little more to your left" kahit nakapihit na | Baliktad ang sign convention sa device — tingnan ang *Pag-calibrate ng direksyon* sa itaas. |
-| "Face check is unavailable on this device" | Bumalik sa timer mode. Karaniwang dahilan: napakabagal ng data, o walang WebGL. |
+| "Face check is unavailable" | Nakalagay sa parenthesis ang dahilan. *Hindi natapos sa oras* = mahinay ang data, subukan muli kapag naka-WiFi. *Hindi nagsimula ang detector* = walang WebGL sa device. *Hindi na-load ang mga file* = na-block ang `/models/` o `/mediapipe/`. |
 | Hindi natapos ang scan, kulang ang anggulo | 15 segundo kada anggulo ang palugit. Lumipat sa mas maliwanag na lugar. |
 | Scan misses pores / fine texture | Check the amber banner over the camera preview — it appears when the stream is under 480px. Use a rear camera or a brighter room. The pipeline applies no filters; capture is at 720px, JPEG q0.9. |
 | Ingredient shows a letter tile instead of a photo | Run `npm run art:ingredients`. Until images exist the fallback tile is expected. |
