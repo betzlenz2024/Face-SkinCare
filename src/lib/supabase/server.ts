@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { persistentCookieOptions } from "@/lib/supabase/session";
 
 const FALLBACK_URL = "https://placeholder.supabase.co";
 const FALLBACK_KEY = "placeholder-anon-key";
@@ -17,7 +18,7 @@ export async function createClient() {
       setAll(cookiesToSet) {
         try {
           cookiesToSet.forEach(({ name, value, options }) =>
-            cookieStore.set(name, value, options),
+            cookieStore.set(name, value, persistentCookieOptions(options)),
           );
         } catch {
           // Called from a Server Component; safe to ignore when proxy refreshes sessions.

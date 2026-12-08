@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { persistentCookieOptions } from "@/lib/supabase/session";
 
 const FALLBACK_URL = "https://placeholder.supabase.co";
 const FALLBACK_KEY = "placeholder-anon-key";
@@ -34,7 +35,7 @@ export async function updateSession(request: NextRequest) {
         );
         response = NextResponse.next({ request });
         cookiesToSet.forEach(({ name, value, options }) =>
-          response.cookies.set(name, value, options),
+          response.cookies.set(name, value, persistentCookieOptions(options)),
         );
       },
     },

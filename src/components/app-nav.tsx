@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  ClipboardList, LayoutDashboard, LineChart, Menu, MessageCircle, ScanFace, Settings,
+  ClipboardList, LayoutDashboard, LineChart, Loader2, Menu, MessageCircle, ScanFace, Settings,
   Sparkles, Sun, Ticket, User, Wallet, X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -35,6 +35,16 @@ const items: NavItem[] = [
 ];
 
 type AppNavProps = { variant?: "sidebar" | "mobile-menu" };
+
+/**
+ * Kailangang nasa loob ng <Link> — doon lang gumagana ang useLinkStatus.
+ * Ito ang nagpapakita na may pinindot ang user at may nangyayari.
+ */
+function NavPending() {
+  const { pending } = useLinkStatus();
+  if (!pending) return null;
+  return <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" aria-hidden="true" />;
+}
 
 export function AppNav({ variant = "sidebar" }: AppNavProps) {
   const pathname = usePathname();
@@ -118,6 +128,7 @@ export function AppNav({ variant = "sidebar" }: AppNavProps) {
         {item.badge !== undefined && item.badge > 0 && (
           <span className="rounded-full bg-destructive px-2 py-0.5 text-xs font-semibold text-white">{item.badge}</span>
         )}
+        <NavPending />
       </Link>
     );
   });

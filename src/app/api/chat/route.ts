@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getOpenAI, OPENAI_MODEL } from "@/lib/openai";
 import { normalizeLanguage } from "@/lib/language";
 import { getLanguage } from "@/lib/language-server";
-import { CHAT_DAILY_LIMIT, startOfManilaDay } from "@/lib/chat-limit";
+import { CHAT_DAILY_LIMIT, chatHistoryCutoff, startOfManilaDay } from "@/lib/chat-limit";
 import { reportDigest } from "@/lib/report-digest";
 import type { SkinReportData } from "@/lib/types";
 
@@ -153,6 +153,15 @@ export async function POST(request: Request) {
         { user_id: user.id, role: "user", content: lastUser.content },
         { user_id: user.id, role: "assistant", content: reply },
       ]);
+
+      // 30 araw lang ang itinatago. Isinasabay sa aktibong user para hindi
+      // kailangan ng cron job.
+      const { error: pruneError } = await supabase
+        .from("chat_messages")
+        .delete()
+        .eq("user_id", user.id)
+        .lt("created_at", chatHistoryCutoff());
+      if (pruneError) console.error("chat history prune error:", pruneError);
     }
 
     return NextResponse.json({ reply });
