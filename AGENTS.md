@@ -34,3 +34,45 @@ Stub the Supabase-isms before running `supabase/migrations/*.sql` in order:
 Set the caller with `select set_config('request.jwt.claim.sub', '<uuid>', false)`.
 Use `set role authenticated` to exercise RLS and column privileges — that is how
 the `scan_credits` / `is_admin` escalation was caught.
+
+## RLS policies do not grant SQL privileges
+
+Supabase RLS policies restrict *which rows* a role can touch. They do **not**
+grant the table privilege itself. A table with a `select` policy but no
+`grant select ... to authenticated` returns a permission error to every query.
+
+This already bit the chat feature: `0002` granted only `insert, delete` on
+`chat_messages` while `/api/chat` counts today's messages with
+`.select("id", { count: "exact", head: true })`. The count failed, the route
+returned "Hindi mabasa ang chat limit mo", and nothing reached OpenAI.
+
+When a query fails with `42501` (permission denied) or `42P01` (missing table),
+check `information_schema.role_table_grants` before suspecting the query.
+
+Audit every table against the operations the app actually performs:
+
+```bash
+python3 - <<'PY'
+import re, pathlib, collections
+ops = collections.defaultdict(set)
+for f in pathlib.Path("src").rglob("*.ts*"):
+    s = f.read_text(encoding="utf-8")
+    for m in re.finditer(r'\.from\("(\w+)"\)', s):
+        rest = s[m.end():m.end()+400]
+        for op in ("select", "insert", "update", "upsert", "delete"):
+            if re.match(rf'\s*\.{op}\(', rest):
+                ops[m.group(1)].add(op); break
+for t in sorted(ops):
+    print(f"{t:32} {', '.join(sorted(ops[t]))}")
+PY
+```
+
+Then compare with the `grant` lines in `supabase/migrations/*.sql`. Remember
+`upsert` needs both `insert` and `update`.
+
+## Client components do not hydrate under 127.0.0.1
+
+Next 16 blocks dev resources from origins not listed in `allowedDevOrigins`.
+Loading the dev server through `127.0.0.1` silently leaves client components
+unhydrated — the server HTML renders, effects never run, and it looks like a
+bug in the component. Use `http://localhost:<port>` instead.
