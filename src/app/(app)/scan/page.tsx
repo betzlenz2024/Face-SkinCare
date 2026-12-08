@@ -17,7 +17,14 @@ import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/components/language-provider";
 import { localized } from "@/lib/language";
 import { poseVerdict, relativePose, type PoseHint, type PoseSample } from "@/lib/face-pose";
-import { loadPoseDetector, withTimeout, type PoseDetector } from "@/lib/face-landmarker";
+import {
+  getFaceCheckFailure,
+  loadPoseDetector,
+  preloadPoseDetector,
+  withTimeout,
+  type FaceCheckFailure,
+  type PoseDetector,
+} from "@/lib/face-landmarker";
 
 
 type Phase = "idle" | "preview" | "scanning" | "uploading" | "error";
@@ -43,6 +50,12 @@ const HINT_COPY: Record<PoseHint, [string, string]> = {
   turn_right: ["Turn a little more to your right", "Lumingon pa nang bahagya pakanan"],
   chin_up: ["Raise your chin a little", "Itaas nang bahagya ang baba"],
   chin_down: ["Lower your chin a little", "Ibaba nang bahagya ang baba"],
+};
+
+const FAILURE_COPY: Record<FaceCheckFailure, [string, string]> = {
+  timeout: ["it did not finish loading in time", "hindi natapos ang pag-load sa oras"],
+  "delegates-failed": ["the detector could not start here", "hindi nagsimula ang detector dito"],
+  "load-error": ["its files could not be loaded", "hindi na-load ang mga file nito"],
 };
 
 const HINT_TONE: Record<PoseHint, string> = {
@@ -73,6 +86,7 @@ export default function ScanPage() {
   const [streamNote, setStreamNote] = useState<string | null>(null);
   const [poseHint, setPoseHint] = useState<PoseHint>("ok");
   const [detectionMode, setDetectionMode] = useState<"pose" | "timer" | null>(null);
+  const [faceCheckReason, setFaceCheckReason] = useState<FaceCheckFailure | null>(null);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -122,6 +136,8 @@ export default function ScanPage() {
         await videoRef.current.play().catch(() => {});
       }
       setPhase("preview");
+      // Habang nag-aayos pa ang user, naglo-load na ang detector.
+      preloadPoseDetector();
     } catch {
       setError(
         localized(language, "We could not access your camera. Allow camera access in your browser and try again.", "Hindi namin ma-access ang kamera mo. Pahintulutan ang paggamit nito sa browser at subukan muli."),
@@ -256,8 +272,9 @@ export default function ScanPage() {
     setPoseHint("ok");
     setPhase("scanning");
 
-    const detector = await withTimeout(loadPoseDetector());
+    const detector = await withTimeout(loadPoseDetector(), 45_000);
     setDetectionMode(detector ? "pose" : "timer");
+    setFaceCheckReason(detector ? null : (getFaceCheckFailure() ?? "timeout"));
 
     let baseline: PoseSample | null = null;
 
@@ -315,6 +332,7 @@ export default function ScanPage() {
     setStepProgress(0);
     setPoseHint("ok");
     setDetectionMode(null);
+    setFaceCheckReason(null);
     setError(null);
     setPhase("idle");
   }
@@ -395,7 +413,15 @@ export default function ScanPage() {
               <p className="mt-2 text-sm text-white/90">{localized(language, ({front:"Look straight at the camera and make sure your whole face is visible.",left:"Slowly turn your head to the left.",right:"Slowly turn your head to the right.",upper:"Raise your chin slightly to show the upper part of your face.",lower:"Lower your chin slightly to show the lower part of your face."} as Record<string,string>)[step.id] ?? step.instruction, step.instruction)}</p>
               {detectionMode === "timer" && (
                 <p className="mt-1 text-xs text-amber-300">
-                  {localized(language, "Face check is unavailable on this device — using a timer instead.", "Hindi available ang face check sa device na ito — timer ang gagamitin.")}
+                  {localized(language, "Face check is unavailable — using a timer instead.", "Hindi available ang face check — timer ang gagamitin.")}
+                  {faceCheckReason && (
+                    <>
+                      {" "}
+                      <span className="text-amber-200/80">
+                        ({localized(language, FAILURE_COPY[faceCheckReason][0], FAILURE_COPY[faceCheckReason][1])})
+                      </span>
+                    </>
+                  )}
                 </p>
               )}
               <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white/20">

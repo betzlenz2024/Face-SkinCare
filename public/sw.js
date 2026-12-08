@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "skinsight-pwa-";
-const CACHE_NAME = `${CACHE_PREFIX}v1`;
+const CACHE_NAME = `${CACHE_PREFIX}v2`;
 const OFFLINE_URL = "/offline.html";
 
 self.addEventListener("install", (event) => {
@@ -41,6 +41,28 @@ self.addEventListener("fetch", (event) => {
 
         const response = await fetch(request);
         if (response.ok) await cache.put(request, response.clone());
+        return response;
+      }),
+    );
+    return;
+  }
+
+  // Face check assets: malaki (19 MB) at hindi nagbabago. Cache-first para
+  // isang beses lang i-download sa buong buhay ng install.
+  if (url.pathname.startsWith("/mediapipe/") || url.pathname.startsWith("/models/")) {
+    event.respondWith(
+      caches.open(CACHE_NAME).then(async (cache) => {
+        const cached = await cache.match(request);
+        if (cached) return cached;
+
+        const response = await fetch(request);
+        if (response.ok) {
+          try {
+            await cache.put(request, response.clone());
+          } catch {
+            // Kulang ang storage quota — huwag hadlangan ang request.
+          }
+        }
         return response;
       }),
     );

@@ -85,6 +85,18 @@ export default async function AnalysisPage({
         {areas.length > 0 && <a href="#obserbasyon" className="shrink-0 rounded-full border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{localized(language, "Areas", "Mga bahagi")}</a>}
         {recommendations.length > 0 && <a href="#sangkap" className="shrink-0 rounded-full border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{localized(language, "Ingredients", "Mga sangkap")}</a>}
         <Link href="/routine" className="shrink-0 rounded-full border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{localized(language, "Routine", "Rutin")}</Link>
+        <Link
+          href={`/assistant?report=${report.id}&q=${encodeURIComponent(
+            localized(
+              language,
+              "Explain this skin analysis result in simple terms and tell me what to focus on first.",
+              "Ipaliwanag ang resultang ito ng pagsusuri sa balat sa simpleng paraan at sabihin kung ano ang dapat kong unahin.",
+            ),
+          )}`}
+          className="shrink-0 rounded-full border border-primary/40 bg-primary/10 px-4 py-2 text-sm font-medium text-primary hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+        >
+          {localized(language, "Ask about this result", "Itanong ang resultang ito")}
+        </Link>
       </nav>
 
       <Card id="buod" className="scroll-mt-6 border-secondary/60 bg-secondary/15 p-5 sm:p-6">
