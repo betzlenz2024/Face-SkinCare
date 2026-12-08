@@ -30,14 +30,14 @@ export default async function ProgressPage() {
           <LineChart className="h-8 w-8" />
         </div>
         <h1 className="mt-4 font-display text-2xl font-semibold">
-          {localized(language, "No progress to show yet", "Wala pang maipapakitang pagbabago")}
+          {localized(language, "No progress to show yet", "Wala pang progress na maipapakita")}
         </h1>
         <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-          {localized(language, "Reports will appear here in date order. Scan again in a few days to compare estimates.", "Lalabas dito ang mga ulat ayon sa petsa. Kumuha muli ng larawan pagkalipas ng ilang araw para maihambing ang mga pagtataya.")}
+          {localized(language, "Reports will appear here in date order. Scan again in a few days to compare estimates.", "Lalabas dito ang mga report ayon sa petsa. Mag-scan ulit pagkalipas ng ilang araw para maikumpara ang estimates.")}
         </p>
         <Link href="/scan" className="mt-6 inline-block">
           <Button size="lg">
-            <ScanFace className="h-4 w-4" /> {localized(language, "Scan your face", "Kunan ng larawan ang mukha")}
+            <ScanFace className="h-4 w-4" /> {localized(language, "Scan your face", "I-scan ang mukha")}
           </Button>
         </Link>
       </Card>
@@ -63,7 +63,7 @@ export default async function ProgressPage() {
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="font-display text-3xl font-semibold">{localized(language, "Skin progress", "Pagbabago ng balat")}</h1>
+        <h1 className="font-display text-3xl font-semibold">{localized(language, "Skin progress", "Progress ng balat")}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           {localized(language, `${reports.length} reports recorded. Try to use similar lighting and angles for each scan.`, `Naitala ang ${reports.length} ulat. Subukang gumamit ng magkatulad na ilaw at anggulo sa bawat pagkuha ng larawan.`)}
         </p>
@@ -84,8 +84,8 @@ export default async function ProgressPage() {
 
       <section aria-labelledby="scan-history-title" className="space-y-4">
         <div>
-          <h2 id="scan-history-title" className="font-display text-xl font-semibold">{localized(language, "Scan history", "Kasaysayan ng mga scan")}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">{localized(language, "Select a report to view the full analysis.", "Piliin ang isang ulat para makita ang buong pagsusuri.")}</p>
+          <h2 id="scan-history-title" className="font-display text-xl font-semibold">{localized(language, "Scan history", "History ng mga scan")}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{localized(language, "Select a report to view the full analysis.", "Pumili ng report para makita ang buong analysis.")}</p>
         </div>
 
         <div className="space-y-3">
@@ -105,7 +105,7 @@ export default async function ProgressPage() {
                     </div>
                     <Link href={`/analysis?id=${report.id}`}>
                       <Button variant="ghost" size="sm">
-                        {localized(language, "View report", "Tingnan ang ulat")} <ArrowRight className="h-3.5 w-3.5" />
+                        {localized(language, "View report", "Tingnan ang report")} <ArrowRight className="h-3.5 w-3.5" />
                       </Button>
                     </Link>
                   </div>
@@ -132,7 +132,7 @@ export default async function ProgressPage() {
       </section>
 
       <p className="rounded-2xl border border-border bg-muted/50 px-4 py-3 text-xs leading-relaxed text-muted-foreground">
-        {localized(language, "These are AI estimates based on visible characteristics in each scan. Changes between reports do not prove clinical improvement or worsening. Lighting, angle, and image quality can also affect results.", "Mga pagtataya lamang ng AI ang mga ito, batay sa nakikitang katangian sa bawat scan. Hindi patunay ng klinikal na pagbuti o paglala ang pagbabago sa mga ulat. Maaari ring maapektuhan ang resulta ng ilaw, anggulo, at kalidad ng larawan.")}
+        {localized(language, "These are AI estimates based on visible characteristics in each scan. Changes between reports do not prove clinical improvement or worsening. Lighting, angle, and image quality can also affect results.", "Estimate lang ito ng AI base sa nakita sa bawat scan. Hindi ito proof na gumaling o lumala ang balat. Puwedeng maapektuhan ang resulta ng ilaw, anggulo, at quality ng larawan.")}
       </p>
     </div>
   );

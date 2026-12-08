@@ -95,3 +95,17 @@ table only privileged code can write. `orders` is written solely by
 `approve_order()` (admin-only), so it is safe. `profiles.scan_credits` is not —
 a client can PATCH it. `purchasedCredits()` in `src/lib/chat-quota.ts` uses
 `orders` for exactly this reason.
+
+## Filipino copy: natural/Taglish, not deep Tagalog
+
+The app's Filipino UI must read like everyday speech. Do **not** translate tech
+nouns — keep `scan`, `credits`, `routine`, `analysis`, `report`, `profile`,
+`settings`, `feature`, `estimate`, `severity`. Translate only verbs and
+explanations.
+
+Banned (tested by `npm run copy:check`): `pagsusuri`, `ulat`, `kamera`,
+`rutin`, `katangian`, `pagtataya`, `tindi`, `subukan muli`, `iyong`, `aking`,
+`paumanhin`, `diyagnosis`, `mungkahi`, and similar deep/formal words.
+
+The assistant's system prompt (`src/app/api/chat/route.ts`) must also say
+"conversational Filipino, Taglish is fine", otherwise the model drifts formal.

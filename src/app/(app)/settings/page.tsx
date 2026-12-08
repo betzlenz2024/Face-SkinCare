@@ -75,7 +75,7 @@ export default function SettingsPage() {
       })
       .eq("id", userId);
     setSaving(false);
-    if (error) setError(localized(language, "Changes could not be saved. Please try again.", "Hindi nai-save ang mga pagbabago. Pakisubukan muli."));
+    if (error) setError(localized(language, "Changes could not be saved. Please try again.", "Hindi na-save. Subukan ulit."));
     else setMessage(localized(language, "Profile updated.", "Na-update ang profile."));
   }
 
@@ -83,7 +83,7 @@ export default function SettingsPage() {
     if (!userId) return;
     if (
       !window.confirm(
-        localized(language, "Delete all scan records, reports, and assistant messages? This cannot be undone.", "Burahin ang lahat ng tala ng mga kuha, ulat, at mensahe sa katulong? Hindi na ito maibabalik."),
+        localized(language, "Delete all scan records, reports, and assistant messages? This cannot be undone.", "Burahin lahat ng scan, report, at chat history mo? Hindi na ito maibabalik."),
       )
     )
       return;
@@ -94,9 +94,9 @@ export default function SettingsPage() {
       await supabase.from("chat_messages").delete().eq("user_id", userId);
       await supabase.from("reports").delete().eq("user_id", userId);
       await supabase.from("scans").delete().eq("user_id", userId);
-      setMessage(localized(language, "Your scan records have been deleted.", "Nabura na ang mga tala ng mga kuha mo."));
+      setMessage(localized(language, "Your scan records have been deleted.", "Nabura na ang mga scan mo."));
     } catch {
-      setError(localized(language, "Records could not be deleted. Please try again.", "Hindi nabura ang mga tala. Pakisubukan muli."));
+      setError(localized(language, "Records could not be deleted. Please try again.", "Hindi nabura. Subukan ulit."));
     } finally {
       setDeleting(false);
     }
@@ -104,12 +104,12 @@ export default function SettingsPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <h1 className="font-display text-3xl font-semibold">{localized(language, "Settings", "Mga Setting")}</h1>
+      <h1 className="font-display text-3xl font-semibold">{localized(language, "Settings", "Settings")}</h1>
 
       <Card>
-        <h2 className="font-display text-lg font-semibold">{localized(language, "Skin profile", "Profile ng balat")}</h2>
+        <h2 className="font-display text-lg font-semibold">{localized(language, "Skin profile", "Skin profile")}</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          {localized(language, "These details help personalize your routine. Only you can see them.", "Nakakatulong ang mga detalyeng ito para iangkop ang rutin mo. Ikaw lamang ang makakakita nito.")}
+          {localized(language, "These details help personalize your routine. Only you can see them.", "Tinutulungan nito ang AI na iangkop ang routine mo. Ikaw lang ang makakakita nito.")}
         </p>
 
         {loading ? (
@@ -119,7 +119,7 @@ export default function SettingsPage() {
         ) : (
           <form onSubmit={save} className="mt-4 space-y-4">
             <div>
-              <Label htmlFor="full_name">{localized(language, "Full name", "Buong pangalan")}</Label>
+              <Label htmlFor="full_name">{localized(language, "Full name", "Full name")}</Label>
               <Input
                 id="full_name"
                 value={form.full_name}
@@ -127,7 +127,7 @@ export default function SettingsPage() {
               />
             </div>
             <div>
-              <Label htmlFor="skin_type">{localized(language, "Skin type", "Uri ng balat")}</Label>
+              <Label htmlFor="skin_type">{localized(language, "Skin type", "Skin type")}</Label>
               <select
                 id="skin_type"
                 value={form.skin_type}
@@ -142,7 +142,7 @@ export default function SettingsPage() {
               </select>
             </div>
             <div>
-              <Label htmlFor="allergies">{localized(language, "Allergies / ingredients to avoid", "Mga allergy / sangkap na dapat iwasan")}</Label>
+              <Label htmlFor="allergies">{localized(language, "Allergies / ingredients to avoid", "Allergies / sangkap na dapat iwasan")}</Label>
               <Input
                 id="allergies"
                 value={form.allergies}
@@ -151,12 +151,12 @@ export default function SettingsPage() {
               />
             </div>
             <div>
-              <Label htmlFor="concerns">{localized(language, "Concerns (separate with commas)", "Mga alalahanin (paghiwalayin ng kuwit)")}</Label>
+              <Label htmlFor="concerns">{localized(language, "Concerns (separate with commas)", "Mga concern (hiwalayin ng kuwit)")}</Label>
               <Input
                 id="concerns"
                 value={form.concerns}
                 onChange={(e) => setForm({ ...form, concerns: e.target.value })}
-                placeholder={localized(language, "e.g. acne, redness, dark spots", "hal. tigyawat, pamumula, maiitim na batik")}
+                placeholder={localized(language, "e.g. acne, redness, dark spots", "hal. tigyawat, pamumula, dark spots")}
               />
             </div>
 
@@ -177,24 +177,24 @@ export default function SettingsPage() {
               ) : (
                 <Save className="h-4 w-4" />
               )}
-              {localized(language, "Save changes", "I-save ang mga pagbabago")}
+              {localized(language, "Save changes", "I-save")}
             </Button>
           </form>
         )}
       </Card>
 
       <Card>
-        <h2 className="font-display text-lg font-semibold">{localized(language, "Routine reminders", "Paalala sa rutin")}</h2>
+        <h2 className="font-display text-lg font-semibold">{localized(language, "Routine reminders", "Routine reminder")}</h2>
         <p className="mt-1 mb-4 text-sm text-muted-foreground">
-          {localized(language, "Get a gentle nudge around 7:00 AM and 7:00 PM if you have not checked off your routine yet. Only sent when there is something left to do.", "Makatanggap ng banayad na paalala bandang 7:00 AM at 7:00 PM kung hindi mo pa natikl-upan ang rutin mo. Ipinapadala lang kung may natitira pang gagawin.")}
+          {localized(language, "Get a gentle nudge around 7:00 AM and 7:00 PM if you have not checked off your routine yet. Only sent when there is something left to do.", "Makatanggap ng reminder bandang 7:00 AM at 7:00 PM kung hindi mo pa na-tick ang routine mo. Ipapadala lang kung may natitira pang gagawin.")}
         </p>
         <NotificationToggle />
       </Card>
 
       <Card>
-        <h2 className="font-display text-lg font-semibold">{localized(language, "Privacy and data", "Pagkapribado at datos")}</h2>
+        <h2 className="font-display text-lg font-semibold">{localized(language, "Privacy and data", "Privacy at data")}</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          {localized(language, "SkinSight AI by Bebet treats your facial images and reports as sensitive personal data. Scan images are processed for analysis and are not sold. You can delete your history at any time.", "Itinuturing na sensitibong personal na datos ang mga larawan ng mukha at ulat mo. Pinoproseso ang mga larawan at hindi ipinagbibili. Maaari mong burahin ang kasaysayan anumang oras.")}
+          {localized(language, "SkinSight AI by Bebet treats your facial images and reports as sensitive personal data. Scan images are processed for analysis and are not sold. You can delete your history at any time.", "Sensitive na personal data ang mga larawan ng mukha at report mo. Pinoproseso ang mga larawan at hindi ipinagbibili. Puwede mong burahin ang history anumang oras.")}
         </p>
         <div className="mt-4 flex flex-wrap gap-3">
           <Button variant="danger" onClick={deleteHistory} disabled={deleting}>
@@ -203,7 +203,7 @@ export default function SettingsPage() {
             ) : (
               <Trash2 className="h-4 w-4" />
             )}
-            {localized(language, "Delete scan records", "Burahin ang mga tala ng kuha")}
+            {localized(language, "Delete scan records", "Burahin ang mga scan")}
           </Button>
           <div className="ml-auto">
             <SignOutButton />
@@ -212,7 +212,7 @@ export default function SettingsPage() {
       </Card>
 
       <p className="rounded-2xl border border-border bg-muted/50 px-4 py-3 text-xs text-muted-foreground">
-        {localized(language, "SkinSight AI by Bebet provides visual estimates only—not a medical diagnosis. For persistent or severe concerns, please consult a dermatologist.", "Mga pagtatayang biswal lamang ang ibinibigay ng SkinSight AI by Bebet—hindi ito medikal na diyagnosis. Kumonsulta sa dermatologist kung nagpapatuloy o malubha ang mga alalahanin.")}
+        {localized(language, "SkinSight AI by Bebet provides visual estimates only—not a medical diagnosis. For persistent or severe concerns, please consult a dermatologist.", "Estimate lang ito ng SkinSight AI by Bebet base sa nakita sa larawan — hindi medical na diagnosis. Pumunta sa dermatologist kung tuloy-tuloy o malala ang problema.")}
       </p>
     </div>
   );

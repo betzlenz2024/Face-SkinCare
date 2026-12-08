@@ -22,7 +22,7 @@ export function RoutineStreakCard({ logDates, totalSteps, today }: { logDates: s
             <Sprout className="h-5 w-5" />
           </span>
           <div>
-            <p className="text-xs text-muted-foreground">{localized(language, "Today's care", "Alaga ngayong araw")}</p>
+            <p className="text-xs text-muted-foreground">{localized(language, "Today's care", "Ngayong araw")}</p>
             <p className="font-display text-lg font-semibold">
               {localized(language, `${doneToday} of ${totalSteps} steps`, `${doneToday} sa ${totalSteps} na hakbang`)}
             </p>
@@ -35,11 +35,11 @@ export function RoutineStreakCard({ logDates, totalSteps, today }: { logDates: s
         </div>
 
         <Link href="/routine" className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
-          {localized(language, "Open routine", "Buksan ang rutin")} <ArrowRight className="h-4 w-4" />
+          {localized(language, "Open routine", "Buksan ang routine")} <ArrowRight className="h-4 w-4" />
         </Link>
       </div>
 
-      <div className="mt-4 h-2 w-full overflow-hidden rounded-full bg-border" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} aria-label={localized(language, "Steps completed today", "Mga hakbang na natapos ngayon")}>
+      <div className="mt-4 h-2 w-full overflow-hidden rounded-full bg-border" role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} aria-label={localized(language, "Steps completed today", "Mga step na natapos ngayon")}>
         <div className="h-full rounded-full bg-primary transition-[width] duration-500" style={{ width: `${progress}%` }} />
       </div>
     </Card>

@@ -104,7 +104,7 @@ export default function ScanPage() {
     setError(null);
     if (!navigator.mediaDevices?.getUserMedia) {
       setError(
-        localized(language, "Camera unavailable. Use a modern browser over a secure HTTPS connection.", "Hindi magamit ang kamera. Gumamit ng napapanahong browser sa ligtas na koneksiyong HTTPS."),
+        localized(language, "Camera unavailable. Use a modern browser over a secure HTTPS connection.", "Hindi ma-open ang camera. Gumamit ng updated na browser at siguraduhing HTTPS ang site."),
       );
       setPhase("error");
       return;
@@ -142,7 +142,7 @@ export default function ScanPage() {
       preloadPoseDetector();
     } catch {
       setError(
-        localized(language, "We could not access your camera. Allow camera access in your browser and try again.", "Hindi namin ma-access ang kamera mo. Pahintulutan ang paggamit nito sa browser at subukan muli."),
+        localized(language, "We could not access your camera. Allow camera access in your browser and try again.", "Hindi namin ma-open ang camera mo. Payagan ang camera sa browser tapos subukan ulit."),
       );
       setPhase("error");
     } finally {
@@ -194,11 +194,11 @@ export default function ScanPage() {
       const json = await res.json();
       if (!res.ok) {
         setErrorCode(typeof json.code === "string" ? json.code : null);
-        throw new Error(json.error || localized(language, "Analysis failed", "Hindi nagtagumpay ang pagsusuri"));
+        throw new Error(json.error || localized(language, "Analysis failed", "Hindi natuloy ang scan"));
       }
       router.push(`/analysis?id=${json.reportId}`);
     } catch (e) {
-      setError((e as Error).message || localized(language, "Something went wrong. Please try again.", "Nagkaroon ng problema. Pakisubukan muli."));
+      setError((e as Error).message || localized(language, "Something went wrong. Please try again.", "May problema. Subukan ulit."));
       setPhase("error");
     }
   }
@@ -314,7 +314,7 @@ export default function ScanPage() {
         localized(
           language,
           "We could not capture enough angles. Move to a brighter spot and try again.",
-          "Hindi kami nakakuha ng sapat na anggulo. Lumipat sa mas maliwanag na lugar at subukan muli.",
+          "Kulang ang anggulong nakuha namin. Pumunta sa mas maliwanag na lugar tapos subukan ulit.",
         ),
       );
       setPhase("error");
@@ -349,9 +349,9 @@ export default function ScanPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div>
-        <h1 className="font-display text-3xl font-semibold">{localized(language, "Face scan", "Kunan ng larawan ang mukha")}</h1>
+        <h1 className="font-display text-3xl font-semibold">{localized(language, "Face scan", "I-scan ang mukha")}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          {localized(language, "A guided 30-second scan captures five angles. Stay still, use good lighting, and avoid filters.", "May gabay na 30-segundong pagkuha ng larawan mula sa limang anggulo. Huwag gumalaw, gumamit ng maayos na ilaw, at iwasan ang mga filter.")}
+          {localized(language, "A guided 30-second scan captures five angles. Stay still, use good lighting, and avoid filters.", "30 segundong guided scan mula sa limang anggulo. Huwag gumalaw, gamitan ng maayos na ilaw, at iwasan ang filter.")}
         </p>
       </div>
 
@@ -383,16 +383,16 @@ export default function ScanPage() {
               <div className="text-primary-foreground">
                 <Camera className="mx-auto h-10 w-10 opacity-80" />
                 <p className="mt-3 font-display text-xl font-semibold">
-                  {localized(language, "Camera is not on yet", "Hindi pa nakabukas ang kamera")}
+                  {localized(language, "Camera is not on yet", "Naka-off pa ang camera")}
                 </p>
                 <p className="mx-auto mt-1 max-w-xs text-sm text-primary-foreground/70">
-                  {localized(language, "Allow camera access to begin the guided scan.", "Pahintulutan ang paggamit ng kamera para masimulan ang pagkuha ng larawang may gabay.")}
+                  {localized(language, "Allow camera access to begin the guided scan.", "Payagan ang camera para makapag-scan.")}
                 </p>
                 <Button onClick={startCamera} className="mt-5" size="lg" loading={startingCamera}>
                   <Camera className="h-4 w-4" aria-hidden="true" />
                   {startingCamera
-                    ? localized(language, "Opening camera…", "Binubuksan ang kamera…")
-                    : localized(language, "Turn on camera", "Buksan ang kamera")}
+                    ? localized(language, "Opening camera…", "Binubuksan ang camera…")
+                    : localized(language, "Turn on camera", "Buksan ang camera")}
                 </Button>
               </div>
             </div>
@@ -409,7 +409,7 @@ export default function ScanPage() {
                   <span className="font-display text-2xl font-semibold tabular-nums">{remaining}s</span>
                 ) : detectionMode === null ? (
                   <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">
-                    {localized(language, "Preparing face check…", "Inihahanda ang face check…")}
+                    {localized(language, "Preparing face check…", "Nilo-load ang face check…")}
                   </span>
                 ) : (
                   <span className={`rounded-full px-3 py-1 text-xs font-semibold ${HINT_TONE[poseHint]}`}>
@@ -420,7 +420,7 @@ export default function ScanPage() {
               <p className="mt-2 text-sm text-white/90">{localized(language, ({front:"Look straight at the camera and make sure your whole face is visible.",left:"Slowly turn your head to the left.",right:"Slowly turn your head to the right.",upper:"Raise your chin slightly to show the upper part of your face.",lower:"Lower your chin slightly to show the lower part of your face."} as Record<string,string>)[step.id] ?? step.instruction, step.instruction)}</p>
               {detectionMode === "timer" && (
                 <p className="mt-1 text-xs text-amber-300">
-                  {localized(language, "Face check is unavailable — using a timer instead.", "Hindi available ang face check — timer ang gagamitin.")}
+                  {localized(language, "Face check is unavailable — using a timer instead.", "Hindi available ang face check — timer na lang ang gagamitin.")}
                   {faceCheckReason && (
                     <>
                       {" "}
@@ -460,7 +460,7 @@ export default function ScanPage() {
               <div>
                 <Loader2 className="mx-auto h-10 w-10 animate-spin text-highlight" />
                 <p className="mt-4 font-display text-xl font-semibold">
-                  {localized(language, "Analyzing your skin…", "Sinusuri ang iyong balat…")}
+                  {localized(language, "Analyzing your skin…", "Sinusuri ang balat mo…")}
                 </p>
                 <p className="mx-auto mt-1 max-w-xs text-sm text-primary-foreground/70">
                   {localized(language, `AI is analyzing ${captured} captured angles. This usually takes 10–30 seconds.`, `Sinusuri ng AI ang ${captured} anggulong nakuha. Karaniwang tumatagal ito ng 10–30 segundo.`)}
@@ -475,7 +475,7 @@ export default function ScanPage() {
               <div>
                 <AlertCircle className="mx-auto h-10 w-10 text-accent" />
                 <p className="mt-3 font-display text-xl font-semibold">
-                  {localized(language, "Something went wrong", "Nagkaroon ng problema")}
+                  {localized(language, "Something went wrong", "May problema")}
                 </p>
                 <p className="mx-auto mt-1 max-w-sm text-sm text-primary-foreground/70">
                   {error}
@@ -488,7 +488,7 @@ export default function ScanPage() {
                   </Link>
                 ) : (
                   <Button onClick={reset} className="mt-5" size="lg">
-                    <RotateCcw className="h-4 w-4" /> {localized(language, "Try again", "Subukan muli")}
+                    <RotateCcw className="h-4 w-4" /> {localized(language, "Try again", "Subukan ulit")}
                   </Button>
                 )}
               </div>
@@ -506,7 +506,7 @@ export default function ScanPage() {
             ) : (
               <span className="inline-flex items-center gap-1.5">
                 <ShieldCheck className="h-4 w-4 text-primary" />
-                {localized(language, "Your images are processed securely and are not sold.", "Ligtas na pinoproseso ang mga larawan mo at hindi ipinagbibili.")}
+                {localized(language, "Your images are processed securely and are not sold.", "Ligtas na pinoproseso ang mga larawan mo, at hindi ito ipinagbibili.")}
               </span>
             )}
           </div>
@@ -514,7 +514,7 @@ export default function ScanPage() {
           <div className="flex gap-2">
             {phase === "preview" && (
               <Button onClick={runScan} size="lg">
-                {localized(language, "Start guided scan", "Simulan ang pagkuha ng larawang may gabay")}
+                {localized(language, "Start guided scan", "Simulan ang scan")}
               </Button>
             )}
             {phase === "scanning" && (
@@ -524,7 +524,7 @@ export default function ScanPage() {
             )}
             {phase === "error" && (
               <Button onClick={reset} variant="outline">
-                {localized(language, "Start over", "Magsimula muli")}
+                {localized(language, "Start over", "Magsimula ulit")}
               </Button>
             )}
           </div>
@@ -532,12 +532,12 @@ export default function ScanPage() {
       </div>
 
       <div className="card-surface p-5">
-        <h2 className="font-display text-lg font-semibold">{localized(language, "Tips for a good scan", "Mga payo para sa maayos na pagkuha ng larawan")}</h2>
+        <h2 className="font-display text-lg font-semibold">{localized(language, "Tips for a good scan", "Mga tip para sa maayos na scan")}</h2>
         <ul className="mt-3 grid gap-2 text-sm text-muted-foreground sm:grid-cols-2">
-          <li>• {localized(language, "Use soft, even lighting—face a window if possible.", "Gumamit ng malambot at pantay na ilaw—humarap sa bintana kung maaari.")}</li>
-          <li>• {localized(language, "Remove glasses and avoid strong or beauty filters.", "Alisin ang salamin at iwasan ang matitinding filter o pampaganda na filter.")}</li>
-          <li>• {localized(language, "Keep a natural expression and hold your phone steady.", "Panatilihing natural ang ekspresyon at hawakan nang matatag ang telepono.")}</li>
-          <li>• {localized(language, "Follow each on-screen instruction and turn slowly.", "Sundin ang bawat tagubilin sa screen at dahan-dahang umikot.")}</li>
+          <li>• {localized(language, "Use soft, even lighting—face a window if possible.", "Gamitan ng malambot at pantay na ilaw — humarap sa bintana kung kaya.")}</li>
+          <li>• {localized(language, "Remove glasses and avoid strong or beauty filters.", "Tanggalin ang salamin at iwasan ang heavy na filter o makeup.")}</li>
+          <li>• {localized(language, "Keep a natural expression and hold your phone steady.", "Natural lang ang ekspresyon at stable ang hawak sa phone.")}</li>
+          <li>• {localized(language, "Follow each on-screen instruction and turn slowly.", "Sundin ang nasa screen at dahan-dahang umikot.")}</li>
         </ul>
       </div>
     </div>

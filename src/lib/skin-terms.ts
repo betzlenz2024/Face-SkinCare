@@ -24,13 +24,13 @@ const LABELS: Record<CanonicalCharacteristic, { en: string; fil: string }> = {
   acne: { en: "Acne", fil: "Tigyawat" },
   redness: { en: "Redness", fil: "Pamumula" },
   dark_spots: { en: "Dark spots", fil: "Itim na batik" },
-  pores: { en: "Pores", fil: "Butas ng balat" },
-  texture: { en: "Texture", fil: "Tekstura" },
-  fine_lines: { en: "Fine lines", fil: "Pinong guhit" },
-  oiliness: { en: "Oiliness", fil: "Kaolang" },
-  dryness: { en: "Dryness", fil: "Katuyuan" },
+  pores: { en: "Pores", fil: "Pores" },
+  texture: { en: "Texture", fil: "Texture" },
+  fine_lines: { en: "Fine lines", fil: "Fine lines" },
+  oiliness: { en: "Oiliness", fil: "Oiliness" },
+  dryness: { en: "Dryness", fil: "Dryness" },
   uneven_tone: { en: "Uneven tone", fil: "Hindi pantay na kulay" },
-  sensitivity: { en: "Sensitivity", fil: "Pagkasensitibo" },
+  sensitivity: { en: "Sensitivity", fil: "Sensitivity" },
 };
 
 /** Kasama ang Filipino dahil nakasulat sa wika ng user ang mga lumang ulat. */

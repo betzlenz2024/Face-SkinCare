@@ -9,7 +9,8 @@
     "lint": "eslint",
     "art:ingredients": "node scripts/generate-ingredient-art.mjs",
     "predev": "node scripts/copy-mediapipe-wasm.mjs",
-    "prebuild": "node scripts/copy-mediapipe-wasm.mjs"
+    "prebuild": "node scripts/copy-mediapipe-wasm.mjs",
+    "copy:check": "node scripts/check-filipino-copy.mjs"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "^1.3.0",

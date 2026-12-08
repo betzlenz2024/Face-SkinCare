@@ -69,7 +69,7 @@ export function NotificationToggle() {
       if (permission !== "granted") {
         setStatus(permission === "denied" ? "denied" : "off");
         if (permission === "default") {
-          setError(localized(language, "Your browser did not allow notifications. Allow them for this site to get reminders.", "Hindi pinayagan ng browser ang notification. Payagan ito para sa site na ito para makatanggap ng paalala."));
+          setError(localized(language, "Your browser did not allow notifications. Allow them for this site to get reminders.", "Hindi pinayagan ng browser ang notification. Payagan ito sa site na ito para makatanggap ng reminder."));
         }
         return;
       }
@@ -86,7 +86,7 @@ export function NotificationToggle() {
       setStatus("on");
     } catch {
       setStatus("off");
-      setError(localized(language, "Could not turn on reminders. Please try again.", "Hindi na-on ang mga paalala. Subukan muli."));
+      setError(localized(language, "Could not turn on reminders. Please try again.", "Hindi na-on ang reminders. Subukan ulit."));
     }
   }
 
@@ -107,18 +107,18 @@ export function NotificationToggle() {
       setStatus("off");
     } catch {
       setStatus("on");
-      setError(localized(language, "Could not turn off reminders. Please try again.", "Hindi na-off ang mga paalala. Subukan muli."));
+      setError(localized(language, "Could not turn off reminders. Please try again.", "Hindi na-off ang reminders. Subukan ulit."));
     }
   }
 
   if (status === "loading") {
-    return <p className="text-sm text-muted-foreground">{localized(language, "Checking reminder settings…", "Sinusuri ang mga paalala…")}</p>;
+    return <p className="text-sm text-muted-foreground">{localized(language, "Checking reminder settings…", "Sinusuri ang reminders…")}</p>;
   }
 
   if (status === "unsupported") {
     return (
       <p className="text-sm text-muted-foreground">
-        {localized(language, "Reminders are not available in this browser. Install the app first for the best experience.", "Walang paalala sa browser na ito. I-install muna ang app para sa pinakamagandang karanasan.")}
+        {localized(language, "Reminders are not available in this browser. Install the app first for the best experience.", "Walang reminder support ang browser na ito. I-install muna ang app para sa best experience.")}
       </p>
     );
   }
@@ -126,7 +126,7 @@ export function NotificationToggle() {
   if (status === "denied") {
     return (
       <p className="text-sm text-muted-foreground">
-        {localized(language, "Notifications are blocked for this site. Allow them in your browser settings to get reminders.", "Naka-block ang mga notification sa site na ito. Payagan sa settings ng browser para makatanggap ng paalala.")}
+        {localized(language, "Notifications are blocked for this site. Allow them in your browser settings to get reminders.", "Naka-block ang notifications sa site na ito. Payagan sa browser settings para makatanggap ng reminder.")}
       </p>
     );
   }
@@ -137,8 +137,8 @@ export function NotificationToggle() {
         <Button variant={status === "on" ? "secondary" : "primary"} onClick={status === "on" ? disable : enable} disabled={status === "saving"}>
           {status === "saving" ? <Loader2 className="h-4 w-4 animate-spin" /> : status === "on" ? <BellOff className="h-4 w-4" /> : <Bell className="h-4 w-4" />}
           {status === "on"
-            ? localized(language, "Turn off reminders", "I-off ang mga paalala")
-            : localized(language, "Turn on reminders", "I-on ang mga paalala")}
+            ? localized(language, "Turn off reminders", "I-off ang reminders")
+            : localized(language, "Turn on reminders", "I-on ang reminders")}
         </Button>
         <span className="text-sm text-muted-foreground">
           {status === "on"

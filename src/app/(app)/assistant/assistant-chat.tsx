@@ -60,13 +60,13 @@ export function AssistantChat({
       <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
         <div>
           <h1 className="font-display text-3xl font-semibold">
-            {localized(language, "AI skincare assistant", "Katulong na AI sa pangangalaga ng balat")}
+            {localized(language, "AI skincare assistant", "AI assistant para sa balat")}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {localized(
               language,
               "Ask about your skin or routine. This is general guidance, not medical advice.",
-              "Magtanong tungkol sa balat o rutin mo. Pangkalahatang gabay lamang ito, hindi payong medikal.",
+              "Magtanong tungkol sa balat o routine mo. General guidance lang ito, hindi medical advice.",
             )}
           </p>
         </div>
@@ -151,16 +151,16 @@ export function AssistantChat({
           <Input
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder={localized(language, "Ask a question about your skin…", "Magtanong tungkol sa iyong balat…")}
+            placeholder={localized(language, "Ask a question about your skin…", "Magtanong tungkol sa balat mo…")}
             disabled={loading}
-            aria-label={localized(language, "Your question", "Ang tanong mo")}
+            aria-label={localized(language, "Your question", "Tanong mo")}
           />
           <Button
             type="submit"
             className="shrink-0"
             loading={loading}
             disabled={!input.trim()}
-            aria-label={localized(language, "Send", "Ipadala")}
+            aria-label={localized(language, "Send", "I-send")}
           >
             <Send className="h-4 w-4" aria-hidden="true" />
           </Button>

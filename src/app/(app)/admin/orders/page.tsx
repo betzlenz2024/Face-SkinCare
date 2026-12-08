@@ -130,7 +130,7 @@ export default function AdminOrdersPage() {
       <div>
         <h1 className="font-display text-2xl font-semibold">{localized(language, "Orders", "Mga order")}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          {localized(language, "Check the GCash reference before approving.", "Tiyakin ang GCash reference bago aprubahan.")}
+          {localized(language, "Check the GCash reference before approving.", "I-check ang GCash reference bago aprubahan.")}
         </p>
       </div>
 
@@ -148,7 +148,7 @@ export default function AdminOrdersPage() {
         </Card>
       ) : orders.length === 0 ? (
         <Card className="text-sm text-muted-foreground">
-          {localized(language, "No orders waiting for review.", "Walang order na hinihintay ang review.")}
+          {localized(language, "No orders waiting for review.", "Walang pending na order.")}
         </Card>
       ) : (
         orders.map((order) => (
@@ -174,7 +174,7 @@ export default function AdminOrdersPage() {
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={proofs[order.id]}
-                    alt={localized(language, "Proof of payment", "Patunay ng bayad")}
+                    alt={localized(language, "Proof of payment", "Proof of payment")}
                     className="max-h-80 w-auto rounded-lg border border-border object-contain"
                   />
                 </a>
@@ -187,7 +187,7 @@ export default function AdminOrdersPage() {
 
             {declining === order.id ? (
               <div className="space-y-2 rounded-lg border border-border p-3">
-                <p className="text-sm font-medium">{localized(language, "Why are you declining?", "Bakit tinatanggihan?")}</p>
+                <p className="text-sm font-medium">{localized(language, "Why are you declining?", "Bakit ire-reject?")}</p>
                 <div className="space-y-1 text-sm">
                   {REASONS.map(([fil, en]) => (
                     <label key={fil} className="flex items-center gap-2">
@@ -196,7 +196,7 @@ export default function AdminOrdersPage() {
                     </label>
                   ))}
                 </div>
-                <Label htmlFor={`custom-${order.id}`}>{localized(language, "Other reason", "Ibang dahilan")}</Label>
+                <Label htmlFor={`custom-${order.id}`}>{localized(language, "Other reason", "Ibang reason")}</Label>
                 <Input id={`custom-${order.id}`} value={reason} onChange={(event) => setReason(event.target.value)} />
                 <div className="flex gap-2">
                   <Button variant="outline" size="sm" onClick={() => { setDeclining(null); setReason(""); }}>
@@ -208,7 +208,7 @@ export default function AdminOrdersPage() {
                     disabled={busyId === order.id || reason.trim().length === 0}
                     onClick={() => decline(order.id)}
                   >
-                    {localized(language, "Decline", "Tanggihan")}
+                    {localized(language, "Decline", "I-reject")}
                   </Button>
                 </div>
               </div>
@@ -216,11 +216,11 @@ export default function AdminOrdersPage() {
               <div className="flex gap-2">
                 <Button size="sm" disabled={busyId === order.id} onClick={() => approve(order.id)}>
                   {busyId === order.id ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}
-                  {localized(language, "Approve", "Aprubahan")}
+                  {localized(language, "Approve", "I-approve")}
                 </Button>
                 <Button size="sm" variant="outline" onClick={() => { setDeclining(order.id); setReason(""); }}>
                   <X className="size-4" aria-hidden="true" />
-                  {localized(language, "Decline", "Tanggihan")}
+                  {localized(language, "Decline", "I-reject")}
                 </Button>
               </div>
             )}

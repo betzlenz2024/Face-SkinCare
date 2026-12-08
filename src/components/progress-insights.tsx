@@ -32,14 +32,14 @@ function indexCharacteristics(items: SkinCharacteristic[] = []) {
 }
 
 function compareText(current: SkinCharacteristic | undefined, previous: SkinCharacteristic | undefined, language: Language) {
-  if (current && !previous) return localized(language, "New in this comparison", "Unang nabanggit sa paghahambing");
-  if (!current && previous) return localized(language, "Not in the latest report", "Hindi kasama sa pinakabagong ulat");
-  if (!current || !previous) return localized(language, "Not enough data", "Walang sapat na datos");
+  if (current && !previous) return localized(language, "New in this comparison", "Unang nabanggit sa comparison");
+  if (!current && previous) return localized(language, "Not in the latest report", "Wala sa pinakabagong report");
+  if (!current || !previous) return localized(language, "Not enough data", "Kulang ang data");
 
   const difference = severityRank[current.severity] - severityRank[previous.severity];
-  if (difference > 0) return localized(language, "Higher severity estimate", "Mas mataas ang pagtataya ng tindi");
-  if (difference < 0) return localized(language, "Lower severity estimate", "Mas mababa ang pagtataya ng tindi");
-  return localized(language, "Same estimate", "Magkapareho ang pagtataya");
+  if (difference > 0) return localized(language, "Higher severity estimate", "Mas mataas ang severity");
+  if (difference < 0) return localized(language, "Lower severity estimate", "Mas mababa ang severity");
+  return localized(language, "Same estimate", "Pareho ang estimate");
 }
 
 function comparisonPairs(current: SkinReportData, previous: SkinReportData, language: Language) {
@@ -68,9 +68,9 @@ function ComparisonCard({ reports, language }: { reports: ProgressReport[]; lang
   if (reports.length < 2) {
     return (
       <Card className="border-secondary/60 bg-secondary/10">
-        <h2 className="font-display text-xl font-semibold">{localized(language, "Compare your latest reports", "Paghahambing ng pinakabagong mga ulat")}</h2>
+        <h2 className="font-display text-xl font-semibold">{localized(language, "Compare your latest reports", "Comparison ng pinakabagong reports")}</h2>
         <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-          {localized(language, "You have one report so far. Once you have two, you can compare the latest and previous estimates here.", "May isang ulat pa lamang. Kapag may dalawa nang ulat, maihahambing dito ang mga pagtataya sa pinakabago at nauna.")}
+          {localized(language, "You have one report so far. Once you have two, you can compare the latest and previous estimates here.", "Isang report pa lang. Kapag may dalawa na, makikita dito ang comparison ng bago at luma.")}
         </p>
       </Card>
     );
@@ -84,8 +84,8 @@ function ComparisonCard({ reports, language }: { reports: ProgressReport[]; lang
     <Card className="p-5 sm:p-6">
       <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
         <div>
-          <p className="text-sm font-medium text-primary">{localized(language, "Latest report vs. previous", "Pinakabagong ulat kumpara sa nauna")}</p>
-          <h2 className="mt-1 font-display text-xl font-semibold">{localized(language, "Compare estimates", "Paghahambing ng mga pagtataya")}</h2>
+          <p className="text-sm font-medium text-primary">{localized(language, "Latest report vs. previous", "Bagong report vs. luma")}</p>
+          <h2 className="mt-1 font-display text-xl font-semibold">{localized(language, "Compare estimates", "Comparison ng estimates")}</h2>
         </div>
         <p className="text-xs text-muted-foreground">
           {formatDate(previous.created_at, language)} <span aria-hidden="true">→</span> {formatDate(latest.created_at, language)}
@@ -104,23 +104,23 @@ function ComparisonCard({ reports, language }: { reports: ProgressReport[]; lang
               </div>
               <div className="mt-3 grid grid-cols-2 gap-3 text-xs">
                 <div>
-                  <p className="mb-1 text-muted-foreground">{localized(language, "Previous report", "Naunang ulat")}</p>
-                  {earlier ? <SeverityBadge severity={earlier.severity} language={language} /> : <span className="text-muted-foreground">{localized(language, "Not mentioned", "Hindi nabanggit")}</span>}
+                  <p className="mb-1 text-muted-foreground">{localized(language, "Previous report", "Lumang report")}</p>
+                  {earlier ? <SeverityBadge severity={earlier.severity} language={language} /> : <span className="text-muted-foreground">{localized(language, "Not mentioned", "Wala")}</span>}
                 </div>
                 <div>
-                  <p className="mb-1 text-muted-foreground">{localized(language, "Latest report", "Pinakabagong ulat")}</p>
-                  {current ? <SeverityBadge severity={current.severity} language={language} /> : <span className="text-muted-foreground">{localized(language, "Not mentioned", "Hindi nabanggit")}</span>}
+                  <p className="mb-1 text-muted-foreground">{localized(language, "Latest report", "Bagong report")}</p>
+                  {current ? <SeverityBadge severity={current.severity} language={language} /> : <span className="text-muted-foreground">{localized(language, "Not mentioned", "Wala")}</span>}
                 </div>
               </div>
             </div>
           ))}
         </div>
       ) : (
-        <p className="mt-3 text-sm text-muted-foreground">{localized(language, "No matching characteristics were recorded in these two reports.", "Walang magkaparehong katangiang naitala sa dalawang ulat na ito.")}</p>
+        <p className="mt-3 text-sm text-muted-foreground">{localized(language, "No matching characteristics were recorded in these two reports.", "Walang parehong feature na na-record sa dalawang report na ito.")}</p>
       )}
 
       <p className="mt-4 rounded-xl bg-muted/70 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
-        {localized(language, "This only compares AI descriptions and estimates. If a characteristic is not mentioned, that does not mean it is gone or that the skin has improved.", "Paghahambing lamang ito ng mga paglalarawan at pagtataya ng AI. Kapag hindi nabanggit ang isang katangian, hindi ibig sabihin nito na wala na ito o bumuti na ang balat.")}
+        {localized(language, "This only compares AI descriptions and estimates. If a characteristic is not mentioned, that does not mean it is gone or that the skin has improved.", "Comparison lang ito ng description at estimate ng AI. Kapag wala ang isang feature, hindi ibig sabihin na nawala na ito o gumaling na ang balat.")}
       </p>
     </Card>
   );
@@ -160,10 +160,10 @@ function SeverityTimelineChart({ reports, language }: { reports: ProgressReport[
   return (
     <Card className="p-5 sm:p-6">
       <div>
-        <p className="text-sm font-medium text-primary">{localized(language, "Up to 30 latest reports", "Hanggang 30 pinakabagong ulat")}</p>
-        <h2 className="mt-1 font-display text-xl font-semibold">{localized(language, "Estimate timeline", "Timeline ng mga pagtataya")}</h2>
+        <p className="text-sm font-medium text-primary">{localized(language, "Up to 30 latest reports", "Hanggang 30 pinakabagong report")}</p>
+        <h2 className="mt-1 font-display text-xl font-semibold">{localized(language, "Estimate timeline", "Timeline ng estimates")}</h2>
         <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
-          {localized(language, "Only characteristics mentioned in at least two reports are shown. The point height represents the category used by the AI, not a medical score.", "Ipinapakita lamang ang mga katangiang nabanggit sa dalawa o higit pang ulat. Ang taas ng marka ay tumutukoy sa kategoryang ginamit ng AI, hindi sa medikal na score.")}
+          {localized(language, "Only characteristics mentioned in at least two reports are shown. The point height represents the category used by the AI, not a medical score.", "Mga feature lang na nabanggit sa dalawa o higit pang report ang ipinapakita. Ang taas ng marka ay category ng AI, hindi medical score.")}
         </p>
       </div>
 
@@ -176,9 +176,9 @@ function SeverityTimelineChart({ reports, language }: { reports: ProgressReport[
               role="img"
               aria-labelledby="timeline-title timeline-description"
             >
-              <title id="timeline-title">{localized(language, "AI estimate timeline by scan", "Timeline ng mga pagtataya ng AI ayon sa scan")}</title>
+              <title id="timeline-title">{localized(language, "AI estimate timeline by scan", "Timeline ng estimates ng AI per scan")}</title>
               <desc id="timeline-description">
-                {localized(language, "Graph of severity categories over time. A missing point means the characteristic was not mentioned in that report.", "Grap ng mga kategorya ng tindi sa paglipas ng mga petsa. Ang kawalan ng marka ay nangangahulugang hindi nabanggit ang katangian sa ulat.")}
+                {localized(language, "Graph of severity categories over time. A missing point means the characteristic was not mentioned in that report.", "Graph ng severity per petsa. Kapag walang marka, wala ang feature sa report.")}
               </desc>
               {(language === "en" ? ["Noticeable", "Moderate", "Mild", "None"] : ["Kapansin-pansin", "Katamtaman", "Banayad", "Wala"]).map((label, index) => {
                 const y = 40 + index * 54;
@@ -226,7 +226,7 @@ function SeverityTimelineChart({ reports, language }: { reports: ProgressReport[
             </svg>
           </div>
 
-          <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2" aria-label={localized(language, "Characteristics in chart", "Mga katangian sa grap")}>
+          <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2" aria-label={localized(language, "Characteristics in chart", "Mga feature sa graph")}>
             {series.map((item, index) => (
               <span key={item.key} className="inline-flex items-center gap-2 text-xs text-muted-foreground">
                 <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: lineColors[index] }} aria-hidden="true" />
@@ -237,10 +237,10 @@ function SeverityTimelineChart({ reports, language }: { reports: ProgressReport[
 
           <div className="sr-only">
             <table>
-              <caption>{localized(language, "Estimate categories by characteristic and scan date", "Mga kategorya ng pagtataya ayon sa katangian at petsa ng scan")}</caption>
+              <caption>{localized(language, "Estimate categories by characteristic and scan date", "Mga category ng estimate per feature at petsa ng scan")}</caption>
               <thead>
                 <tr>
-                  <th scope="col">{localized(language, "Characteristic", "Katangian")}</th>
+                  <th scope="col">{localized(language, "Characteristic", "Feature")}</th>
                   {chronological.map((report) => <th scope="col" key={report.id}>{formatDate(report.created_at, language)}</th>)}
                 </tr>
               </thead>
@@ -248,7 +248,7 @@ function SeverityTimelineChart({ reports, language }: { reports: ProgressReport[
                 {series.map((item) => (
                   <tr key={item.key}>
                     <th scope="row">{item.name}</th>
-                    {item.values.map((value, index) => <td key={`${item.key}-${index}`}>{value ? severityLabel(value.severity, language) : localized(language, "Not mentioned", "Hindi nabanggit")}</td>)}
+                    {item.values.map((value, index) => <td key={`${item.key}-${index}`}>{value ? severityLabel(value.severity, language) : localized(language, "Not mentioned", "Wala")}</td>)}
                   </tr>
                 ))}
               </tbody>
@@ -257,7 +257,7 @@ function SeverityTimelineChart({ reports, language }: { reports: ProgressReport[
         </>
       ) : (
         <div className="mt-4 rounded-xl border border-dashed border-border bg-background px-4 py-6 text-sm text-muted-foreground">
-          {localized(language, "At least two reports with a matching characteristic are needed to create a timeline. Summaries of each scan are still shown below.", "Kailangan ng hindi bababa sa dalawang ulat na may magkaparehong katangian bago makabuo ng timeline. Makikita pa rin sa ibaba ang mga buod ng bawat scan.")}
+          {localized(language, "At least two reports with a matching characteristic are needed to create a timeline. Summaries of each scan are still shown below.", "Kailangan ng dalawang report na may parehong feature para makabuo ng timeline. Nandiyan pa rin sa ibaba ang buod ng bawat scan.")}
         </div>
       )}
     </Card>

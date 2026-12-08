@@ -43,14 +43,14 @@ export default async function AnalysisPage({
           <Sparkles className="h-8 w-8" />
         </div>
         <h1 className="mt-4 font-display text-2xl font-semibold">
-          {localized(language, "No analysis yet", "Wala pang pagsusuri")}
+          {localized(language, "No analysis yet", "Wala pang analysis")}
         </h1>
         <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-          {localized(language, "Complete a guided skin scan to receive your first visual skin analysis.", "Kumpletuhin ang pagkuha ng larawang may gabay para matanggap ang unang biswal na pagsusuri sa iyong balat.")}
+          {localized(language, "Complete a guided skin scan to receive your first visual skin analysis.", "Kumpletuhin ang scan para makita ang unang analysis ng balat mo.")}
         </p>
         <Link href="/scan" className="mt-6 inline-block">
           <Button size="lg">
-            <ScanFace className="h-4 w-4" /> {localized(language, "Scan your face", "Kunan ng larawan ang mukha")}
+            <ScanFace className="h-4 w-4" /> {localized(language, "Scan your face", "I-scan ang mukha")}
           </Button>
         </Link>
       </Card>
@@ -70,32 +70,32 @@ export default async function AnalysisPage({
     <div className="space-y-5">
       <header className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div>
-          <p className="text-sm font-medium text-primary">{localized(language, "Analysis report", "Ulat ng pagsusuri")}</p>
-          <h1 className="mt-1 font-display text-3xl font-semibold">{localized(language, "Your skin overview", "Kalagayan ng iyong balat")}</h1>
+          <p className="text-sm font-medium text-primary">{localized(language, "Analysis report", "Report ng analysis")}</p>
+          <h1 className="mt-1 font-display text-3xl font-semibold">{localized(language, "Your skin overview", "Kalagayan ng balat mo")}</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {localized(language, "Scanned on", "Kinuhaan ng larawan noong")} {formatDate(report.created_at, language)}
+            {localized(language, "Scanned on", "Na-scan noong")} {formatDate(report.created_at, language)}
           </p>
         </div>
         {data.skin_type_guess && <Badge>{data.skin_type_guess}</Badge>}
       </header>
 
-      <nav aria-label={localized(language, "Report shortcuts", "Mga shortcut sa ulat")} className="flex gap-2 overflow-x-auto pb-1">
+      <nav aria-label={localized(language, "Report shortcuts", "Mga shortcut sa report")} className="flex gap-2 overflow-x-auto pb-1">
         <a href="#buod" className="shrink-0 rounded-full border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{localized(language, "Summary", "Buod")}</a>
-        <a href="#katangian" className="shrink-0 rounded-full border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{localized(language, "Characteristics", "Katangian")}</a>
-        {areas.length > 0 && <a href="#obserbasyon" className="shrink-0 rounded-full border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{localized(language, "Areas", "Mga bahagi")}</a>}
+        <a href="#katangian" className="shrink-0 rounded-full border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{localized(language, "Characteristics", "Feature")}</a>
+        {areas.length > 0 && <a href="#obserbasyon" className="shrink-0 rounded-full border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{localized(language, "Areas", "Mga area")}</a>}
         {recommendations.length > 0 && <a href="#sangkap" className="shrink-0 rounded-full border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{localized(language, "Ingredients", "Mga sangkap")}</a>}
-        <Link href="/routine" className="shrink-0 rounded-full border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{localized(language, "Routine", "Rutin")}</Link>
+        <Link href="/routine" className="shrink-0 rounded-full border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{localized(language, "Routine", "Routine")}</Link>
         <Link
           href={`/assistant?report=${report.id}&q=${encodeURIComponent(
             localized(
               language,
               "Explain this skin analysis result in simple terms and tell me what to focus on first.",
-              "Ipaliwanag ang resultang ito ng pagsusuri sa balat sa simpleng paraan at sabihin kung ano ang dapat kong unahin.",
+              "Ipaliwanag ang analysis na ito ng balat ko sa simpleng paraan, tapos sabihin kung ano ang dapat kong unahin.",
             ),
           )}`}
           className="shrink-0 rounded-full border border-primary/40 bg-primary/10 px-4 py-2 text-sm font-medium text-primary hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
         >
-          {localized(language, "Ask about this result", "Itanong ang resultang ito")}
+          {localized(language, "Ask about this result", "Itanong ang result na ito")}
         </Link>
       </nav>
 
@@ -110,7 +110,7 @@ export default async function AnalysisPage({
           </div>
         </div>
         {characteristics.length > 0 && (
-          <div className="mt-4 flex flex-wrap gap-2" aria-label={localized(language, "Some detected characteristics", "Ilang nakitang katangian")}>
+          <div className="mt-4 flex flex-wrap gap-2" aria-label={localized(language, "Some detected characteristics", "Ilang nakitang feature")}>
             {characteristics.slice(0, 3).map((item) => (
               <span key={item.name} className="inline-flex items-center gap-2 rounded-full border border-border/80 bg-card px-3 py-1.5 text-sm">
                 <span>{characteristicLabel(item.name, language)}</span>
@@ -125,10 +125,10 @@ export default async function AnalysisPage({
       <section id="katangian" className="scroll-mt-6">
         <div className="mb-3 flex items-end justify-between gap-3">
           <div>
-            <h2 className="font-display text-xl font-semibold">{localized(language, "Visible characteristics", "Mga nakikitang katangian")}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">{localized(language, "Select each card to see its confidence level.", "Pindutin ang bawat card para makita ang antas ng katiyakan.")}</p>
+            <h2 className="font-display text-xl font-semibold">{localized(language, "Visible characteristics", "Mga nakikitang feature")}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{localized(language, "Select each card to see its confidence level.", "I-tap ang bawat card para makita ang confidence level.")}</p>
           </div>
-          <span className="rounded-full bg-muted px-3 py-1 text-xs text-muted-foreground">{characteristics.length} {localized(language, "characteristics", "katangian")}</span>
+          <span className="rounded-full bg-muted px-3 py-1 text-xs text-muted-foreground">{characteristics.length} {localized(language, "characteristics", "feature")}</span>
         </div>
         {characteristics.length > 0 ? (
           <div className="grid gap-3 sm:grid-cols-2">
@@ -145,33 +145,33 @@ export default async function AnalysisPage({
                 </summary>
                 <div className="mt-4 border-t border-border pt-3">
                   <div className="flex items-center justify-between text-xs text-muted-foreground">
-                    <span>{localized(language, "Confidence level", "Antas ng katiyakan")}</span>
+                    <span>{localized(language, "Confidence level", "Confidence level")}</span>
                     <span>{confidencePercent}%</span>
                   </div>
                   <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-muted" role="meter" aria-label={localized(language, `Confidence level for ${characteristicLabel(item.name, "en")}`, `Antas ng katiyakan para sa ${characteristicLabel(item.name, "fil")}`)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={confidencePercent}>
                     <div className="h-full rounded-full bg-primary/70" style={{ width: `${confidencePercent}%` }} />
                   </div>
-                  <p className="mt-2 text-xs text-muted-foreground">{localized(language, "This level is an AI estimate, not a measure of medical certainty.", "Tantiya lamang ng AI ang antas na ito, hindi sukatan ng medikal na katiyakan.")}</p>
+                  <p className="mt-2 text-xs text-muted-foreground">{localized(language, "This level is an AI estimate, not a measure of medical certainty.", "Estimate lang ito ng AI, hindi medical na sukatan.")}</p>
                 </div>
               </details>
               );
             })}
           </div>
         ) : (
-          <Card className="text-sm text-muted-foreground">{localized(language, "No characteristics were recorded in this report.", "Walang naitalang katangian sa ulat na ito.")}</Card>
+          <Card className="text-sm text-muted-foreground">{localized(language, "No characteristics were recorded in this report.", "Walang na-record na feature sa report na ito.")}</Card>
         )}
       </section>
 
       {areas.length > 0 && (
         <section id="obserbasyon" className="scroll-mt-6">
-          <h2 className="mb-3 font-display text-xl font-semibold">{localized(language, "Observations by area", "Mga obserbasyon ayon sa bahagi")}</h2>
+          <h2 className="mb-3 font-display text-xl font-semibold">{localized(language, "Observations by area", "Mga observation per area")}</h2>
           <div className="grid gap-3 sm:grid-cols-2">
             {areas.map((area, index) => (
               <details key={`${area.area}-${index}`} className="group rounded-2xl border border-border bg-card p-4 shadow-sm">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-medium capitalize focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 [&::-webkit-details-marker]:hidden">
                   <span>{area.area}</span>
                   <span className="flex items-center gap-2 text-xs font-normal text-muted-foreground">
-                    {area.observations.length} {localized(language, "observations", "obserbasyon")}
+                    {area.observations.length} {localized(language, "observations", "observation")}
                     <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" />
                   </span>
                 </summary>
@@ -191,7 +191,7 @@ export default async function AnalysisPage({
 
       {recommendations.length > 0 && (
         <section id="sangkap" className="scroll-mt-6">
-          <h2 className="mb-3 font-display text-xl font-semibold">{localized(language, "Suggested ingredients", "Mga mungkahing sangkap")}</h2>
+          <h2 className="mb-3 font-display text-xl font-semibold">{localized(language, "Suggested ingredients", "Mga suggested na sangkap")}</h2>
           <div className="space-y-2">
             {recommendations.map((recommendation, index) => (
               <details key={`${recommendation.ingredient}-${index}`} className="group rounded-2xl border border-border bg-card px-4 py-3 shadow-sm">
@@ -219,14 +219,14 @@ export default async function AnalysisPage({
           </div>
           {Object.keys(ingredientArt).length > 0 && (
             <p className="mt-2 text-xs text-muted-foreground">
-              {localized(language, "Images are illustrative, not a specific product.", "Ang mga larawan ay halimbawa lamang, hindi partikular na produkto.")}
+              {localized(language, "Images are illustrative, not a specific product.", "Halimbawa lang ang mga larawan, hindi partikular na produkto.")}
             </p>
           )}
         </section>
       )}
 
       <Card className="border-border bg-muted/50 p-4 text-sm leading-relaxed text-muted-foreground">
-        {data.disclaimer || localized(language, "These are visual estimates only, not a medical diagnosis. Consult a dermatologist about persistent or severe concerns.", "Biswal na pagtataya lamang ang mga ito, hindi medikal na diyagnosis. Kumonsulta sa dermatologist para sa nagpapatuloy o malulubhang alalahanin.")}
+        {data.disclaimer || localized(language, "These are visual estimates only, not a medical diagnosis. Consult a dermatologist about persistent or severe concerns.", "Estimate lang ito ng AI base sa nakita sa larawan, hindi medical na diagnosis. Pumunta sa dermatologist kung tuloy-tuloy o malala ang problema.")}
       </Card>
     </div>
   );

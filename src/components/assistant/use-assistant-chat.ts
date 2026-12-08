@@ -63,7 +63,7 @@ export function useAssistantChat({
         }
         if (!res.ok) {
           throw new Error(
-            json.error || localized(language, "Something went wrong", "Nagkaroon ng problema"),
+            json.error || localized(language, "Something went wrong", "May problema"),
           );
         }
         const withReply: ChatMsg[] = [
@@ -75,7 +75,7 @@ export function useAssistantChat({
       } catch (e) {
         setError(
           (e as Error).message ||
-            localized(language, "Something went wrong. Please try again.", "Nagkaroon ng problema. Pakisubukan muli."),
+            localized(language, "Something went wrong. Please try again.", "May problema. Subukan ulit."),
         );
       } finally {
         loadingRef.current = false;

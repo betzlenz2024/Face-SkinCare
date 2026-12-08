@@ -26,7 +26,7 @@ export function assistantGreeting(
     return localized(
       language,
       "Hello! I'm your SkinSight AI by Bebet assistant. Ask me about your skin or routine. I can explain, but I'm not a dermatologist and can't diagnose.",
-      "Kumusta! Ako ang katulong mo sa SkinSight AI by Bebet. Magtanong tungkol sa balat o rutin mo. Makapagpapaliwanag ako, pero hindi ako dermatologist at hindi ako makapagbibigay ng diyagnosis.",
+      "Kumusta! Ako ang AI assistant mo sa SkinSight AI by Bebet. Magtanong ka lang tungkol sa balat o routine mo. Kaya kong magpaliwanag, pero hindi ako dermatologist at hindi ako makakapag-diagnose.",
     );
   }
 

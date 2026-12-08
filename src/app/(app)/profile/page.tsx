@@ -39,7 +39,7 @@ export default async function ProfilePage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="font-display text-3xl font-semibold">{localized(language, "My Profile", "Aking Profile")}</h1>
+        <h1 className="font-display text-3xl font-semibold">{localized(language, "My Profile", "Profile ko")}</h1>
         <Link href="/settings">
           <Button variant="outline" size="sm">
             <Settings className="h-4 w-4" /> {localized(language, "Edit", "I-edit")}
@@ -59,7 +59,7 @@ export default async function ProfilePage() {
             <p className="text-sm text-muted-foreground">@{profile?.username}</p>
             {profile?.age_confirmed && (
               <span className="mt-1 inline-flex items-center gap-1 text-xs text-primary">
-                <BadgeCheck className="h-3.5 w-3.5" /> {localized(language, "Confirmed age 18 or older", "Nakumpirmang 18 taong gulang pataas")}
+                <BadgeCheck className="h-3.5 w-3.5" /> {localized(language, "Confirmed age 18 or older", "Confirmed na 18+")}
               </span>
             )}
           </div>
@@ -71,13 +71,13 @@ export default async function ProfilePage() {
         <dl className="mt-4 grid gap-4 sm:grid-cols-2">
           <div>
             <dt className="text-xs uppercase tracking-wide text-muted-foreground">
-              {localized(language, "Email address", "Adres ng email")}
+              {localized(language, "Email address", "Email")}
             </dt>
             <dd className="mt-1 text-sm">{user?.email}</dd>
           </div>
           <div>
             <dt className="text-xs uppercase tracking-wide text-muted-foreground">
-              {localized(language, "Member since", "Miyembro mula noong")}
+              {localized(language, "Member since", "Member since")}
             </dt>
             <dd className="mt-1 text-sm">{formatDate(profile?.created_at, language)}</dd>
           </div>
@@ -86,24 +86,24 @@ export default async function ProfilePage() {
 
       <Card>
         <h2 className="flex items-center gap-2 font-display text-lg font-semibold">
-          <User className="h-4 w-4 text-primary" /> {localized(language, "Skin profile", "Profile ng balat")}
+          <User className="h-4 w-4 text-primary" /> {localized(language, "Skin profile", "Skin profile")}
         </h2>
         <dl className="mt-4 grid gap-4 sm:grid-cols-2">
           <div>
             <dt className="text-xs uppercase tracking-wide text-muted-foreground">
-              {localized(language, "Skin type", "Uri ng balat")}
+              {localized(language, "Skin type", "Skin type")}
             </dt>
-            <dd className="mt-1 text-sm">{profile?.skin_type ? (language === "en" ? skinTypeLabels[profile.skin_type] ?? profile.skin_type : profile.skin_type) : localized(language, "Not set", "Hindi itinakda")}</dd>
+            <dd className="mt-1 text-sm">{profile?.skin_type ? (language === "en" ? skinTypeLabels[profile.skin_type] ?? profile.skin_type : profile.skin_type) : localized(language, "Not set", "Hindi naka-set")}</dd>
           </div>
           <div>
             <dt className="text-xs uppercase tracking-wide text-muted-foreground">
-              {localized(language, "Allergies / avoid", "Mga allergy / dapat iwasan")}
+              {localized(language, "Allergies / avoid", "Allergies / dapat iwasan")}
             </dt>
-            <dd className="mt-1 text-sm">{profile?.allergies || localized(language, "None provided", "Walang ibinigay")}</dd>
+            <dd className="mt-1 text-sm">{profile?.allergies || localized(language, "None provided", "Wala")}</dd>
           </div>
           <div className="sm:col-span-2">
             <dt className="text-xs uppercase tracking-wide text-muted-foreground">
-              {localized(language, "Concerns", "Mga alalahanin")}
+              {localized(language, "Concerns", "Mga concern")}
             </dt>
             <dd className="mt-1 flex flex-wrap gap-1.5 text-sm">
               {profile?.concerns?.length ? (
@@ -116,13 +116,13 @@ export default async function ProfilePage() {
                   </span>
                 ))
               ) : (
-                <span className="text-muted-foreground">{localized(language, "None provided", "Walang ibinigay")}</span>
+                <span className="text-muted-foreground">{localized(language, "None provided", "Wala")}</span>
               )}
             </dd>
           </div>
         </dl>
         <p className="mt-4 text-xs text-muted-foreground">
-          {localized(language, "Add your skin type and concerns in Settings to personalize your recommendations.", "Idagdag ang uri ng balat at mga alalahanin sa Mga Setting para maging mas angkop ang mga mungkahi.")}
+          {localized(language, "Add your skin type and concerns in Settings to personalize your recommendations.", "Idagdag ang skin type at mga concern sa Settings para mas akma ang suggestions.")}
         </p>
       </Card>
     </div>
