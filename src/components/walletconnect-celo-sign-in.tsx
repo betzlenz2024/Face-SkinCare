@@ -63,6 +63,16 @@ export function WalletConnectCeloSignIn() {
           icons: [`${window.location.origin}/icon.png`],
         },
       });
+
+      // EthereumProvider restores its last WalletConnect session from local
+      // storage. If the user disconnected from the wallet app, that restored
+      // session can still contain the old account and make enable() jump
+      // straight to SIWE signing. Always start this explicit login action with
+      // a fresh pairing so the wallet picker/QR flow reflects the current peer.
+      if (provider.session) {
+        await provider.disconnect().catch(() => undefined);
+      }
+
       // enable() is WalletConnect's complete EIP-1193 connection flow: it
       // opens AppKit's wallet picker, waits for the selected wallet or QR
       // approval, and then requests the wallet accounts.
