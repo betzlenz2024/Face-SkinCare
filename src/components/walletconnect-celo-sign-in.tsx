@@ -1,10 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
-import Image from "next/image";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Wallet } from "lucide-react";
-import { toDataURL } from "qrcode";
 import { createClient } from "@/lib/supabase/client";
 import { useLanguage } from "@/components/language-provider";
 import { localized } from "@/lib/language";
@@ -29,13 +27,6 @@ export function WalletConnectCeloSignIn() {
   const [loading, setLoading] = useState(false);
   const [status, setStatus] = useState<"connecting" | "signing" | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [connectionUri, setConnectionUri] = useState<string | null>(null);
-  const [qrImage, setQrImage] = useState<string | null>(null);
-  const [qrError, setQrError] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const activeProvider = useRef<WalletConnectProvider | null>(null);
-  const pairingUriRef = useRef<string | null>(null);
-  const cancelledRef = useRef(false);
 
   async function onConnect() {
     setErrorMessage(null);
@@ -50,25 +41,20 @@ export function WalletConnectCeloSignIn() {
       return;
     }
 
-    cancelledRef.current = false;
-    pairingUriRef.current = null;
-    setConnectionUri(null);
-    setQrImage(null);
-    setQrError(false);
-    setCopied(false);
     setLoading(true);
     setStatus("connecting");
 
     let provider: WalletConnectProvider | null = null;
-    let onDisplayUri: ((uri: string) => void) | null = null;
     try {
       const { EthereumProvider } = await import("@walletconnect/ethereum-provider");
       provider = await EthereumProvider.init({
         projectId,
         chains: [CELO_CHAIN_ID],
         optionalChains: [CELO_CHAIN_ID],
-        // The QR is rendered in this component from WalletConnect's display_uri event.
-        showQrModal: false,
+        // Reown AppKit provides one cohesive wallet picker with recommended wallet
+        // providers and the WalletConnect QR fallback. The package is installed as
+        // a direct dependency so the Ethereum provider can open this modal.
+        showQrModal: true,
         rpcMap: { [CELO_CHAIN_ID]: CELO_RPC_URL },
         metadata: {
           name: "SkinSight AI by Bebet",
@@ -77,34 +63,10 @@ export function WalletConnectCeloSignIn() {
           icons: [`${window.location.origin}/icon.png`],
         },
       });
-      activeProvider.current = provider;
-
-      onDisplayUri = (uri: string) => {
-        pairingUriRef.current = uri;
-        setConnectionUri(uri);
-        setQrImage(null);
-        setQrError(false);
-        void toDataURL(uri, {
-          width: 256,
-          margin: 2,
-          errorCorrectionLevel: "M",
-          color: { dark: "#111827", light: "#ffffff" },
-        }).then((dataUrl) => {
-          if (pairingUriRef.current === uri) setQrImage(dataUrl);
-        }).catch(() => {
-          if (pairingUriRef.current === uri) setQrError(true);
-        });
-      };
-      provider.on("display_uri", onDisplayUri);
-
       // enable() is WalletConnect's complete EIP-1193 connection flow: it
-      // waits for the QR approval and then requests the wallet accounts. This
-      // avoids leaving the page waiting after the pairing has been approved.
+      // opens AppKit's wallet picker, waits for the selected wallet or QR
+      // approval, and then requests the wallet accounts.
       const accounts = await provider.enable();
-      if (onDisplayUri) provider.removeListener("display_uri", onDisplayUri);
-      pairingUriRef.current = null;
-      setConnectionUri(null);
-      setQrImage(null);
 
       const chain = await provider.request({ method: "eth_chainId" });
       const chainId = typeof chain === "string" ? Number.parseInt(chain, chain.startsWith("0x") ? 16 : 10) : Number(chain);
@@ -147,46 +109,19 @@ export function WalletConnectCeloSignIn() {
       router.replace("/dashboard");
       router.refresh();
     } catch (error) {
-      if (!cancelledRef.current) {
-        if (errorCode(error) === 4001) {
-          setErrorMessage(t("Wallet request was cancelled.", "Kinansela ang kahilingan sa wallet."));
-        } else if (error instanceof Error && (error.message.startsWith("Connect to Celo") || error.message.startsWith("Kumonekta sa Celo"))) {
-          setErrorMessage(error.message);
-        } else if (error instanceof Error && (error.message.startsWith("Your account profile") || error.message.startsWith("Hindi naihanda"))) {
-          setErrorMessage(error.message);
-        } else {
-          setErrorMessage(t("Could not connect or sign in. Check your WalletConnect project settings and Supabase Web3 Wallet provider, then try again.", "Hindi nakonekta o nakapag-sign in. Suriin ang WalletConnect project settings at Supabase Web3 Wallet provider, saka subukan muli."));
-        }
+      if (errorCode(error) === 4001) {
+        setErrorMessage(t("Wallet request was cancelled.", "Kinansela ang kahilingan sa wallet."));
+      } else if (error instanceof Error && (error.message.startsWith("Connect to Celo") || error.message.startsWith("Kumonekta sa Celo"))) {
+        setErrorMessage(error.message);
+      } else if (error instanceof Error && (error.message.startsWith("Your account profile") || error.message.startsWith("Hindi naihanda"))) {
+        setErrorMessage(error.message);
+      } else {
+        setErrorMessage(t("Could not connect or sign in. Check your WalletConnect project settings and Supabase Web3 Wallet provider, then try again.", "Hindi nakonekta o nakapag-sign in. Suriin ang WalletConnect project settings at Supabase Web3 Wallet provider, saka subukan muli."));
       }
-      if (provider && onDisplayUri) provider.removeListener("display_uri", onDisplayUri);
-      pairingUriRef.current = null;
-      setConnectionUri(null);
-      setQrImage(null);
       if (provider) await provider.disconnect().catch(() => undefined);
     } finally {
-      activeProvider.current = null;
       setLoading(false);
       setStatus(null);
-    }
-  }
-
-  async function cancelConnection() {
-    cancelledRef.current = true;
-    pairingUriRef.current = null;
-    setConnectionUri(null);
-    setQrImage(null);
-    const provider = activeProvider.current;
-    if (provider) await provider.disconnect().catch(() => undefined);
-    setStatus(null);
-  }
-
-  async function copyUri() {
-    if (!connectionUri) return;
-    try {
-      await navigator.clipboard.writeText(connectionUri);
-      setCopied(true);
-    } catch {
-      setCopied(false);
     }
   }
 
@@ -216,35 +151,6 @@ export function WalletConnectCeloSignIn() {
       <p className="text-center text-xs text-muted-foreground">
         {t("Celo Mainnet · Chain ID 42220 · No transaction is sent", "Celo Mainnet · Chain ID 42220 · Walang transaksyong ipapadala")}
       </p>
-
-      {connectionUri && (
-        <div role="dialog" aria-modal="true" aria-labelledby="walletconnect-dialog-title" className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4">
-          <div className="w-full max-w-sm space-y-4 rounded-2xl border bg-background p-5 shadow-xl">
-            <div className="space-y-1 text-center">
-              <h2 id="walletconnect-dialog-title" className="text-lg font-semibold">{t("Connect your wallet", "Ikonekta ang iyong wallet")}</h2>
-              <p className="text-sm text-muted-foreground">{t("Scan this QR code with your wallet app, or copy the connection URI.", "I-scan ang QR code gamit ang wallet app o kopyahin ang connection URI.")}</p>
-            </div>
-            <div className="mx-auto flex min-h-64 w-64 items-center justify-center rounded-xl bg-white p-2">
-              {qrImage ? (
-                <Image src={qrImage} alt={t("WalletConnect pairing QR code", "WalletConnect pairing QR code")} width={256} height={256} unoptimized className="h-60 w-60" />
-              ) : qrError ? (
-                <p className="px-4 text-center text-sm text-gray-700">{t("QR display failed. Copy the URI below into your wallet app.", "Hindi naipakita ang QR. Kopyahin ang URI sa ibaba papunta sa wallet app.")}</p>
-              ) : (
-                <p className="text-sm text-gray-600">{t("Preparing QR code…", "Inihahanda ang QR code…")}</p>
-              )}
-            </div>
-            <div className="space-y-2">
-              <code className="block max-h-20 overflow-auto break-all rounded-lg bg-muted p-2 text-xs">{connectionUri}</code>
-              <Button type="button" variant="outline" className="w-full" onClick={copyUri}>
-                {copied ? t("URI copied", "Nakopya ang URI") : t("Copy connection URI", "Kopyahin ang connection URI")}
-              </Button>
-            </div>
-            <Button type="button" variant="ghost" className="w-full" onClick={() => void cancelConnection()}>
-              {t("Cancel", "Kanselahin")}
-            </Button>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
