@@ -40,6 +40,7 @@ export default function ScanPage() {
   const [captured, setCaptured] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<string | null>(null);
+  const [streamNote, setStreamNote] = useState<string | null>(null);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -71,6 +72,19 @@ export default function ScanPage() {
         audio: false,
       });
       streamRef.current = stream;
+
+      const settings = stream.getVideoTracks()[0]?.getSettings();
+      const shortestSide = Math.min(settings?.width ?? 0, settings?.height ?? 0);
+      setStreamNote(
+        shortestSide && shortestSide < 480
+          ? localized(
+              language,
+              `Your camera is sending a low-resolution picture (${shortestSide}px). Fine details like pores may be missed — try a different device or camera for a sharper scan.`,
+              `Mababa ang resolution ng larawang ipinapadala ng kamera mo (${shortestSide}px). Baka hindi makita ang maliliit na detalye gaya ng pores — subukan sa ibang device o kamera para sa mas malinaw na scan.`,
+            )
+          : null,
+      );
+
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
         await videoRef.current.play().catch(() => {});
@@ -84,18 +98,35 @@ export default function ScanPage() {
     }
   }
 
+  /**
+   * Kinuha mula sa hilaw na video frame — walang filter, walang smoothing, walang
+   * pagbabago sa kulay. Ang tanging pagbabago ay laki (downscale) at salamin
+   * (para tugma sa preview) — wala itong epekto sa kondisyon ng balat.
+   */
   function captureFrame(): string | null {
     const video = videoRef.current;
     if (!video || !video.videoWidth) return null;
-    const max = 640;
+    const max = 720;
     const scale = Math.min(1, max / Math.max(video.videoWidth, video.videoHeight));
     const canvas = document.createElement("canvas");
     canvas.width = Math.round(video.videoWidth * scale);
     canvas.height = Math.round(video.videoHeight * scale);
     const ctx = canvas.getContext("2d");
     if (!ctx) return null;
+
+    // Tahasang "none" para hindi ito maipasok nang hindi sinasadya sa hinaharap.
+    ctx.filter = "none";
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+
+    // Naka-mirror ang preview, kaya naka-mirror din ang kuha — ang nakikita
+    // ng gumagamit ang siyang sinusuri.
+    ctx.translate(canvas.width, 0);
+    ctx.scale(-1, 1);
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL("image/jpeg", 0.72);
+
+    // 0.9 para hindi madurog ng JPEG ang pores at texture.
+    return canvas.toDataURL("image/jpeg", 0.9);
   }
 
   async function analyze() {
@@ -196,6 +227,12 @@ export default function ScanPage() {
             muted
             className="h-full w-full scale-x-[-1] object-cover"
           />
+
+          {streamNote && (phase === "preview" || phase === "scanning") && (
+            <p className="absolute inset-x-0 top-0 bg-amber-400/95 px-3 py-1.5 text-center text-xs font-medium text-amber-950">
+              {streamNote}
+            </p>
+          )}
 
           {/* Face guide */}
           {(phase === "preview" || phase === "scanning") && (

@@ -383,6 +383,7 @@ the same UI without another migration.
 | User gets no approved/declined push | Kailangan may subscription ang user — ang **Turn on notifications** sa app ang gumagawa niyon. |
 | "The proof could not be uploaded" / "Payment storage is not set up yet" | Run `supabase/migrations/0011_payment_proofs_bucket.sql`, then refresh `/buy`. |
 | "The upload was blocked. Please sign out, sign in again" | Expired session, or the `proofs_upload_own` policy is missing — run `0011`. |
+| Scan misses pores / fine texture | Check the amber banner over the camera preview — it appears when the stream is under 480px. Use a rear camera or a brighter room. The pipeline applies no filters; capture is at 720px, JPEG q0.9. |
 | Ingredient shows a letter tile instead of a photo | Run `npm run art:ingredients`. Until images exist the fallback tile is expected. |
 | `art:ingredients` says "Hindi mabasa ang ingredient_media" | Run migration `0017` first. |
 | Ingredient image missing but the script reported `ok` | The slug in `scripts/ingredient-catalog.json` does not match `ingredientSlug()`. Check `src/lib/ingredient-slug.ts`. |
