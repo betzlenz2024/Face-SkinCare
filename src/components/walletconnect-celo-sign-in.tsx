@@ -31,7 +31,7 @@ export function WalletConnectCeloSignIn() {
   async function onConnect() {
     setErrorMessage(null);
     if (!ageConfirmed) {
-      setErrorMessage(t("Please confirm that you are at least 18 years old.", "Kumpirmahing 18 taong gulang ka pataas."));
+      setErrorMessage(t("Please confirm that you are at least 18 years old.", "Kumpirmahin na 18 pataas ka."));
       return;
     }
 
@@ -83,7 +83,7 @@ export function WalletConnectCeloSignIn() {
       const chain = await provider.request({ method: "eth_chainId" });
       const chainId = typeof chain === "string" ? Number.parseInt(chain, chain.startsWith("0x") ? 16 : 10) : Number(chain);
       if (chainId !== CELO_CHAIN_ID) {
-        throw new Error(t("Connect to Celo Mainnet (chain ID 42220) in your wallet and try again.", "Kumonekta sa Celo Mainnet (chain ID 42220) sa wallet at subukan muli."));
+        throw new Error(t("Connect to Celo Mainnet (chain ID 42220) in your wallet and try again.", "Kumonekta sa Celo Mainnet (chain ID 42220) sa wallet tapos subukan ulit."));
       }
       if (!Array.isArray(accounts) || typeof accounts[0] !== "string") {
         throw new Error("WalletConnect did not return a wallet account.");
@@ -121,7 +121,7 @@ export function WalletConnectCeloSignIn() {
       const { error: profileError } = await supabase.rpc("confirm_wallet_age");
       if (profileError) {
         await supabase.auth.signOut();
-        throw new Error(t("Your account profile could not be prepared. Apply the latest Supabase migration and try again.", "Hindi naihanda ang profile ng account. Ilapat ang pinakabagong Supabase migration at subukan muli."));
+        throw new Error(t("Your account profile could not be prepared. Apply the latest Supabase migration and try again.", "Hindi na-set up ang profile. I-run ang pinakabagong Supabase migration tapos subukan ulit."));
       }
 
       router.replace("/dashboard");
@@ -132,15 +132,15 @@ export function WalletConnectCeloSignIn() {
         message: error instanceof Error ? error.message : String(error),
       });
       if (errorCode(error) === 4001) {
-        setErrorMessage(t("Wallet request was cancelled.", "Kinansela ang kahilingan sa wallet."));
+        setErrorMessage(t("Wallet request was cancelled.", "Kinansela mo ang request sa wallet."));
       } else if (error instanceof Error && (error.message.startsWith("Connect to Celo") || error.message.startsWith("Kumonekta sa Celo"))) {
         setErrorMessage(error.message);
       } else if (error instanceof Error && (error.message.startsWith("Your account profile") || error.message.startsWith("Hindi naihanda"))) {
         setErrorMessage(error.message);
       } else if (stage === "signing") {
-        setErrorMessage(t("The wallet approved the message, but Supabase could not create the sign-in session. Please try again or contact support.", "Inaprubahan ng wallet ang mensahe, pero hindi nakagawa ang Supabase ng sign-in session. Subukan muli o makipag-ugnayan sa support."));
+        setErrorMessage(t("The wallet approved the message, but Supabase could not create the sign-in session. Please try again or contact support.", "Inaprubahan ng wallet ang message, pero hindi nakagawa ng sign-in session ang Supabase. Subukan ulit o i-message ang support."));
       } else {
-        setErrorMessage(t("Could not connect or sign in. Check your WalletConnect project settings and Supabase Web3 Wallet provider, then try again.", "Hindi nakonekta o nakapag-sign in. Suriin ang WalletConnect project settings at Supabase Web3 Wallet provider, saka subukan muli."));
+        setErrorMessage(t("Could not connect or sign in. Check your WalletConnect project settings and Supabase Web3 Wallet provider, then try again.", "Hindi nakonekta o nakapag-sign in. Check ang WalletConnect project settings at Supabase Web3 Wallet provider, tapos subukan ulit."));
       }
       if (provider) await provider.disconnect().catch(() => undefined);
     } finally {
@@ -173,7 +173,7 @@ export function WalletConnectCeloSignIn() {
             : t("Login using WalletConnect", "Mag-login gamit ang WalletConnect")}
       </Button>
       <p className="text-center text-xs text-muted-foreground">
-        {t("Celo Mainnet · Chain ID 42220 · No transaction is sent", "Celo Mainnet · Chain ID 42220 · Walang transaksyong ipapadala")}
+        {t("Celo Mainnet · Chain ID 42220 · No transaction is sent", "Celo Mainnet · Chain ID 42220 · Walang transaction na ipapadala")}
       </p>
     </div>
   );

@@ -13,6 +13,11 @@ const BANNED = [
   "katulong na ai", "napapanahong", "makipag-ugnayan", "paumanhin", "nakabuo",
   "diyagnosis", "balido", "mungkahi", "pagkapribado", "kaolang", "katuyuan",
   "butas ng balat", "alalahanin", "karanasan",
+  // Nadagdag matapos mahuli sa t() wrapper ng auth screens.
+  "lihim", "wastong", "wasto", "maligayang", "ipagpatuloy", "paglalakbay",
+  "tiyakin", "tiyaking", "magagamit", "subukang muli", "adres",
+  "hustong gulang", "pag-verify", "masuri", "inilagay", "hihigit",
+  "salungguhit", "kahilingan", "bababa sa", "pagpapatuloy",
 ];
 
 const ROOT = path.join(process.cwd(), "src");
@@ -43,6 +48,15 @@ function check(file) {
     }
     if (ts.isPropertyAssignment(node) && ts.isIdentifier(node.name) && node.name.text === "fil") {
       report(node.initializer);
+    }
+    // t("English", "Filipino") — parehong wrapper, madaling makalimutan.
+    if (
+      ts.isCallExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      node.expression.text === "t" &&
+      node.arguments.length === 2
+    ) {
+      report(node.arguments[1]);
     }
     ts.forEachChild(node, visit);
   };
