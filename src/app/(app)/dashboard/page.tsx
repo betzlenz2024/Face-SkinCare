@@ -8,6 +8,7 @@ import {
   Sparkles,
   Sun,
   Ticket,
+  Wallet,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { Button } from "@/components/ui/button";
@@ -20,6 +21,7 @@ import type { SkinReportData } from "@/lib/types";
 import { getLanguage } from "@/lib/language-server";
 import { localized } from "@/lib/language";
 import { characteristicLabel } from "@/lib/skin-terms";
+import { CreditsWelcomeNotice } from "@/components/credits-welcome-notice";
 
 export default async function DashboardPage() {
   const language = await getLanguage();
@@ -30,9 +32,24 @@ export default async function DashboardPage() {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("full_name, username, is_admin")
+    .select("full_name, username, is_admin, scan_credits, credits_welcome_seen")
     .eq("id", user!.id)
     .maybeSingle();
+
+  const { data: trialCredit } = await supabase
+    .from("credit_ledger")
+    .select("delta")
+    .eq("reason", "trial")
+    .eq("delta", 2)
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+
+  let showCreditsWelcome = false;
+  if (trialCredit && profile && !profile.credits_welcome_seen) {
+    const { data: marked } = await supabase.rpc("mark_credits_welcome_seen");
+    showCreditsWelcome = marked === true;
+  }
 
   // Ang RLS ay nagpapakita ng lahat ng order sa admin, kaya siya lang ang
   // makakakuha ng totoong bilang dito.
@@ -136,11 +153,13 @@ export default async function DashboardPage() {
         </Card>
       )}
 
+      {showCreditsWelcome && <CreditsWelcomeNotice />}
+
       {totalSteps > 0 && (
         <RoutineStreakCard logDates={routineDates} totalSteps={totalSteps} today={today} />
       )}
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card className="flex items-center gap-4">
           <span className="grid h-11 w-11 place-items-center rounded-2xl bg-secondary/30 text-primary">
             <CalendarClock className="h-5 w-5" />
@@ -159,6 +178,17 @@ export default async function DashboardPage() {
           <div>
             <p className="text-xs text-muted-foreground">{localized(language, "Total scans", "Kabuuang bilang ng mga kuha")}</p>
             <p className="font-display text-lg font-semibold">{scanCount ?? 0}</p>
+          </div>
+        </Card>
+        <Card className="flex items-center gap-4 border-primary/30 bg-primary/5">
+          <span className="grid h-11 w-11 place-items-center rounded-2xl bg-primary/15 text-primary">
+            <Wallet className="h-5 w-5" />
+          </span>
+          <div>
+            <p className="text-xs text-muted-foreground">{localized(language, "Credit balance", "Balanse ng credit")}</p>
+            <p className="font-display text-lg font-semibold">
+              {profile?.scan_credits ?? 0} {localized(language, "credits", "credit")}
+            </p>
           </div>
         </Card>
         <Card className="flex items-center gap-4">
