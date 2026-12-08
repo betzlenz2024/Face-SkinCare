@@ -177,7 +177,14 @@ export default async function AnalysisPage({
             {recommendations.map((recommendation, index) => (
               <details key={`${recommendation.ingredient}-${index}`} className="group rounded-2xl border border-border bg-card px-4 py-3 shadow-sm">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 [&::-webkit-details-marker]:hidden">
-                  <span className="font-semibold capitalize">{recommendation.ingredient}</span>
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className="truncate font-semibold capitalize">{recommendation.ingredient}</span>
+                    {recommendation.for && (
+                      <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                        {characteristicLabel(recommendation.for, language)}
+                      </span>
+                    )}
+                  </span>
                   <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
                 </summary>
                 <p className="mt-3 border-t border-border pt-3 text-sm leading-relaxed text-muted-foreground">{recommendation.why}</p>

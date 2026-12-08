@@ -7,6 +7,7 @@ import { RoutineTabs } from "@/components/routine-tabs";
 import type { SkinReportData } from "@/lib/types";
 import { getLanguage } from "@/lib/language-server";
 import { localized } from "@/lib/language";
+import { characteristicLabel } from "@/lib/skin-terms";
 import { addDays, appDateString } from "@/lib/routine";
 import { toggleRoutineStep } from "./actions";
 
@@ -81,7 +82,14 @@ export default async function RoutinePage() {
             {recommendations.map((recommendation, index) => (
               <details key={`${recommendation.ingredient}-${index}`} className="group rounded-2xl border border-border bg-card px-4 py-3 shadow-sm">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-semibold capitalize focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 [&::-webkit-details-marker]:hidden">
-                  <span>{recommendation.ingredient}</span>
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className="truncate">{recommendation.ingredient}</span>
+                    {recommendation.for && (
+                      <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs font-normal text-muted-foreground">
+                        {characteristicLabel(recommendation.for, language)}
+                      </span>
+                    )}
+                  </span>
                   <span className="text-xs font-normal text-muted-foreground group-open:hidden">{localized(language, "Select for explanation", "Pindutin para sa paliwanag")}</span>
                   <span className="hidden text-xs font-normal text-muted-foreground group-open:inline">{localized(language, "Hide explanation", "Itago ang paliwanag")}</span>
                 </summary>
