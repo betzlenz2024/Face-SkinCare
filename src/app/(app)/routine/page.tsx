@@ -11,7 +11,7 @@ import { characteristicLabel } from "@/lib/skin-terms";
 import { IngredientArt } from "@/components/ingredient-art";
 import { ingredientSlug } from "@/lib/ingredient-slug";
 import { loadIngredientArt } from "@/lib/ingredient-art";
-import { addDays, appDateString, normalizeRoutine, routineStepLabel } from "@/lib/routine";
+import { addDays, appDateString, normalizeRoutine } from "@/lib/routine";
 import { toggleRoutineStep } from "./actions";
 
 export default async function RoutinePage() {
