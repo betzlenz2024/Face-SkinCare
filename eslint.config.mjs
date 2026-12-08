@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Kinopya lang mula node_modules ng scripts/copy-mediapipe-wasm.mjs.
+    "public/mediapipe/**",
   ]),
 ]);
 

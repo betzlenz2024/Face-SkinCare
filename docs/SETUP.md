@@ -367,6 +367,40 @@ The table already has `source`, `product_name`, `buy_url`, and `price_php`
 columns for a future curated catalogue of real products — that flow can reuse
 the same UI without another migration.
 
+## 11. Face check sa scan (kusang-loob)
+
+Bago kumuha ng larawan, sinusuri ng app kung **sinunod talaga ang instruksyon**:
+kung "pakaliwa" ang sinabi, kailangang nakapihit pakaliwa, at kailangang steady
+nang 600ms. Hindi na tinatanggap ang maling anggulo.
+
+Tumatakbo lahat sa browser gamit ang MediaPipe FaceLandmarker — walang frame na
+umaalis para sa detection.
+
+| Asset | Saan | Laki |
+|---|---|---|
+| `face_landmarker.task` | `public/models/` (naka-commit) | 3.6 MB |
+| Vision WASM | `public/mediapipe/wasm/` (hinango sa `node_modules`) | 30 MB |
+
+Ang WASM ay **hindi naka-commit**. Kinokopya ito ng
+`scripts/copy-mediapipe-wasm.mjs` sa `predev` at `prebuild`, kaya tugma lagi ang
+JS at WASM na bersyon. Kung may bagong clone, `npm install` lang ang kailangan.
+
+### Fallback
+
+Kung mabigo ang pag-load (lumang device, walang WebGL, mahinang data) sa loob ng
+25 segundo, babalik ang scan sa dating timer mode at may amber na paalala. Hindi
+kailanman magiging blangko ang `/scan`.
+
+### Pag-calibrate ng direksyon
+
+Ang convention ay `yaw > 0 = pakaliwa ng gumagamit`. Kung baliktad sa totoong
+device, isang linya lang ang babaguhin sa `poseFromLandmarks()`
+(`src/lib/face-pose.ts`): gawing `midX - nose.x` ang numerator.
+
+Bago magsimula ang limang anggulo, kumukuha ang app ng **baseline** sa front
+step. Delta mula doon ang lahat ng threshold, kaya hindi apektado ng hugis ng
+mukha o ng tilt ng phone.
+
 ## Troubleshooting
 
 | Symptom | Fix |
@@ -383,6 +417,9 @@ the same UI without another migration.
 | User gets no approved/declined push | Kailangan may subscription ang user — ang **Turn on notifications** sa app ang gumagawa niyon. |
 | "The proof could not be uploaded" / "Payment storage is not set up yet" | Run `supabase/migrations/0011_payment_proofs_bucket.sql`, then refresh `/buy`. |
 | "The upload was blocked. Please sign out, sign in again" | Expired session, or the `proofs_upload_own` policy is missing — run `0011`. |
+| Scan keeps saying "Turn a little more to your left" kahit nakapihit na | Baliktad ang sign convention sa device — tingnan ang *Pag-calibrate ng direksyon* sa itaas. |
+| "Face check is unavailable on this device" | Bumalik sa timer mode. Karaniwang dahilan: napakabagal ng data, o walang WebGL. |
+| Hindi natapos ang scan, kulang ang anggulo | 15 segundo kada anggulo ang palugit. Lumipat sa mas maliwanag na lugar. |
 | Scan misses pores / fine texture | Check the amber banner over the camera preview — it appears when the stream is under 480px. Use a rear camera or a brighter room. The pipeline applies no filters; capture is at 720px, JPEG q0.9. |
 | Ingredient shows a letter tile instead of a photo | Run `npm run art:ingredients`. Until images exist the fallback tile is expected. |
 | `art:ingredients` says "Hindi mabasa ang ingredient_media" | Run migration `0017` first. |
