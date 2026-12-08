@@ -22,16 +22,16 @@ type NavItem = {
 };
 
 const items: NavItem[] = [
-  { href: "/dashboard", en: "Dashboard", fil: "Pangunahing Pahina", icon: LayoutDashboard },
-  { href: "/scan", en: "Face scan", fil: "Kunan ng Larawan ang Mukha", icon: ScanFace },
-  { href: "/analysis", en: "Skin analysis", fil: "Pagsusuri sa Balat", icon: Sparkles },
-  { href: "/routine", en: "Skincare routine", fil: "Rutin sa Pangangalaga ng Balat", icon: Sun },
-  { href: "/assistant", en: "AI assistant", fil: "Katulong na AI", icon: MessageCircle },
-  { href: "/progress", en: "Skin progress", fil: "Pagbabago ng Balat", icon: LineChart },
-  { href: "/buy", en: "Buy credits", fil: "Bumili ng Credits", icon: Wallet },
-  { href: "/redeem", en: "Redeem code", fil: "Mag-redeem ng Code", icon: Ticket },
-  { href: "/profile", en: "My profile", fil: "Aking Impormasyon", icon: User },
-  { href: "/settings", en: "Settings", fil: "Mga Setting", icon: Settings },
+  { href: "/dashboard", en: "Dashboard", fil: "Home", icon: LayoutDashboard },
+  { href: "/scan", en: "Face scan", fil: "I-scan ang mukha", icon: ScanFace },
+  { href: "/analysis", en: "Skin analysis", fil: "Analysis ng balat", icon: Sparkles },
+  { href: "/routine", en: "Skincare routine", fil: "Routine sa balat", icon: Sun },
+  { href: "/assistant", en: "AI assistant", fil: "AI assistant", icon: MessageCircle },
+  { href: "/progress", en: "Skin progress", fil: "Progress ng balat", icon: LineChart },
+  { href: "/buy", en: "Buy credits", fil: "Bumili ng credits", icon: Wallet },
+  { href: "/redeem", en: "Redeem code", fil: "I-redeem ang code", icon: Ticket },
+  { href: "/profile", en: "My profile", fil: "Profile ko", icon: User },
+  { href: "/settings", en: "Settings", fil: "Settings", icon: Settings },
 ];
 
 type AppNavProps = { variant?: "sidebar" | "mobile-menu" };
@@ -106,8 +106,8 @@ export function AppNav({ variant = "sidebar" }: AppNavProps) {
       ? items
       : [
           ...items,
-          { href: "/admin/orders", en: "Orders", fil: "Mga Order", icon: ClipboardList, badge: pendingOrders },
-          { href: "/admin/vouchers", en: "Vouchers", fil: "Mga Voucher", icon: Ticket },
+          { href: "/admin/orders", en: "Orders", fil: "Mga order", icon: ClipboardList, badge: pendingOrders },
+          { href: "/admin/vouchers", en: "Vouchers", fil: "Mga voucher", icon: Ticket },
         ];
 
   const links = visibleItems.map((item) => {
@@ -139,17 +139,17 @@ export function AppNav({ variant = "sidebar" }: AppNavProps) {
         <button
           ref={triggerRef}
           type="button"
-          aria-label={menuOpen ? localized(language, "Close page menu", "Isara ang talaan ng mga pahina") : localized(language, "Open page menu", "Buksan ang talaan ng mga pahina")}
+          aria-label={menuOpen ? localized(language, "Close page menu", "Isara ang menu") : localized(language, "Open page menu", "Buksan ang menu")}
           aria-expanded={menuOpen}
           aria-controls="mobile-page-menu"
           onClick={() => setMenuOpen((open) => !open)}
           className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-border bg-card px-3 text-sm font-medium text-foreground shadow-sm transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {menuOpen ? <X className="h-4 w-4" aria-hidden="true" /> : <Menu className="h-4 w-4" aria-hidden="true" />}
-          <span>{localized(language, "Pages", "Mga Pahina")}</span>
+          <span>{localized(language, "Pages", "Menu")}</span>
         </button>
         {menuOpen && (
-          <nav id="mobile-page-menu" aria-label={localized(language, "Pages", "Mga pahina")} className="absolute right-0 top-full z-50 mt-2 max-h-[calc(100dvh-5rem)] w-[min(20rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-border bg-card p-2 shadow-xl">
+          <nav id="mobile-page-menu" aria-label={localized(language, "Pages", "Mga page")} className="absolute right-0 top-full z-50 mt-2 max-h-[calc(100dvh-5rem)] w-[min(20rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-border bg-card p-2 shadow-xl">
             <div className="flex flex-col gap-1">{links}</div>
             <div className="mt-2 border-t border-border pt-2"><LanguageSelector compact /></div>
           </nav>
@@ -160,7 +160,7 @@ export function AppNav({ variant = "sidebar" }: AppNavProps) {
 
   return (
     <>
-      <nav className="mt-6 flex flex-col gap-1" aria-label={localized(language, "Main navigation", "Pangunahing nabigasyon")}>{links}</nav>
+      <nav className="mt-6 flex flex-col gap-1" aria-label={localized(language, "Main navigation", "Main navigation")}>{links}</nav>
       <div className="mt-4"><LanguageSelector compact /></div>
     </>
   );

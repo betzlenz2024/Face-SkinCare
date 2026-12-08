@@ -49,7 +49,7 @@ export function PushTestButton() {
       setResult(body);
 
       if (!response.ok) {
-        setMessage(body.error ?? localized(language, "The test failed.", "Nabigo ang test."));
+        setMessage(body.error ?? localized(language, "The test failed.", "Hindi natuloy ang test."));
       } else if (!body.pushConfigured) {
         setMessage(localized(language, "The VAPID keys are missing on the server.", "Kulang ang VAPID keys sa server."));
       } else if (!body.subscriptions) {
@@ -67,12 +67,12 @@ export function PushTestButton() {
           localized(
             language,
             "Nothing was delivered. Turn alerts off and on again, then retry.",
-            "Walang naipadala. I-off at i-on muli ang alerts, tapos subukan ulit.",
+            "Walang naipadala. I-off at i-on ulit ang alerts, tapos subukan ulit.",
           ),
         );
       }
     } catch {
-      setMessage(localized(language, "The request failed. Check your connection.", "Nabigo ang request. Tingnan ang koneksyon."));
+      setMessage(localized(language, "The request failed. Check your connection.", "Hindi natuloy ang request. Tingnan ang connection."));
     } finally {
       setBusy(false);
     }

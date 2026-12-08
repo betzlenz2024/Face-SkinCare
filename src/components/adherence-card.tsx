@@ -22,9 +22,9 @@ export function AdherenceCard({ logs, expectedSteps, today }: { logs: { log_date
     <Card>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="font-display text-xl font-semibold">{localized(language, "Routine adherence", "Pagsunod sa rutin")}</h2>
+          <h2 className="font-display text-xl font-semibold">{localized(language, "Routine adherence", "Pagsunod sa routine")}</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            {localized(language, "How much of your routine you completed in the last 7 days.", "Gaano karami sa rutin mo ang natapos sa nakalipas na 7 araw.")}
+            {localized(language, "How much of your routine you completed in the last 7 days.", "Ilan sa routine mo ang natapos sa nakaraang 7 araw.")}
           </p>
         </div>
         <div className="text-right">
@@ -47,7 +47,7 @@ export function AdherenceCard({ logs, expectedSteps, today }: { logs: { log_date
             )}
       </p>
 
-      <div className="mt-5 grid max-w-sm grid-cols-7 gap-1.5" role="img" aria-label={localized(language, "Last 28 days of routine check-ins", "Huling 28 araw ng check-in sa rutin")}>
+      <div className="mt-5 grid max-w-sm grid-cols-7 gap-1.5" role="img" aria-label={localized(language, "Last 28 days of routine check-ins", "Huling 28 araw ng check-in sa routine")}>
         {summary.days.map((day: AdherenceDay) => (
           <div
             key={day.date}
@@ -58,7 +58,7 @@ export function AdherenceCard({ logs, expectedSteps, today }: { logs: { log_date
       </div>
 
       <p className="mt-3 text-xs text-muted-foreground">
-        {localized(language, "Each square is one day, oldest first. Darker means more steps completed.", "Bawat kahon ay isang araw, pinakaluma muna. Mas madilim, mas maraming natapos na hakbang.")}
+        {localized(language, "Each square is one day, oldest first. Darker means more steps completed.", "Bawat kahon ay isang araw, pinakaluma muna. Mas madilim, mas maraming natapos na step.")}
       </p>
     </Card>
   );

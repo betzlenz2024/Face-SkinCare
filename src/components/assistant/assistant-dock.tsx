@@ -65,13 +65,13 @@ export function AssistantDock({
       {open && (
         <div
           role="dialog"
-          aria-label={localized(language, "AI assistant", "Katulong na AI")}
+          aria-label={localized(language, "AI assistant", "AI assistant")}
           className="fixed inset-x-3 bottom-20 z-50 flex max-h-[70vh] flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl sm:inset-x-auto sm:right-4 sm:w-[24rem]"
         >
           <div className="flex items-center gap-2 border-b border-border px-4 py-3">
             <Sparkles className="h-4 w-4 text-primary" aria-hidden="true" />
             <p className="text-sm font-semibold">
-              {localized(language, "AI assistant", "Katulong na AI")}
+              {localized(language, "AI assistant", "AI assistant")}
             </p>
             {quota && (
               <span
@@ -95,7 +95,7 @@ export function AssistantDock({
             <button
               type="button"
               onClick={() => setOpen(false)}
-              aria-label={localized(language, "Close assistant", "Isara ang katulong")}
+              aria-label={localized(language, "Close assistant", "Isara ang assistant")}
               className="rounded-full p-1 text-muted-foreground hover:bg-muted"
             >
               <X className="h-4 w-4" aria-hidden="true" />
@@ -145,9 +145,9 @@ export function AssistantDock({
             <Input
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder={localized(language, "Ask about this result…", "Itanong tungkol sa resultang ito…")}
+              placeholder={localized(language, "Ask about this result…", "Itanong tungkol sa result na ito…")}
               disabled={loading}
-              aria-label={localized(language, "Your question", "Ang tanong mo")}
+              aria-label={localized(language, "Your question", "Tanong mo")}
             />
             <Button
               type="submit"
@@ -155,7 +155,7 @@ export function AssistantDock({
               className="h-9 w-9 shrink-0 px-0"
               loading={loading}
               disabled={!input.trim()}
-              aria-label={localized(language, "Send", "Ipadala")}
+              aria-label={localized(language, "Send", "I-send")}
             >
               <Send className="h-4 w-4" aria-hidden="true" />
             </Button>
@@ -187,14 +187,14 @@ export function AssistantDock({
         type="button"
         onClick={() => (open ? setOpen(false) : openChat())}
         aria-expanded={open}
-        aria-label={localized(language, "Ask the AI assistant", "Tanungin ang katulong na AI")}
+        aria-label={localized(language, "Ask the AI assistant", "Tanungin ang AI assistant")}
         className="fixed bottom-5 right-4 z-50 flex items-center gap-2 rounded-full bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground shadow-lg transition-transform hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
       >
         {open ? <X className="h-5 w-5" aria-hidden="true" /> : <MessageCircle className="h-5 w-5" aria-hidden="true" />}
         <span className="hidden sm:inline">
           {open
             ? localized(language, "Close", "Isara")
-            : localized(language, "Ask about my result", "Itanong ang resulta")}
+            : localized(language, "Ask about my result", "Itanong ang result")}
         </span>
       </button>
     </>

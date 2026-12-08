@@ -80,7 +80,7 @@ export function AdminOrderAlerts() {
       setStatus("on");
     } catch {
       setStatus("off");
-      setError(localized(language, "Could not turn on order alerts. Please try again.", "Hindi na-on ang mga alerto sa order. Subukan muli."));
+      setError(localized(language, "Could not turn on order alerts. Please try again.", "Hindi na-on ang order alerts. Subukan ulit."));
     }
   }
 
@@ -105,18 +105,18 @@ export function AdminOrderAlerts() {
       setStatus("off");
     } catch {
       setStatus("on");
-      setError(localized(language, "Could not turn off order alerts. Please try again.", "Hindi na-off ang mga alerto sa order. Subukan muli."));
+      setError(localized(language, "Could not turn off order alerts. Please try again.", "Hindi na-off ang order alerts. Subukan ulit."));
     }
   }
 
   if (status === "loading") {
-    return <p className="text-sm text-muted-foreground">{localized(language, "Checking alert settings…", "Sinusuri ang alerto…")}</p>;
+    return <p className="text-sm text-muted-foreground">{localized(language, "Checking alert settings…", "Sinusuri ang alert…")}</p>;
   }
 
   if (status === "unsupported") {
     return (
       <p className="text-sm text-muted-foreground">
-        {localized(language, "This browser cannot receive push alerts. Install the app first.", "Hindi makakatanggap ng push alert ang browser na ito. I-install muna ang app.")}
+        {localized(language, "This browser cannot receive push alerts. Install the app first.", "Walang push alert support ang browser na ito. I-install muna ang app.")}
       </p>
     );
   }
@@ -146,8 +146,8 @@ export function AdminOrderAlerts() {
             <Bell className="size-4" aria-hidden="true" />
           )}
           {status === "on"
-            ? localized(language, "Turn off order alerts", "I-off ang alerto sa order")
-            : localized(language, "Notify me of new orders", "Abisuhan ako ng bagong order")}
+            ? localized(language, "Turn off order alerts", "I-off ang order alerts")
+            : localized(language, "Notify me of new orders", "Abisuhan ako kapag may bagong order")}
         </Button>
         <span className="text-sm text-muted-foreground">
           {status === "on" ? localized(language, "On — you get a push for every new order", "Naka-on — may push ka sa bawat bagong order") : localized(language, "Off", "Naka-off")}

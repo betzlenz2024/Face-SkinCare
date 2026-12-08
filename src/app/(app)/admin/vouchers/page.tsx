@@ -57,7 +57,7 @@ export default function AdminVouchersPage() {
       <div>
         <h1 className="font-display text-2xl font-semibold">{localized(language, "Voucher codes", "Mga voucher code")}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          {localized(language, "Generate codes for sales outside the app. Each code can be used once.", "Gumawa ng code para sa benta sa labas ng app. Isang gamit lang ang bawat code.")}
+          {localized(language, "Generate codes for sales outside the app. Each code can be used once.", "Gumawa ng code para sa benta sa labas ng app. Isang gamit lang bawat code.")}
         </p>
       </div>
 
@@ -103,7 +103,7 @@ export default function AdminVouchersPage() {
             {localized(
               language,
               "Save these now — the list is only shown once. Codes stay valid until redeemed.",
-              "I-save mo na ngayon — isang beses lang ipinapakita ang listahan. Balido ang code hangga't hindi na-redeem.",
+              "I-save mo na ngayon — isang beses lang ipinapakita ang listahan. Valid ang code hangga't hindi na-redeem.",
             )}
           </p>
         </Card>

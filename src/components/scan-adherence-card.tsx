@@ -59,13 +59,13 @@ export function ScanAdherenceCard({
   return (
     <Card>
       <h2 className="font-display text-xl font-semibold">
-        {localized(language, "Does adherence show up on your skin?", "May kinalaman ba ang pagsunod sa balat?")}
+        {localized(language, "Does adherence show up on your skin?", "May effect ba ang pagsunod sa routine?")}
       </h2>
       <p className="mt-1 text-sm text-muted-foreground">
         {localized(
           language,
           "Compares the severity estimates from your scans against how much of your routine you completed in the week before each scan.",
-          "Inihahambing ang tindi ng pagtataya sa mga scan mo laban sa natapos mong rutin sa linggo bago ang bawat scan.",
+          "Kinukumpara ang severity ng bawat scan sa mga natapos mong routine sa linggo bago nito.",
         )}
       </p>
 
@@ -88,7 +88,7 @@ export function ScanAdherenceCard({
             {localized(
               language,
               "Keep scanning and checking in. This needs at least 4 scans taken after you started your routine.",
-              "Magpatuloy sa pag-scan at pag-check-in. Kailangan ng hindi bababa sa 4 na scan pagkatapos mong magsimula ng rutin.",
+              "Tuloy lang sa pag-scan at check-in. Kailangan ng at least 4 na scan pagkatapos mong magsimula ng routine.",
             )}
           </p>
         </div>
@@ -99,7 +99,7 @@ export function ScanAdherenceCard({
           {localized(
             language,
             "Your scans do not share any characteristic yet, so there is nothing to compare. Try scanning in similar lighting and framing.",
-            "Wala pang katangiang pareho sa mga scan mo, kaya walang maihahambing. Subukang mag-scan sa magkatulad na ilaw at anggulo.",
+            "Wala pang parehong feature sa mga scan mo, kaya walang maikumpara. Subukang mag-scan sa parehong ilaw at anggulo.",
           )}
         </p>
       )}
@@ -148,7 +148,7 @@ export function ScanAdherenceCard({
           </p>
 
           <p className="text-xs text-muted-foreground">
-            {localized(language, "Compared characteristics: ", "Pinaghambing na katangian: ")}
+            {localized(language, "Compared characteristics: ", "Pinagkumpara na feature: ")}
             {state.comparable.map((name) => characteristicLabel(name, language)).join(", ")}
           </p>
         </div>

@@ -55,7 +55,7 @@ export function RoutineTabs({ morning, evening, logs, today, onToggle }: { morni
 
   return (
     <div>
-      <div className="inline-flex rounded-full border border-border bg-muted/70 p-1" role="group" aria-label={localized(language, "Choose routine time", "Pumili ng bahagi ng rutin")}>
+      <div className="inline-flex rounded-full border border-border bg-muted/70 p-1" role="group" aria-label={localized(language, "Choose routine time", "Pumili ng part ng routine")}>
         <button type="button" aria-pressed={active === "morning"} onClick={() => setActive("morning")} className={`inline-flex min-h-10 items-center gap-2 rounded-full px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${active === "morning" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>
           <Sun className="h-4 w-4" /> {localized(language, "Morning", "Umaga")}
         </button>
@@ -86,7 +86,7 @@ export function RoutineTabs({ morning, evening, logs, today, onToggle }: { morni
             </li>
           );
         }) : (
-          <li className="text-sm text-muted-foreground">{localized(language, "No routine steps have been suggested for this time yet.", "Wala pang mungkahing hakbang para sa bahaging ito.")}</li>
+          <li className="text-sm text-muted-foreground">{localized(language, "No routine steps have been suggested for this time yet.", "Wala pang suggested na step para sa part na ito.")}</li>
         )}
       </ol>
     </div>

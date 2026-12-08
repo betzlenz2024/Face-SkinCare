@@ -112,9 +112,9 @@ export default function BuyPage() {
       console.error("proof upload failed:", uploadError);
       const reason = uploadError.message ?? "";
       if (/bucket not found/i.test(reason)) {
-        setError(localized(language, "Payment storage is not set up yet. Please contact support.", "Hindi pa naka-set up ang storage ng bayad. Kontakin ang support."));
+        setError(localized(language, "Payment storage is not set up yet. Please contact support.", "Hindi pa naka-set up ang storage para sa payments. I-message ang support."));
       } else if (/row-level security|permission denied|not authorized|invalid signature/i.test(reason)) {
-        setError(localized(language, "The upload was blocked. Please sign out, sign in again, and retry.", "Na-block ang upload. Mag-sign out, mag-sign in muli, at subukan ulit."));
+        setError(localized(language, "The upload was blocked. Please sign out, sign in again, and retry.", "Na-block ang upload. Mag-sign out, mag-sign in ulit, tapos subukan ulit."));
       } else if (/maximum allowed size|too large|exceeded/i.test(reason)) {
         setError(localized(language, "The file is too large. Maximum is 5 MB.", "Masyadong malaki ang file. Hanggang 5 MB lang."));
       } else {
@@ -134,9 +134,9 @@ export default function BuyPage() {
 
     if (orderError) {
       if (orderError.message.includes("too_many_pending")) {
-        setError(localized(language, "You already have 3 orders waiting. Please wait for those to be reviewed.", "May 3 order ka nang hinihintay. Hintayin munang ma-review iyon."));
+        setError(localized(language, "You already have 3 orders waiting. Please wait for those to be reviewed.", "May 3 pending na order ka pa. Hintayin munang ma-review iyon."));
       } else if (orderError.message.includes("duplicate key")) {
-        setError(localized(language, "That GCash reference number was already submitted.", "Naisumite na ang GCash reference number na iyon."));
+        setError(localized(language, "That GCash reference number was already submitted.", "Na-submit na ang GCash reference number na iyon."));
       } else {
         console.error("order insert failed:", orderError);
         setError(localized(language, `The order could not be sent (${orderError.message || "unknown error"}).`, `Hindi naipadala ang order (${orderError.message || "hindi alam na error"}).`));
@@ -171,7 +171,7 @@ export default function BuyPage() {
       <div>
         <h1 className="font-display text-2xl font-semibold">{localized(language, "Buy credits", "Bumili ng credits")}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          {localized(language, "One credit is one skin analysis. Credits never expire.", "Isang credit ay isang pagsusuri ng balat. Hindi nag-expire ang credit.")}
+          {localized(language, "One credit is one skin analysis. Credits never expire.", "Isang credit = isang scan ng balat. Hindi nag-e-expire ang credits.")}
         </p>
         <p className="mt-2 rounded-xl bg-primary/10 px-3 py-2 text-sm text-foreground">
           {localized(
@@ -191,7 +191,7 @@ export default function BuyPage() {
         <Card className="border-success/40 bg-success/10">
           <p className="flex items-center gap-2 text-sm font-medium">
             <Check className="size-4" aria-hidden="true" />
-            {localized(language, "Order sent. You will get your credits once the payment is verified.", "Naipadala ang order. Makukuha mo ang credit kapag na-verify ang bayad.")}
+            {localized(language, "Order sent. You will get your credits once the payment is verified.", "Na-submit ang order. Makukuha mo ang credits kapag na-verify ang bayad.")}
           </p>
         </Card>
       )}
@@ -222,7 +222,7 @@ export default function BuyPage() {
 
       {selected && (
         <div className="space-y-3">
-          <div className="grid grid-cols-2 gap-2" role="group" aria-label={localized(language, "Payment method", "Paraan ng pagbabayad")}>
+          <div className="grid grid-cols-2 gap-2" role="group" aria-label={localized(language, "Payment method", "Paraan ng bayad")}>
             <Button type="button" variant={paymentMethod === "gcash" ? "primary" : "outline"} onClick={() => setPaymentMethod("gcash")}>
               GCash
             </Button>
@@ -259,12 +259,12 @@ export default function BuyPage() {
               <p className="font-mono text-lg">{process.env.NEXT_PUBLIC_GCASH_NUMBER || "—"}</p>
             </div>
             <p className="mt-2 text-xs text-muted-foreground">
-              {localized(language, "Send the exact amount, then upload your GCash receipt below.", "Ipadala ang eksaktong halaga, tapos i-upload ang resibo ng GCash sa ibaba.")}
+              {localized(language, "Send the exact amount, then upload your GCash receipt below.", "Ipadala ang eksaktong halaga, tapos i-upload ang GCash receipt sa ibaba.")}
             </p>
           </div>
 
           <div>
-            <Label htmlFor="proof">{localized(language, "Proof of payment", "Patunay ng bayad")}</Label>
+            <Label htmlFor="proof">{localized(language, "Proof of payment", "Proof of payment")}</Label>
             <input
               id="proof"
               ref={fileInput}
@@ -301,7 +301,7 @@ export default function BuyPage() {
 
           <Button onClick={submit} disabled={busy || !file || refNo.trim().length < 6} className="w-full">
             {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Upload className="size-4" aria-hidden="true" />}
-            {localized(language, "Send order", "Ipadala ang order")}
+            {localized(language, "Send order", "I-submit ang order")}
           </Button>
         </Card>
           )}
@@ -310,7 +310,7 @@ export default function BuyPage() {
 
       {orders.length > 0 && (
         <Card>
-          <h2 className="mb-3 font-display text-lg font-semibold">{localized(language, "Recent orders", "Mga nakaraang order")}</h2>
+          <h2 className="mb-3 font-display text-lg font-semibold">{localized(language, "Recent orders", "Mga dating order")}</h2>
           <ul className="space-y-2 text-sm">
             {orders.map((order) => (
               <li key={order.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2">

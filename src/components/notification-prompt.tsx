@@ -101,7 +101,7 @@ export function NotificationPrompt() {
           localized(
             language,
             "Your browser did not allow notifications. Allow them for this site to get reminders.",
-            "Hindi pinayagan ng browser ang notification. Payagan ito para sa site na ito para makatanggap ng paalala.",
+            "Hindi pinayagan ng browser ang notification. Payagan ito sa site na ito para makatanggap ng reminder.",
           ),
         );
         return;
@@ -123,7 +123,7 @@ export function NotificationPrompt() {
         localized(
           language,
           "Could not turn on notifications. Please try again.",
-          "Hindi na-on ang notifications. Subukan muli.",
+          "Hindi na-on ang notifications. Subukan ulit.",
         ),
       );
     }
@@ -150,7 +150,7 @@ export function NotificationPrompt() {
             {localized(
               language,
               "Get your routine reminders at 7:00 AM and 7:00 PM, even when the app is closed.",
-              "Makakuha ng paalala sa routine sa 7:00 AM at 7:00 PM, kahit sarado ang app.",
+              "Makatanggap ng routine reminder sa 7:00 AM at 7:00 PM, kahit sarado ang app.",
             )}
           </p>
           {error && <p className="mt-1 text-sm text-destructive">{error}</p>}

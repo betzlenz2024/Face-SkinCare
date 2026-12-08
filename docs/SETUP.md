@@ -474,6 +474,32 @@ Nasa `src/lib/chat-limit.ts` ang mga numero (`CHAT_FREE_DAILY_LIMIT`,
 `CHAT_PURCHASE_WINDOW_DAYS`, `CHAT_PURCHASE_BONUS_CAP`). Walang SQL na
 kailangan para dito.
 
+### Filipino copy style
+
+Natural/Taglish, hindi malalim na Tagalog. Sa totoong usapan, **"scan",
+"credits", "routine", "analysis", "report", "profile", "settings"** ang
+sinasabi — huwag isalin. Ang isinasalin ay ang **pandiwa** at **paliwanag**.
+
+| Huwag | Gamitin |
+|---|---|
+| Pangunahing Pahina | Home |
+| Kunan ng Larawan ang Mukha | I-scan ang mukha |
+| Pagsusuri sa Balat | Analysis ng balat |
+| Rutin sa Pangangalaga ng Balat | Routine sa balat |
+| Ulat | Report |
+| Katangian | Feature |
+| Pagtataya | Estimate |
+| Tindi | Severity |
+| Katiyakan | Confidence |
+| Subukan muli | Subukan ulit |
+| Iyong / Aking | mo / ko |
+
+Ang AI mismo ay naka-prompt na magsalita nang natural (`systemPrompt()` sa
+`src/app/api/chat/route.ts`), kaya Taglish din ang sagot nito.
+
+Sinusuri ito ng `npm run copy:check`. Kung may nahuli, ayusin ang string —
+huwag idagdag sa allowlist.
+
 ### 30 araw ang chat history
 
 Naka-load ang history sa `/assistant`. Binubura ang mas matanda sa 30 araw

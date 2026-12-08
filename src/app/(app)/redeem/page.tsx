@@ -41,7 +41,7 @@ export default function RedeemPage() {
   return (
     <div className="mx-auto max-w-md space-y-6">
       <div>
-        <h1 className="font-display text-2xl font-semibold">{localized(language, "Redeem a code", "Mag-redeem ng code")}</h1>
+        <h1 className="font-display text-2xl font-semibold">{localized(language, "Redeem a code", "I-redeem ang code")}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           {localized(language, "Enter the code you received after paying.", "Ilagay ang code na natanggap mo pagkatapos magbayad.")}
         </p>
