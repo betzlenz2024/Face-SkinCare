@@ -14,7 +14,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "verify": "npm run typecheck && npm run lint && npm run copy:check && npm run test"
+    "verify": "npm run typecheck && npm run lint && npm run copy:check && npm run test",
+    "sql:pending": "node scripts/build-pending-sql.mjs"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "^1.3.0",
