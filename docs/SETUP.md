@@ -179,7 +179,15 @@
     ang chat limit mo. Pakisubukan muli."* Ang `chat_select_own` policy pa rin
     ang humahawak, kaya sariling messages lang ang mababasa.
 
-21. Paste and run [`supabase/migrations/0019_single_welcome_credit.sql`](../supabase/migrations/0019_single_welcome_credit.sql).
+21. Paste and run [`supabase/migrations/0020_profile_update_column_grants.sql`](../supabase/migrations/0020_profile_update_column_grants.sql).
+    **Mahalaga ito.** Ang `update` grant sa `profiles` ay table-wide, kaya
+    kasama ang `scan_credits` at `welcome_credits_claimed` — puwedeng i-`PATCH`
+    ng user ang sariling balanse. Column-level grant na lang ang ibibigay:
+    `full_name`, `skin_type`, `concerns`, `allergies`. Hindi naaapektuhan ang
+    `security definer` functions (`claim_welcome_credits`, `approve_order`,
+    `redeem_voucher`).
+
+22. Paste and run [`supabase/migrations/0019_single_welcome_credit.sql`](../supabase/migrations/0019_single_welcome_credit.sql).
     Isang welcome credit na lang ang makukuha, dating dalawa. `create or replace`
     lang ito ng `claim_welcome_credits()` — walang binabago sa existing na
     balanse. Ang mga naka-claim na ay mananatili sa 2; ang mga hindi pa nag-claim
@@ -445,6 +453,27 @@ lahat ng pahina (maliban sa `/scan` at `/assistant`). May mensaheng
 *"How can I help you with this result, {pangalan}?"* at bukas ang chat sa loob
 ng pahina — hindi kailangang lumipat.
 
+### Daily chat limit
+
+**10 tanong kada araw** para sa lahat, at **+1 kada credit na binili sa
+nakaraang 30 araw**, hanggang **60**.
+
+| Binili (30 araw) | Daily chat |
+|---|---|
+| 0 | 10 |
+| 10 (p50) | 20 |
+| 23 (p100) | 33 |
+| 50 (p200) | 60 |
+| 100+ | 60 (cap) |
+
+Ang binili ay binibilang mula sa `orders` na `status = 'approved'` — hindi sa
+`profiles.scan_credits`. Admin lang ang makakasulat sa `orders`, kaya hindi ito
+magagamit ng user para palakihin ang sariling limit.
+
+Nasa `src/lib/chat-limit.ts` ang mga numero (`CHAT_FREE_DAILY_LIMIT`,
+`CHAT_PURCHASE_WINDOW_DAYS`, `CHAT_PURCHASE_BONUS_CAP`). Walang SQL na
+kailangan para dito.
+
 ### 30 araw ang chat history
 
 Naka-load ang history sa `/assistant`. Binubura ang mas matanda sa 30 araw
@@ -479,5 +508,8 @@ tanong — kaya walang kailangang cron job.
 | Nawala ang chat history | 30 araw lang ang itinatago. Kung mas bago pa, tingnan kung naipatakbo ang `0018` (select grant). |
 | Nakakuha ng 2 credits ang bagong user | Hindi pa naipatakbo ang `0019`; `0016` pa rin ang gumagana. |
 | Nakakuha ng 1 credit pero "2 free credits" ang text | Baliktad naman — naipatakbo ang `0019` pero luma pa ang deployed app code. |
+| Hindi ma-save ang settings | Naipatakbo ang `0020` pero may bagong column na ini-update ang app. Idagdag sa `grant update (...)`.
+| 10 lang ang chat kahit bumili | Tingnan kung `approved` ang order, at kung nasa loob ng 30 araw. Pending o declined ay hindi binibilang.
+| Nagreklamo ang user na 999999 ang credits | Naipatakbo na ba ang `0020`? Kung hindi, bukas pa ang butas. |
 | Ingredient image missing but the script reported `ok` | The slug in `scripts/ingredient-catalog.json` does not match `ingredientSlug()`. Check `src/lib/ingredient-slug.ts`. |
 | Confirmation email links to `localhost` | The Site URL is still `localhost` and/or the deployed origin is missing from Redirect URLs, so Supabase discarded the app's `redirect_to`. Fix both in Authentication → URL Configuration, then resend. |

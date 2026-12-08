@@ -25,7 +25,7 @@ export function AssistantDock({
   const [teaser, setTeaser] = useState(false);
   const [input, setInput] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
-  const { messages, send, loading, error } = useAssistantChat({ reportId });
+  const { messages, send, loading, error, quota, refreshQuota } = useAssistantChat({ reportId });
 
   const greeting = assistantGreeting(language, userName, Boolean(reportId));
 
@@ -52,6 +52,7 @@ export function AssistantDock({
   function openChat() {
     rememberSeen();
     setOpen(true);
+    void refreshQuota();
   }
 
   // Lumabas lang pagkatapos ng scan — walang resulta, walang dock.
@@ -69,9 +70,22 @@ export function AssistantDock({
         >
           <div className="flex items-center gap-2 border-b border-border px-4 py-3">
             <Sparkles className="h-4 w-4 text-primary" aria-hidden="true" />
-            <p className="flex-1 text-sm font-semibold">
+            <p className="text-sm font-semibold">
               {localized(language, "AI assistant", "Katulong na AI")}
             </p>
+            {quota && (
+              <span
+                className={`flex-1 text-xs ${
+                  quota.remaining === 0 ? "text-destructive" : "text-muted-foreground"
+                }`}
+              >
+                {localized(
+                  language,
+                  `${quota.remaining} of ${quota.limit} left today`,
+                  `${quota.remaining} sa ${quota.limit} natitira ngayon`,
+                )}
+              </span>
+            )}
             <Link
               href={reportId ? `/assistant?report=${reportId}` : "/assistant"}
               className="text-xs font-medium text-primary underline-offset-2 hover:underline"

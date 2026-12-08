@@ -4,7 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { getOpenAI, OPENAI_MODEL } from "@/lib/openai";
 import { normalizeLanguage } from "@/lib/language";
 import { getLanguage } from "@/lib/language-server";
-import { CHAT_DAILY_LIMIT, chatHistoryCutoff, startOfManilaDay } from "@/lib/chat-limit";
+import { CHAT_MAX_DAILY_LIMIT, chatHistoryCutoff, dailyChatLimit, startOfManilaDay } from "@/lib/chat-limit";
+import { purchasedCredits } from "@/lib/chat-quota";
 import { reportDigest } from "@/lib/report-digest";
 import type { SkinReportData } from "@/lib/types";
 
@@ -82,12 +83,17 @@ export async function POST(request: Request) {
     );
   }
 
-  const { count: sentToday, error: quotaError } = await supabase
-    .from("chat_messages")
-    .select("id", { count: "exact", head: true })
-    .eq("user_id", user.id)
-    .eq("role", "user")
-    .gte("created_at", startOfManilaDay());
+  const [{ count: sentToday, error: quotaError }, purchased] = await Promise.all([
+    supabase
+      .from("chat_messages")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", user.id)
+      .eq("role", "user")
+      .gte("created_at", startOfManilaDay()),
+    purchasedCredits(supabase),
+  ]);
+
+  const dailyLimit = dailyChatLimit(purchased);
 
   if (quotaError) {
     console.error("chat quota lookup error:", quotaError);
@@ -112,13 +118,20 @@ export async function POST(request: Request) {
     );
   }
 
-  if ((sentToday ?? 0) >= CHAT_DAILY_LIMIT) {
+  if ((sentToday ?? 0) >= dailyLimit) {
+    const canBuyMore = dailyLimit < CHAT_MAX_DAILY_LIMIT;
     return NextResponse.json(
       {
         error: english
-          ? `You have used all ${CHAT_DAILY_LIMIT} free questions for today. Come back tomorrow.`
-          : `Naubos mo na ang ${CHAT_DAILY_LIMIT} libreng tanong ngayong araw. Bumalik bukas.`,
+          ? canBuyMore
+            ? `You have used all ${dailyLimit} questions for today. Buy a credit pack to raise your daily limit.`
+            : `You have used all ${dailyLimit} questions for today. Come back tomorrow.`
+          : canBuyMore
+            ? `Naubos mo na ang ${dailyLimit} tanong ngayong araw. Bumili ng credit pack para madagdagan ang daily limit mo.`
+            : `Naubos mo na ang ${dailyLimit} tanong ngayong araw. Bumalik bukas.`,
         code: "chat_daily_limit",
+        limit: dailyLimit,
+        remaining: 0,
       },
       { status: 429 },
     );
@@ -164,7 +177,11 @@ export async function POST(request: Request) {
       if (pruneError) console.error("chat history prune error:", pruneError);
     }
 
-    return NextResponse.json({ reply });
+    return NextResponse.json({
+      reply,
+      limit: dailyLimit,
+      remaining: Math.max(0, dailyLimit - (sentToday ?? 0) - 1),
+    });
   } catch (error) {
     console.error("chat route error:", error);
     return NextResponse.json(

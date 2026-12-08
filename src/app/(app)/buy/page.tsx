@@ -6,6 +6,7 @@ import { Check, Loader2, Upload } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { CHAT_PURCHASE_WINDOW_DAYS } from "@/lib/chat-limit";
 import { Input, Label } from "@/components/ui/input";
 import { useLanguage } from "@/components/language-provider";
 import { localized } from "@/lib/language";
@@ -171,6 +172,13 @@ export default function BuyPage() {
         <h1 className="font-display text-2xl font-semibold">{localized(language, "Buy credits", "Bumili ng credits")}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           {localized(language, "One credit is one skin analysis. Credits never expire.", "Isang credit ay isang pagsusuri ng balat. Hindi nag-expire ang credit.")}
+        </p>
+        <p className="mt-2 rounded-xl bg-primary/10 px-3 py-2 text-sm text-foreground">
+          {localized(
+            language,
+            `Buying credits also raises your daily AI chat limit: each credit adds 1 more question a day, for ${CHAT_PURCHASE_WINDOW_DAYS} days.`,
+            `Kapag bumili ka ng credits, tumataas din ang daily chat limit mo: bawat credit ay nagdadagdag ng 1 tanong kada araw, sa loob ng ${CHAT_PURCHASE_WINDOW_DAYS} araw.`,
+          )}
         </p>
       </div>
 

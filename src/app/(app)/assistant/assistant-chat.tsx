@@ -10,6 +10,7 @@ import {
   assistantGreeting,
   useAssistantChat,
   type ChatMsg,
+  type ChatQuota,
 } from "@/components/assistant/use-assistant-chat";
 
 const suggestions: [string, string][] = [
@@ -22,17 +23,23 @@ export function AssistantChat({
   reportId,
   initialQuestion,
   initialMessages,
+  initialQuota,
   userName,
 }: {
   reportId: string | null;
   initialQuestion: string | null;
   initialMessages: ChatMsg[];
+  initialQuota: ChatQuota | null;
   userName: string | null;
 }) {
   const { language } = useLanguage();
   const [input, setInput] = useState("");
   const endRef = useRef<HTMLDivElement>(null);
-  const { messages, send, loading, error } = useAssistantChat({ reportId, initialMessages });
+  const { messages, send, loading, error, quota } = useAssistantChat({
+    reportId,
+    initialMessages,
+    initialQuota,
+  });
 
   const greeting = assistantGreeting(language, userName, Boolean(reportId));
 
@@ -50,17 +57,34 @@ export function AssistantChat({
 
   return (
     <div className="mx-auto flex h-[calc(100vh-8rem)] max-w-3xl flex-col">
-      <div className="mb-4">
-        <h1 className="font-display text-3xl font-semibold">
-          {localized(language, "AI skincare assistant", "Katulong na AI sa pangangalaga ng balat")}
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {localized(
-            language,
-            "Ask about your skin or routine. This is general guidance, not medical advice.",
-            "Magtanong tungkol sa balat o rutin mo. Pangkalahatang gabay lamang ito, hindi payong medikal.",
-          )}
-        </p>
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h1 className="font-display text-3xl font-semibold">
+            {localized(language, "AI skincare assistant", "Katulong na AI sa pangangalaga ng balat")}
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {localized(
+              language,
+              "Ask about your skin or routine. This is general guidance, not medical advice.",
+              "Magtanong tungkol sa balat o rutin mo. Pangkalahatang gabay lamang ito, hindi payong medikal.",
+            )}
+          </p>
+        </div>
+        {quota && (
+          <p
+            className={`rounded-full px-3 py-1 text-xs font-medium ${
+              quota.remaining === 0
+                ? "bg-destructive/10 text-destructive"
+                : "bg-muted text-muted-foreground"
+            }`}
+          >
+            {localized(
+              language,
+              `${quota.remaining} of ${quota.limit} questions left today`,
+              `${quota.remaining} sa ${quota.limit} tanong ang natitira ngayon`,
+            )}
+          </p>
+        )}
       </div>
 
       <div className="card-surface flex flex-1 flex-col overflow-hidden p-0">

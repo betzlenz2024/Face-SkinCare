@@ -76,3 +76,22 @@ Next 16 blocks dev resources from origins not listed in `allowedDevOrigins`.
 Loading the dev server through `127.0.0.1` silently leaves client components
 unhydrated — the server HTML renders, effects never run, and it looks like a
 bug in the component. Use `http://localhost:<port>` instead.
+
+## Revoking table privileges does not break SECURITY DEFINER functions
+
+`revoke update on table public.profiles` only affects direct client writes.
+Functions declared `security definer` run as their owner, so
+`claim_welcome_credits()`, `approve_order()` and `redeem_voucher()` keep
+working. Always test the RPCs after tightening a grant — a silent RPC break
+would look like a payment bug.
+
+Prefer column-level grants (`grant update (col_a, col_b)`) over table-wide
+ones whenever the table mixes user-editable fields with balances or flags.
+
+## Trust the table the client cannot write
+
+When a rule depends on money (credit tiers, limits, refunds), read it from the
+table only privileged code can write. `orders` is written solely by
+`approve_order()` (admin-only), so it is safe. `profiles.scan_credits` is not —
+a client can PATCH it. `purchasedCredits()` in `src/lib/chat-quota.ts` uses
+`orders` for exactly this reason.
