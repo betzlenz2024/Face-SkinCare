@@ -167,6 +167,11 @@
     another welcome grant, so this migration does not claw back or duplicate
     previously issued credits.
 
+19. Paste and run [`supabase/migrations/0017_ingredient_media.sql`](../supabase/migrations/0017_ingredient_media.sql).
+    Creates `public.ingredient_media` and the public `ingredient-art` storage
+    bucket. Optional — the app renders a coloured fallback tile for every
+    ingredient until the bucket has images, so nothing breaks if you skip it.
+
 ## 4. Configure authentication
 
 - **Authentication → Providers → Email**: enable email/password.
@@ -332,6 +337,36 @@ silently and Settings shows no reminder controls.
 Users turn reminders on themselves in **Settings → Routine reminders**. A reminder
 is only sent when that period has no check-in yet for the day.
 
+## 10. Ingredient images (optional)
+
+Each recommended ingredient can show a small unbranded illustration. The images
+are generated **once per ingredient**, not once per scan, so a scan costs
+nothing extra and the page loads instantly.
+
+```bash
+npm run art:ingredients -- --dry-run     # list what is missing + estimated cost
+npm run art:ingredients                  # generate the missing ones
+npm run art:ingredients -- --only=niacinamide,vitamin-c
+npm run art:ingredients -- --force       # regenerate everything
+```
+
+Needs `OPENAI_API_KEY`, `NEXT_PUBLIC_SUPABASE_URL`, and
+`SUPABASE_SERVICE_ROLE_KEY` in `.env.local`. The 24 images in
+`scripts/ingredient-catalog.json` cost roughly **$0.26 (₱15)** at
+`--quality=low`, the default.
+
+The prompt asks for an unbranded frosted bottle with no text, logo, or label, so
+the result cannot be mistaken for a real product. The UI adds
+*"Images are illustrative, not a specific product."* whenever images are shown.
+
+To add a new ingredient, append it to `scripts/ingredient-catalog.json` and
+re-run the script. The slug must match `ingredientSlug()` in
+`src/lib/ingredient-slug.ts`, otherwise the lookup will miss.
+
+The table already has `source`, `product_name`, `buy_url`, and `price_php`
+columns for a future curated catalogue of real products — that flow can reuse
+the same UI without another migration.
+
 ## Troubleshooting
 
 | Symptom | Fix |
@@ -348,4 +383,7 @@ is only sent when that period has no check-in yet for the day.
 | User gets no approved/declined push | Kailangan may subscription ang user — ang **Turn on notifications** sa app ang gumagawa niyon. |
 | "The proof could not be uploaded" / "Payment storage is not set up yet" | Run `supabase/migrations/0011_payment_proofs_bucket.sql`, then refresh `/buy`. |
 | "The upload was blocked. Please sign out, sign in again" | Expired session, or the `proofs_upload_own` policy is missing — run `0011`. |
+| Ingredient shows a letter tile instead of a photo | Run `npm run art:ingredients`. Until images exist the fallback tile is expected. |
+| `art:ingredients` says "Hindi mabasa ang ingredient_media" | Run migration `0017` first. |
+| Ingredient image missing but the script reported `ok` | The slug in `scripts/ingredient-catalog.json` does not match `ingredientSlug()`. Check `src/lib/ingredient-slug.ts`. |
 | Confirmation email links to `localhost` | The Site URL is still `localhost` and/or the deployed origin is missing from Redirect URLs, so Supabase discarded the app's `redirect_to`. Fix both in Authentication → URL Configuration, then resend. |
