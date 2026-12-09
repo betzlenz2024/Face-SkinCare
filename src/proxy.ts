@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { updateSession } from "@/lib/supabase/proxy";
+import { SESSION_IDLE_COOKIE, idleCookieOptions, isIdleExpired } from "@/lib/session-idle";
 
 const PROTECTED_PREFIXES = [
   "/dashboard",
@@ -41,16 +42,39 @@ function redirectWithCookies(
 }
 
 export async function proxy(request: NextRequest) {
-  const { response, user } = await updateSession(request);
+  const { response, user, signOut } = await updateSession(request);
   const { pathname } = request.nextUrl;
+  const lastSeen = request.cookies.get(SESSION_IDLE_COOKIE)?.value;
 
   const isProtected = PROTECTED_PREFIXES.some(
     (p) => pathname === p || pathname.startsWith(`${p}/`),
   );
   const isAuthPage = AUTH_PAGES.includes(pathname);
 
+  // 24 oras na tuloy-tuloy na walang kilos — doon lang talaga isinasara.
+  if (user && isIdleExpired(lastSeen)) {
+    const cleared = await signOut();
+    const redirect = redirectWithCookies(request, cleared, "/login", { reason: "idle" });
+    redirect.cookies.delete(SESSION_IDLE_COOKIE);
+    return redirect;
+  }
+
+  // Kung sariwa pa ang huling kilos pero wala nang user, hindi idle ang dahilan:
+  // namatay ang session ng Supabase nang hindi inaasahan. Iba ang mensahe.
+  const diedUnexpectedly = !user && Boolean(lastSeen) && !isIdleExpired(lastSeen);
+
+  if (user) {
+    // Sliding: sariwain ang oras sa bawat request, kaya habang gumagamit,
+    // hindi umaabot sa 24 oras na walang kilos.
+    response.cookies.set(SESSION_IDLE_COOKIE, String(Date.now()), idleCookieOptions());
+  } else if (lastSeen) {
+    response.cookies.delete(SESSION_IDLE_COOKIE);
+  }
+
   if (isProtected && !user) {
-    return redirectWithCookies(request, response, "/login", { next: pathname });
+    const redirect = redirectWithCookies(request, response, "/login", { next: pathname });
+    if (diedUnexpectedly) redirect.cookies.set(SESSION_IDLE_COOKIE, "", { path: "/", maxAge: 0 });
+    return redirect;
   }
 
   if (isAuthPage && user) {
