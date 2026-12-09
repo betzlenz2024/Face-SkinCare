@@ -1,14 +1,14 @@
+import type { NormalizedFaceBounds } from "@/lib/scan-quality";
+
 /**
  * Pagkuha ng anggulo ng ulo mula sa MediaPipe face landmarks.
  *
  * Layunin: hindi tanggapin ang larawan kung hindi sinunod ang instruksyon.
  * Kung "pakaliwa" ang sinabi, kailangang nakapihit talaga pakaliwa.
  *
- * Convention (mahalagang tandaan):
+ * Convention:
  *   yaw   positibo = pakaliwa ng gumagamit
  *   pitch positibo = nakataas ang baba
- *
- * Kung baliktad ito sa totoong device, isang sign lang ang babaguhin.
  */
 
 /** Dapat tugma sa index ng MediaPipe face mesh. */
@@ -28,6 +28,8 @@ export interface PoseSample {
   pitch: number;
   /** Lapad ng mukha bilang bahagi ng lapad ng frame (0..1). */
   faceWidth: number;
+  /** Bounding box ng detected face, normalized mula 0 hanggang 1. */
+  faceBounds: NormalizedFaceBounds;
 }
 
 export interface PoseTarget {
@@ -42,7 +44,11 @@ export type PoseHint =
   | "turn_left"
   | "turn_right"
   | "chin_up"
-  | "chin_down";
+  | "chin_down"
+  | "face_small"
+  | "face_blurry"
+  | "face_lighting"
+  | "face_low_contrast";
 
 /** Sapat na laki ng mukha para may saysay ang pagsukat. */
 export const MIN_FACE_WIDTH = 0.12;
@@ -73,8 +79,19 @@ export function poseFromLandmarks(landmarks: Point[], aspect: number): PoseSampl
   if (Math.abs(span) < 1e-6) return null;
 
   const pitch = (PITCH_REFERENCE - (noseY - topY) / span) * 180;
+  const validLandmarks = landmarks.filter((point) => Number.isFinite(point.x) && Number.isFinite(point.y));
+  const faceBounds = validLandmarks.reduce<NormalizedFaceBounds>(
+    (bounds, point) => ({
+      left: Math.min(bounds.left, point.x),
+      top: Math.min(bounds.top, point.y),
+      right: Math.max(bounds.right, point.x),
+      bottom: Math.max(bounds.bottom, point.y),
+    }),
+    { left: 1, top: 1, right: 0, bottom: 0 },
+  );
+  if (faceBounds.right <= faceBounds.left || faceBounds.bottom <= faceBounds.top) return null;
 
-  return { yaw, pitch, faceWidth };
+  return { yaw, pitch, faceWidth, faceBounds };
 }
 
 /**
@@ -86,6 +103,7 @@ export function relativePose(sample: PoseSample, baseline: PoseSample): PoseSamp
     yaw: sample.yaw - baseline.yaw,
     pitch: sample.pitch - baseline.pitch,
     faceWidth: sample.faceWidth,
+    faceBounds: sample.faceBounds,
   };
 }
 
