@@ -16,6 +16,7 @@ export function LoginForm({ onSwitchToSignup }: { onSwitchToSignup?: () => void 
   const router = useRouter();
   const searchParams = useSearchParams();
   const next = searchParams.get("next") || "/dashboard";
+  const reason = searchParams.get("reason");
   const supabase = createClient();
 
   const [form, setForm] = useState({ email: "", password: "" });
@@ -58,6 +59,16 @@ export function LoginForm({ onSwitchToSignup }: { onSwitchToSignup?: () => void 
     <div className="card-surface w-full max-w-md p-8">
       <h1 className="font-display text-2xl font-semibold">{t("Welcome back", "Welcome back")}</h1>
       <p className="mt-1 text-sm text-muted-foreground">{t("Log in to continue your skin journey.", "Mag-log in para magpatuloy sa skin journey mo.")}</p>
+      {reason && (
+        <p className="mt-4 rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground" role="status">
+          {reason === "idle"
+            ? t(
+                "You were away for over 24 hours, so we signed you out.",
+                "Mahigit 24 oras kang walang galaw, kaya nag-sign out ka na.",
+              )
+            : t("Your session ended. Please log in again.", "Nag-expire ang session mo. Mag-log in ulit.")}
+        </p>
+      )}
       <form onSubmit={onSubmit} className="mt-6 space-y-4" noValidate>
         <div>
           <Label htmlFor="email">{t("Email address", "Email")}</Label>

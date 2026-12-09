@@ -174,3 +174,17 @@ output and web-search snippets must never become HTML.
 
 Also: a flex child with `overflow-y-auto` needs `min-h-0`. Without it the default
 `min-height: auto` refuses to shrink, and messages overflow behind the input box.
+
+## Session: 24-hour sliding idle window
+
+`ss_last_seen` (httpOnly cookie) holds the last interaction. `src/proxy.ts`
+refreshes it on every authenticated request, so an active user never reaches the
+limit. Past 24 hours of silence, the proxy calls `signOut({ scope: "local" })` —
+no network call, so the cookies are cleared even when the device is offline.
+
+A missing or unparsable cookie means **no evidence** — do not sign out on it.
+
+The Supabase auth cookie itself already lasts 400 days (`@supabase/ssr` 0.12+
+default). So a logout sooner than 24 hours is *not* the cookie. Check
+Authentication → Sessions in the dashboard (Time-box user sessions, Inactivity
+timeout) and the `[auth] refresh_token_not_found` log line.

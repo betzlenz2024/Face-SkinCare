@@ -48,21 +48,29 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
+  let user = null;
+
   try {
-    const {
-      data: { user },
-      error,
-    } = await supabase.auth.getUser();
+    const { data, error } = await supabase.auth.getUser();
 
-    if (error && isInvalidRefreshToken(error)) {
-      warnInvalidRefreshToken();
-      return { response, user: null };
-    }
-
-    return { response, user };
+    if (error && isInvalidRefreshToken(error)) warnInvalidRefreshToken();
+    else user = data.user;
   } catch (error) {
     if (!isInvalidRefreshToken(error)) throw error;
     warnInvalidRefreshToken();
-    return { response, user: null };
   }
+
+  return {
+    response,
+    user,
+    /**
+     * `local` — walang network call. Kailangan itong laging gumana: kapag
+     * nag-timeout o offline ang device, hindi dapat manatiling bukas ang
+     * session dahil lang nabigo ang pag-revoke sa server.
+     */
+    async signOut() {
+      await supabase.auth.signOut({ scope: "local" });
+      return response;
+    },
+  };
 }
