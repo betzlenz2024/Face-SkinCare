@@ -24,14 +24,7 @@ import {
   type FaceCheckFailure,
   type PoseDetector,
 } from "@/lib/face-landmarker";
-import {
-  frontFaceQualityFailure,
-  MIN_FRONT_FACE_WIDTH_RATIO,
-  qualityFailure,
-  qualityFromPixels,
-  REQUIRED_SCAN_ANGLES,
-  type ImageQualityMetrics,
-} from "@/lib/scan-quality";
+import { REQUIRED_SCAN_ANGLES, type ImageQualityMetrics, qualityFailure } from "@/lib/scan-quality";
 
 
 type Phase = "idle" | "preview" | "scanning" | "uploading" | "error";
@@ -42,7 +35,7 @@ interface CapturedImage {
   quality: ImageQualityMetrics;
 }
 
-type CaptureResult = { dataUrl: string; quality: ImageQualityMetrics; faceQuality?: ImageQualityMetrics; baseline: PoseSample | null };
+type CaptureResult = { dataUrl: string; quality: ImageQualityMetrics; baseline: PoseSample | null };
 
 /** Gaano katagal hintayin ang tamang pose bago laktawan ang anggulo. */
 const STEP_TIMEOUT_MS = 15_000;
@@ -58,10 +51,6 @@ const HINT_COPY: Record<PoseHint, [string, string]> = {
   turn_right: ["Turn a little more to your right", "Lumingon pa nang bahagya pakanan"],
   chin_up: ["Raise your chin a little", "Itaas nang bahagya ang baba"],
   chin_down: ["Lower your chin a little", "Ibaba nang bahagya ang baba"],
-  face_small: ["Move closer so your face fills the guide", "Lumapit para mas malaki ang mukha sa guide"],
-  face_blurry: ["Hold still; your face looks blurry", "Huwag gumalaw para luminaw ang mukha"],
-  face_lighting: ["Use even light on your face", "Pantayin ang ilaw sa mukha"],
-  face_low_contrast: ["Improve the lighting on your face", "Ayusin ang ilaw sa mukha"],
 };
 
 const FAILURE_COPY: Record<FaceCheckFailure, [string, string]> = {
@@ -78,10 +67,6 @@ const HINT_TONE: Record<PoseHint, string> = {
   turn_right: "bg-amber-400/90 text-amber-950",
   chin_up: "bg-amber-400/90 text-amber-950",
   chin_down: "bg-amber-400/90 text-amber-950",
-  face_small: "bg-amber-400/90 text-amber-950",
-  face_blurry: "bg-amber-400/90 text-amber-950",
-  face_lighting: "bg-amber-400/90 text-amber-950",
-  face_low_contrast: "bg-amber-400/90 text-amber-950",
 };
 
 export default function ScanPage() {
@@ -180,7 +165,7 @@ export default function ScanPage() {
    * pagbabago sa kulay. Ang tanging pagbabago ay laki (downscale) at salamin
    * (para tugma sa preview) — wala itong epekto sa kondisyon ng balat.
    */
-  function captureFrame(faceBounds?: PoseSample["faceBounds"]): { dataUrl: string; quality: ImageQualityMetrics; faceQuality?: ImageQualityMetrics } | null {
+  function captureFrame(): { dataUrl: string; quality: ImageQualityMetrics } | null {
     const video = videoRef.current;
     if (!video || !video.videoWidth) return null;
     const max = 720;
@@ -203,22 +188,29 @@ export default function ScanPage() {
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
     // 0.9 para hindi madurog ng JPEG ang pores at texture.
-    const quality = qualityFromPixels(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height);
-    let faceQuality: ImageQualityMetrics | undefined;
-    if (faceBounds) {
-      // The preview and captured JPEG are mirrored, so map the detector's box into mirrored coordinates.
-      const left = Math.max(0, Math.floor((1 - faceBounds.right) * canvas.width));
-      const right = Math.min(canvas.width, Math.ceil((1 - faceBounds.left) * canvas.width));
-      const top = Math.max(0, Math.floor(faceBounds.top * canvas.height));
-      const bottom = Math.min(canvas.height, Math.ceil(faceBounds.bottom * canvas.height));
-      const width = right - left;
-      const height = bottom - top;
-      if (width > 0 && height > 0) {
-        const region = ctx.getImageData(left, top, width, height);
-        faceQuality = qualityFromPixels(region.data, width, height);
+    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    let sum = 0;
+    let sumSquares = 0;
+    let edgeSum = 0;
+    let samples = 0;
+    let previous = 0;
+    const stride = Math.max(1, Math.floor(Math.min(canvas.width, canvas.height) / 160));
+    for (let y = 0; y < canvas.height; y += stride) {
+      for (let x = 0; x < canvas.width; x += stride) {
+        const i = (y * canvas.width + x) * 4;
+        const luminance = 0.2126 * pixels[i] + 0.7152 * pixels[i + 1] + 0.0722 * pixels[i + 2];
+        sum += luminance;
+        sumSquares += luminance * luminance;
+        if (samples > 0) edgeSum += Math.abs(luminance - previous);
+        previous = luminance;
+        samples += 1;
       }
     }
-    return { dataUrl: canvas.toDataURL("image/jpeg", 0.9), quality, faceQuality };
+    const brightness = samples ? sum / samples : 0;
+    const contrast = samples ? Math.sqrt(Math.max(0, sumSquares / samples - brightness * brightness)) : 0;
+    const sharpness = samples > 1 ? edgeSum / (samples - 1) : 0;
+    const quality = { width: canvas.width, height: canvas.height, brightness, contrast, sharpness };
+    return { dataUrl: canvas.toDataURL("image/jpeg", 0.9), quality };
   }
 
   async function analyze() {
@@ -280,15 +272,6 @@ export default function ScanPage() {
         continue;
       }
 
-      if (step.id === "front" && pose.faceWidth < MIN_FRONT_FACE_WIDTH_RATIO) {
-        setPoseHint("face_small");
-        setPoseHeld(false);
-        holdStart = null;
-        setStepProgress(0);
-        await sleep(DETECT_INTERVAL_MS);
-        continue;
-      }
-
       const verdict = poseVerdict(baseline ? relativePose(pose, baseline) : pose, step.target);
       setPoseHint(verdict.hint);
       setPoseHeld(false);
@@ -305,27 +288,9 @@ export default function ScanPage() {
       setStepProgress(Math.min(1, held / HOLD_MS));
 
       if (held >= HOLD_MS) {
-        const captured = captureFrame(step.id === "front" ? pose.faceBounds : undefined);
-        if (!captured) return null;
-        if (step.id === "front") {
-          const failure = frontFaceQualityFailure(pose.faceWidth, captured.faceQuality ?? {
-            width: 0,
-            height: 0,
-            brightness: 0,
-            contrast: 0,
-            sharpness: 0,
-          });
-          if (failure) {
-            setPoseHint(failure);
-            setPoseHeld(false);
-            holdStart = null;
-            setStepProgress(0);
-            await sleep(DETECT_INTERVAL_MS);
-            continue;
-          }
-        }
         setPoseHeld(true);
-        return { ...captured, baseline: baseline ? null : pose };
+        const captured = captureFrame();
+        return captured ? { ...captured, baseline: baseline ? null : pose } : null;
       }
 
       await sleep(DETECT_INTERVAL_MS);
@@ -366,18 +331,6 @@ export default function ScanPage() {
         : await captureWithTimer(step);
 
       if (cancelRef.current || !mountedRef.current) break;
-
-      if (!result && step.id === "front" && detector) {
-        streamRef.current?.getTracks().forEach((track) => track.stop());
-        streamRef.current = null;
-        setError(localized(
-          language,
-          "We could not capture a clear front image. Move closer, face even lighting, and keep your face still before trying again.",
-          "Hindi makakuha ng malinaw na front image. Lumapit, humarap sa pantay na ilaw, at huwag igalaw ang mukha bago subukan ulit.",
-        ));
-        setPhase("error");
-        return;
-      }
 
       if (result) {
         if (result.baseline) baseline = result.baseline;
