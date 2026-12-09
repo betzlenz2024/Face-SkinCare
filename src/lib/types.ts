@@ -45,6 +45,14 @@ export interface SkinReportData {
   morning_routine: RoutineItem[];
   evening_routine: RoutineItem[];
   disclaimer: string;
+  perfectcorp?: {
+    metrics: Array<{
+      type: string;
+      ui_score: number;
+      raw_score: number;
+      mask_urls: string[];
+    }>;
+  };
   scan_quality?: {
     overall_score: number;
     retry_required: boolean;
