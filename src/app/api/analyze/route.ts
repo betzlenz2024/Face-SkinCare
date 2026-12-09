@@ -9,6 +9,7 @@ import { normalizeLanguage } from "@/lib/language";
 import { getLanguage } from "@/lib/language-server";
 import { CANONICAL_CHARACTERISTICS } from "@/lib/skin-terms";
 import { reportDigest } from "@/lib/report-digest";
+import { decodeScanImageDataUrl } from "@/lib/scan-image";
 import type { SkinMetric, SkinReportData } from "@/lib/types";
 import { clampConfidence, hasAllScanAngles, MIN_REPORT_CONFIDENCE, qualityFailure, REQUIRED_SCAN_ANGLES } from "@/lib/scan-quality";
 
@@ -353,8 +354,8 @@ export async function POST(request: Request) {
     : "";
 
   let skinMetrics: SkinMetric[];
+  const frontImage = parsed.images.find((image) => image.angle === "front")!.dataUrl;
   try {
-    const frontImage = parsed.images.find((image) => image.angle === "front")!.dataUrl;
     skinMetrics = scoringProvider === "perfectcorp"
       ? await analyzeWithPerfectCorp(frontImage)
       : await analyzeWithOpenAI(frontImage, openai);
@@ -409,7 +410,7 @@ export async function POST(request: Request) {
     if (!content) throw new Error(english ? "No analysis result was returned." : "Walang natanggap na resulta mula sa pagsusuri.");
 
     const finalized = finalizeReport(JSON.parse(content) as SkinReportData);
-    const report = finalized ? { ...finalized, skin_scoring: { provider: scoringProvider, metrics: skinMetrics } } : null;
+    const report: SkinReportData | null = finalized ? { ...finalized, skin_scoring: { provider: scoringProvider, metrics: skinMetrics } } : null;
     if (!report) {
       return NextResponse.json(
         {
@@ -434,24 +435,61 @@ export async function POST(request: Request) {
 
     if (scanError) throw scanError;
 
+    let reportToSave = report;
+    let referenceImagePath: string | undefined;
+    if (scoringProvider === "openai") {
+      try {
+        const image = decodeScanImageDataUrl(frontImage);
+        if (!image) throw new Error("Front scan image could not be decoded.");
+
+        referenceImagePath = `${user.id}/${scan.id}/front.${image.extension}`;
+        const { error: uploadError } = await supabase.storage
+          .from("scan-images")
+          .upload(referenceImagePath, image.bytes, {
+            contentType: image.contentType,
+            cacheControl: "3600",
+            upsert: false,
+          });
+        if (uploadError) throw uploadError;
+
+        reportToSave = {
+          ...report,
+          skin_scoring: {
+            provider: "openai",
+            metrics: skinMetrics,
+            reference_image_path: referenceImagePath,
+          },
+        };
+      } catch (error) {
+        referenceImagePath = undefined;
+        console.error("OpenAI reference photo storage error:", error);
+      }
+    }
+
     const { data: savedReport, error: reportError } = await supabase
       .from("reports")
       .insert({
         scan_id: scan.id,
         user_id: user.id,
-        summary: report.overall_summary ?? null,
-        data: report,
+        summary: reportToSave.overall_summary ?? null,
+        data: reportToSave,
         model: `${OPENAI_MODEL}+${scoringProvider}-skin-analysis`,
       })
       .select("id")
       .single();
 
-    if (reportError) throw reportError;
+    if (reportError) {
+      if (referenceImagePath) {
+        const { error: cleanupError } = await supabase.storage.from("scan-images").remove([referenceImagePath]);
+        if (cleanupError) console.error("OpenAI reference photo cleanup error:", cleanupError);
+      }
+      throw reportError;
+    }
 
     return NextResponse.json({
       scanId: scan.id,
       reportId: savedReport.id,
-      report,
+      report: reportToSave,
     });
   } catch (error) {
     console.error("analyze route error:", error);

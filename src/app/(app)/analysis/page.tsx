@@ -23,7 +23,7 @@ export default async function AnalysisPage({
   const { id } = await searchParams;
   const supabase = await createClient();
 
-  const columns = "id, summary, data, created_at, model";
+  const columns = "id, user_id, summary, data, created_at, model";
   const { data: report } = id
     ? await supabase
         .from("reports")
@@ -64,6 +64,17 @@ export default async function AnalysisPage({
   const recommendations = data.recommendations ?? [];
   const scoringResult = data.skin_scoring ?? (data.perfectcorp ? { provider: "perfectcorp" as const, metrics: data.perfectcorp.metrics } : null);
   const skinMetrics = scoringResult?.metrics ?? [];
+  let referenceImageUrl: string | null = null;
+  if (scoringResult?.provider === "openai" && scoringResult.reference_image_path?.startsWith(`${report.user_id}/`)) {
+    try {
+      const { data: signedImage, error } = await supabase.storage
+        .from("scan-images")
+        .createSignedUrl(scoringResult.reference_image_path, 300);
+      if (!error) referenceImageUrl = signedImage?.signedUrl ?? null;
+    } catch (error) {
+      console.error("OpenAI reference photo signing error:", error);
+    }
+  }
   const ingredientArt = await loadIngredientArt(
     supabase,
     recommendations.map((item) => item.ingredient),
@@ -130,9 +141,27 @@ export default async function AnalysisPage({
           <h2 id="skin-scoring-results" className="mb-1 font-display text-xl font-semibold">{localized(language, "Skin scan scores", "Skin scan scores")}</h2>
           <p className="mb-3 text-sm text-muted-foreground">
             {scoringResult?.provider === "openai"
-              ? localized(language, "Provider: OpenAI. These are approximate visual estimates, not calibrated to Perfect Corp; OpenAI does not provide skin-analysis overlays.", "Provider: OpenAI. Tinatayang visual scores ito at hindi naka-calibrate sa Perfect Corp; walang skin-analysis overlay ang OpenAI.")
+              ? localized(language, "Provider: OpenAI. These are approximate visual estimates, not calibrated to Perfect Corp. OpenAI does not provide skin-analysis overlays.", "Provider: OpenAI. Tinatayang visual scores ito at hindi naka-calibrate sa Perfect Corp. Walang skin-analysis overlay ang OpenAI.")
               : localized(language, "Provider: Perfect Corp. Scores and visual overlays are returned by Perfect Corp; higher scores indicate a healthier-looking result.", "Provider: Perfect Corp. Mula sa Perfect Corp ang scores at visual overlays; mas mataas na score ay mas healthy ang itsura ayon sa scan.")}
           </p>
+          {scoringResult?.provider === "openai" && (
+            <Card className="mb-3 p-4">
+              <h3 className="font-medium">{localized(language, "Original front photo reference", "Orihinal na front photo reference")}</h3>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {localized(language, "This is the photo used for the OpenAI visual estimate. It is not an analysis overlay.", "Ito ang larawang ginamit sa OpenAI visual estimate. Hindi ito analysis overlay.")}
+              </p>
+              {referenceImageUrl ? (
+                <div className="mt-3 overflow-hidden rounded-xl border border-border bg-muted/30">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={referenceImageUrl} alt={localized(language, "Original front-facing scan photo", "Orihinal na front-facing scan photo")} loading="lazy" className="mx-auto max-h-[480px] w-full object-contain" />
+                </div>
+              ) : (
+                <p role="status" className="mt-3 rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
+                  {localized(language, "The reference photo is unavailable for this report.", "Hindi available ang reference photo para sa report na ito.")}
+                </p>
+              )}
+            </Card>
+          )}
           <div className="grid gap-3 sm:grid-cols-2">
             {skinMetrics.map((metric) => (
               <Card key={metric.type} className="p-4">

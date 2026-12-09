@@ -9,11 +9,12 @@ const SECTIONS = [
   { file: "0020_profile_update_column_grants.sql", title: "0020 — profiles: column-level update grants" },
   { file: "0021_web_search_usage.sql", title: "0021 — search_usage + claim_web_search(): 3 kada araw" },
   { file: "0022_web_search_limit_5.sql", title: "0022 — search limit: 3 -> 5 kada araw" },
+  { file: "0023_openai_scan_images.sql", title: "0023 — private storage para sa OpenAI front photo" },
 ];
 
 const HEADER = `-- ============================================================================
 --  RUN_PENDING.sql
---  Apat na migration na hindi pa naipapatakbo sa Supabase.
+--  Limang migration na hindi pa naipapatakbo sa Supabase.
 -- ============================================================================
 --
 --  PAANO GAMITIN
@@ -33,12 +34,14 @@ const HEADER = `-- =============================================================
 --    0021  search_usage table + claim_web_search(): 3 web search kada araw.
 --    0022  Itinaas ang search limit: 3 -> 5 kada araw. Function lang ang
 --          pinapalitan; buhay pa rin ang table, policy, at grant ng 0021.
+--    0023  Private scan-images bucket at owner-only upload/read/delete policies.
 --
 --  HINDI ITO ANG MIGRATION SOURCE. Generated ito mula sa:
 --    supabase/migrations/0019_single_welcome_credit.sql
 --    supabase/migrations/0020_profile_update_column_grants.sql
 --    supabase/migrations/0021_web_search_usage.sql
 --    supabase/migrations/0022_web_search_limit_5.sql
+--    supabase/migrations/0023_openai_scan_images.sql
 --  I-regenerate: npm run sql:pending
 -- ============================================================================
 `;

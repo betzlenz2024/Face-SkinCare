@@ -11,6 +11,7 @@ const SOURCES = [
   "0020_profile_update_column_grants.sql",
   "0021_web_search_usage.sql",
   "0022_web_search_limit_5.sql",
+  "0023_openai_scan_images.sql",
 ];
 
 describe("RUN_PENDING.sql", () => {
@@ -21,7 +22,7 @@ describe("RUN_PENDING.sql", () => {
     }
   });
 
-  it("tamang pagkakasunod-sunod: 0019 → 0020 → 0021 → 0022", () => {
+  it("tamang pagkakasunod-sunod: 0019 → 0020 → 0021 → 0022 → 0023", () => {
     const positions = SOURCES.map((f) => pending.indexOf(`-- ${f.slice(0, 4)}`));
     expect(positions.every((p) => p > -1)).toBe(true);
     expect(positions).toEqual([...positions].sort((a, b) => a - b));

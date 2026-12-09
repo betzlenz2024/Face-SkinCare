@@ -1,6 +1,6 @@
 -- ============================================================================
 --  RUN_PENDING.sql
---  Apat na migration na hindi pa naipapatakbo sa Supabase.
+--  Limang migration na hindi pa naipapatakbo sa Supabase.
 -- ============================================================================
 --
 --  PAANO GAMITIN
@@ -20,12 +20,14 @@
 --    0021  search_usage table + claim_web_search(): 3 web search kada araw.
 --    0022  Itinaas ang search limit: 3 -> 5 kada araw. Function lang ang
 --          pinapalitan; buhay pa rin ang table, policy, at grant ng 0021.
+--    0023  Private scan-images bucket at owner-only upload/read/delete policies.
 --
 --  HINDI ITO ANG MIGRATION SOURCE. Generated ito mula sa:
 --    supabase/migrations/0019_single_welcome_credit.sql
 --    supabase/migrations/0020_profile_update_column_grants.sql
 --    supabase/migrations/0021_web_search_usage.sql
 --    supabase/migrations/0022_web_search_limit_5.sql
+--    supabase/migrations/0023_openai_scan_images.sql
 --  I-regenerate: npm run sql:pending
 -- ============================================================================
 
@@ -258,3 +260,57 @@ $$;
 
 revoke all on function public.claim_web_search() from public, anon;
 grant execute on function public.claim_web_search() to authenticated;
+
+-- ============================================================================
+-- 0023 — private storage para sa OpenAI front photo
+-- ============================================================================
+
+-- Private storage for the original front-facing photo attached to OpenAI reports.
+-- Files live at <user_id>/<scan_id>/front.<ext>; no scan pixels are stored in report JSON.
+do $$
+begin
+  if not exists (
+    select 1 from information_schema.schemata where schema_name = 'storage'
+  ) then
+    raise notice 'Walang storage schema — laktawan ang 0023.';
+    return;
+  end if;
+
+  insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+  values ('scan-images', 'scan-images', false, 2500000, array['image/jpeg', 'image/png', 'image/webp'])
+  on conflict (id) do update
+    set public = false,
+        file_size_limit = 2500000,
+        allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp'];
+
+  execute $sql$drop policy if exists "scan_images_upload_own" on storage.objects$sql$;
+  execute $sql$
+    create policy "scan_images_upload_own" on storage.objects
+      for insert to authenticated
+      with check (
+        bucket_id = 'scan-images'
+        and (storage.foldername(name))[1] = auth.uid()::text
+      )
+  $sql$;
+
+  execute $sql$drop policy if exists "scan_images_read_own" on storage.objects$sql$;
+  execute $sql$
+    create policy "scan_images_read_own" on storage.objects
+      for select to authenticated
+      using (
+        bucket_id = 'scan-images'
+        and (storage.foldername(name))[1] = auth.uid()::text
+      )
+  $sql$;
+
+  execute $sql$drop policy if exists "scan_images_delete_own" on storage.objects$sql$;
+  execute $sql$
+    create policy "scan_images_delete_own" on storage.objects
+      for delete to authenticated
+      using (
+        bucket_id = 'scan-images'
+        and (storage.foldername(name))[1] = auth.uid()::text
+      )
+  $sql$;
+end;
+$$;

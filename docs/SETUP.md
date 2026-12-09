@@ -198,6 +198,12 @@
     balanse. Ang mga naka-claim na ay mananatili sa 2; ang mga hindi pa nag-claim
     at lahat ng bagong account ay 1.
 
+24. Paste and run [`supabase/migrations/0023_openai_scan_images.sql`](../supabase/migrations/0023_openai_scan_images.sql).
+    Lumilikha ito ng private `scan-images` bucket para sa original front photo
+    ng mga scan na gumagamit ng OpenAI scoring. Report metadata object path lang
+    ang iniimbak; signed URL na tumatagal ng 5 minuto ang ipinapakita sa report.
+    Ang **Delete scan records** sa Settings ay nagtatanggal din ng mga larawang ito.
+
 ## 4. Configure authentication
 
 - **Authentication → Providers → Email**: enable email/password.
@@ -254,7 +260,10 @@ generates the written report and recommendations; when the provider is `openai`,
 OpenAI also scores the front-facing image using `OPENAI_MODEL`. Set
 `PERFECT_CORP_API_KEY` only when `SKIN_SCORING_PROVIDER=perfectcorp`. OpenAI
 scores are approximate visual estimates, are not calibrated to Perfect Corp, and
-do not include Perfect Corp's overlay images. Keep all API keys server-side and
+do not include Perfect Corp's overlay images. OpenAI reports also keep the
+original front-facing photo in the private `scan-images` bucket as a reference.
+Apply migration `0023_openai_scan_images.sql` before enabling OpenAI scoring.
+Deleting scan records removes those photos. Keep all API keys server-side and
 do not use a `NEXT_PUBLIC_` prefix.
 
 For direct GoodDollar payments, configure these **server-side** variables in
@@ -320,6 +329,7 @@ the serverless function (e.g., a queue-based pipeline). Not required for the MVP
 - [ ] Session persists on refresh; protected routes redirect to `/login` when logged out.
 - [ ] Camera permission prompt appears on `/scan`; 5 angles are captured.
 - [ ] Analysis returns a report and appears on Dashboard/Analysis.
+- [ ] With `SKIN_SCORING_PROVIDER=openai`, the report shows one original front-photo reference, not metric overlays.
 - [ ] Assistant answers and stores messages.
 - [ ] Settings: update skin profile; delete scan history.
 - [ ] RLS: a second account cannot read the first account's rows.
