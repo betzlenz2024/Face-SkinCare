@@ -40,7 +40,7 @@ type CaptureResult = { dataUrl: string; quality: ImageQualityMetrics; baseline: 
 /** Gaano katagal hintayin ang tamang pose bago laktawan ang anggulo. */
 const STEP_TIMEOUT_MS = 15_000;
 /** Kailangang steady ang pose nang ganito katagal bago kumuha. */
-const HOLD_MS = 600;
+const HOLD_MS = 1400;
 const DETECT_INTERVAL_MS = 70;
 
 const HINT_COPY: Record<PoseHint, [string, string]> = {
@@ -90,6 +90,8 @@ export default function ScanPage() {
   const [faceCheckStatus, setFaceCheckStatus] = useState<"loading" | "ready" | "fallback">("loading");
   const [faceCheckReason, setFaceCheckReason] = useState<FaceCheckFailure | null>(null);
   const [startingCamera, setStartingCamera] = useState(false);
+  const [foreheadClearConfirmed, setForeheadClearConfirmed] = useState(false);
+  const [poseHeld, setPoseHeld] = useState(false);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -263,6 +265,7 @@ export default function ScanPage() {
       const pose = detector.detect(video, performance.now());
       if (!pose) {
         setPoseHint("no_face");
+        setPoseHeld(false);
         holdStart = null;
         setStepProgress(0);
         await sleep(DETECT_INTERVAL_MS);
@@ -271,6 +274,7 @@ export default function ScanPage() {
 
       const verdict = poseVerdict(baseline ? relativePose(pose, baseline) : pose, step.target);
       setPoseHint(verdict.hint);
+      setPoseHeld(false);
 
       if (!verdict.ok) {
         holdStart = null;
@@ -284,6 +288,7 @@ export default function ScanPage() {
       setStepProgress(Math.min(1, held / HOLD_MS));
 
       if (held >= HOLD_MS) {
+        setPoseHeld(true);
         const captured = captureFrame();
         return captured ? { ...captured, baseline: baseline ? null : pose } : null;
       }
@@ -295,6 +300,7 @@ export default function ScanPage() {
   }
 
   async function runScan() {
+    if (!foreheadClearConfirmed) return;
     if (!streamRef.current) {
       await startCamera();
     }
@@ -304,6 +310,7 @@ export default function ScanPage() {
     imagesRef.current = [];
     setCaptured(0);
     setPoseHint("ok");
+    setPoseHeld(false);
     setPhase("scanning");
 
     const detector = await withTimeout(loadPoseDetector(), 20_000);
@@ -371,6 +378,8 @@ export default function ScanPage() {
     setStepIndex(0);
     setStepProgress(0);
     setPoseHint("ok");
+    setForeheadClearConfirmed(false);
+    setPoseHeld(false);
     setDetectionMode(null);
     setFaceCheckReason(null);
     setError(null);
@@ -458,12 +467,12 @@ export default function ScanPage() {
                     {localized(language, "Preparing face check…", "Nilo-load ang face check…")}
                   </span>
                 ) : (
-                  <span className={`rounded-full px-3 py-1 text-xs font-semibold ${HINT_TONE[poseHint]}`}>
+                  <span className={`rounded-full px-3 py-1 text-xs font-semibold ${poseHint === "ok" && !poseHeld ? "bg-amber-400/90 text-amber-950" : HINT_TONE[poseHint]}`}>
                     {localized(language, HINT_COPY[poseHint][0], HINT_COPY[poseHint][1])}
                   </span>
                 )}
               </div>
-              <p className="mt-2 text-sm text-white/90">{localized(language, ({front:"Look straight at the camera and make sure your whole face is visible.",left:"Slowly turn your head to the left.",right:"Slowly turn your head to the right.",upper:"Raise your chin slightly to show the upper part of your face.",lower:"Lower your chin slightly to show the lower part of your face."} as Record<string,string>)[step.id] ?? step.instruction, step.instruction)}</p>
+              <p className="mt-2 text-sm text-white/90">{localized(language, ({front:"Look straight at the camera. Move your hair away so your forehead and whole face are visible.",left:"Slowly turn your head to the left and hold still.",right:"Slowly turn your head to the right and hold still.",upper:"Raise your chin slightly and move your hair away from your forehead.",lower:"Lower your chin slightly to show the lower part of your face."} as Record<string,string>)[step.id] ?? step.instruction, step.instruction)}</p>
               {detectionMode === "timer" && (
                 <p className="mt-1 text-xs text-amber-300">
                   {localized(language, "Face check is unavailable — using a timer instead.", "Hindi available ang face check — timer na lang ang gagamitin.")}
@@ -509,7 +518,7 @@ export default function ScanPage() {
                   {localized(language, "Analyzing your skin…", "Sinusuri ang balat mo…")}
                 </p>
                 <p className="mx-auto mt-1 max-w-xs text-sm text-primary-foreground/70">
-                  {localized(language, "Perfect Corp is scoring your front scan. OpenAI will explain the results. This usually takes 10–30 seconds.", "Perfect Corp ang magbibigay ng skin scores mula sa front scan. Ipapaliwanag naman ng OpenAI ang results. Karaniwang 10–30 segundo ito.")}
+                  {localized(language, "Your results are being prepared. This usually takes 10–30 seconds.", "Inihahanda na ang mga resulta mo. Karaniwang 10–30 segundo ito.")}
                 </p>
               </div>
             </div>
@@ -557,9 +566,21 @@ export default function ScanPage() {
             )}
           </div>
 
-          <div className="flex gap-2">
+          <div className="flex flex-col gap-3 sm:items-end">
             {phase === "preview" && (
-              <Button onClick={runScan} size="lg">
+              <label className="flex max-w-md items-start gap-2 text-sm text-muted-foreground">
+                <input
+                  type="checkbox"
+                  checked={foreheadClearConfirmed}
+                  onChange={(event) => setForeheadClearConfirmed(event.target.checked)}
+                  className="mt-1 h-4 w-4 accent-primary"
+                />
+                <span>{localized(language, "I moved my hair away so my forehead is visible for the scan.", "Iniligpit ko na ang buhok ko para kita ang noo ko sa buong scan.")}</span>
+              </label>
+            )}
+            <div className="flex gap-2">
+            {phase === "preview" && (
+              <Button onClick={runScan} size="lg" disabled={!foreheadClearConfirmed}>
                 {localized(language, "Start guided scan", "Simulan ang scan")}
               </Button>
             )}
@@ -573,6 +594,7 @@ export default function ScanPage() {
                 {localized(language, "Start over", "Magsimula ulit")}
               </Button>
             )}
+            </div>
           </div>
         </div>
       </div>
