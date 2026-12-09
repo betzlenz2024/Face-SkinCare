@@ -28,7 +28,27 @@ export interface PoseSample {
   pitch: number;
   /** Lapad ng mukha bilang bahagi ng lapad ng frame (0..1). */
   faceWidth: number;
+  /** Normalized face bounds based on cheek, forehead, and chin landmarks. */
+  faceBounds: FaceBounds;
 }
+
+export interface FaceBounds {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+export interface FaceCropRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export const MIN_PERFECT_CORP_FACE_WIDTH = 0.62;
+const TARGET_FACE_WIDTH_IN_CROP = 0.72;
+const MIN_FACE_CROP_SIDE = 480;
 
 export interface PoseTarget {
   yaw: [number, number];
@@ -62,6 +82,12 @@ export function poseFromLandmarks(landmarks: Point[], aspect: number): PoseSampl
 
   const faceWidth = Math.abs(cheekB.x - cheekA.x);
   if (faceWidth < 1e-6) return null;
+  const faceBounds: FaceBounds = {
+    left: Math.min(cheekA.x, cheekB.x),
+    right: Math.max(cheekA.x, cheekB.x),
+    top: Math.min(forehead.y, chin.y),
+    bottom: Math.max(forehead.y, chin.y),
+  };
 
   const midX = (cheekA.x + cheekB.x) / 2;
   const yaw = ((nose.x - midX) / faceWidth) * 100;
@@ -74,7 +100,26 @@ export function poseFromLandmarks(landmarks: Point[], aspect: number): PoseSampl
 
   const pitch = (PITCH_REFERENCE - (noseY - topY) / span) * 180;
 
-  return { yaw, pitch, faceWidth };
+  return { yaw, pitch, faceWidth, faceBounds };
+}
+
+/** Crop around the detected face while aiming for ~72% face width in the image. */
+export function faceCropRect(bounds: FaceBounds, frameWidth: number, frameHeight: number): FaceCropRect {
+  const faceWidthPx = Math.max(1, (bounds.right - bounds.left) * frameWidth);
+  const faceHeightPx = Math.max(1, (bounds.bottom - bounds.top) * frameHeight);
+  const width = Math.min(frameWidth, Math.max(MIN_FACE_CROP_SIDE, faceWidthPx / TARGET_FACE_WIDTH_IN_CROP));
+  const height = Math.min(frameHeight, Math.max(width * 1.05, faceHeightPx * 1.25));
+  const centerX = ((bounds.left + bounds.right) / 2) * frameWidth;
+  const centerY = ((bounds.top + bounds.bottom) / 2) * frameHeight;
+  const x = Math.max(0, Math.min(frameWidth - width, centerX - width / 2));
+  const y = Math.max(0, Math.min(frameHeight - height, centerY - height / 2));
+
+  return {
+    x: Math.round(x),
+    y: Math.round(y),
+    width: Math.round(width),
+    height: Math.round(height),
+  };
 }
 
 /**
@@ -86,6 +131,7 @@ export function relativePose(sample: PoseSample, baseline: PoseSample): PoseSamp
     yaw: sample.yaw - baseline.yaw,
     pitch: sample.pitch - baseline.pitch,
     faceWidth: sample.faceWidth,
+    faceBounds: sample.faceBounds,
   };
 }
 
