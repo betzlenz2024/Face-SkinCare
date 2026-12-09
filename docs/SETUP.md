@@ -239,12 +239,23 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJ...
 NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID=...
 OPENAI_API_KEY=sk-...
 OPENAI_MODEL=gpt-4o-mini
+SKIN_SCORING_PROVIDER=perfectcorp
 ```
 
 Create a WalletConnect/Reown project and copy its **Project ID** into
 `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID`. It is a public client identifier, not a
 wallet secret. Restart the dev server after changing `.env.local`, and add the
 same variable to the hosting provider before deploying.
+
+Set `SKIN_SCORING_PROVIDER` in Vercel (**Settings → Environment Variables**) to
+`perfectcorp` or `openai`, then redeploy. The default is `perfectcorp` when the
+variable is unset. `OPENAI_API_KEY` is required in both modes because OpenAI
+generates the written report and recommendations; when the provider is `openai`,
+OpenAI also scores the front-facing image using `OPENAI_MODEL`. Set
+`PERFECT_CORP_API_KEY` only when `SKIN_SCORING_PROVIDER=perfectcorp`. OpenAI
+scores are approximate visual estimates, are not calibrated to Perfect Corp, and
+do not include Perfect Corp's overlay images. Keep all API keys server-side and
+do not use a `NEXT_PUBLIC_` prefix.
 
 For direct GoodDollar payments, configure these **server-side** variables in
 Vercel (**Settings → Environment Variables**) before deploying:
