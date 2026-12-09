@@ -2,12 +2,14 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { getOpenAI, OPENAI_MODEL } from "@/lib/openai";
+import { analyzeWithOpenAI } from "@/lib/openai-skin-scoring";
 import { analyzeWithPerfectCorp } from "@/lib/perfectcorp";
+import { getSkinScoringProvider, type SkinScoringProvider } from "@/lib/skin-scoring-provider";
 import { normalizeLanguage } from "@/lib/language";
 import { getLanguage } from "@/lib/language-server";
 import { CANONICAL_CHARACTERISTICS } from "@/lib/skin-terms";
 import { reportDigest } from "@/lib/report-digest";
-import type { SkinReportData } from "@/lib/types";
+import type { SkinMetric, SkinReportData } from "@/lib/types";
 import { clampConfidence, hasAllScanAngles, MIN_REPORT_CONFIDENCE, qualityFailure, REQUIRED_SCAN_ANGLES } from "@/lib/scan-quality";
 
 export const maxDuration = 60;
@@ -160,9 +162,26 @@ export const reportJsonSchema = buildReportSchema(routineStepJsonSchema);
  */
 export const legacyReportJsonSchema = buildReportSchema({ type: "string" });
 
-function systemPrompt(language: "en" | "fil") {
+function systemPrompt(language: "en" | "fil", provider: SkinScoringProvider) {
   const responseLanguage = language === "en" ? "natural, clear English" : "natural at malinaw na Filipino";
-  return `You are SkinSight AI by Bebet. Perfect Corp's Skin Analysis API has already analyzed the user's front-facing selfie. You will receive its structured metrics and scores, not the image. Treat those scores as the source of truth; do not invent or alter measurements.\n\nRules:\n- Write ALL user-visible text in ${responseLanguage}.\n- Perfect Corp scores range from 1 to 100; lower scores indicate a more visible concern, while higher scores indicate a healthier-looking result. Explain scores as visual estimates, never medical measurements.\n- Use the supplied metrics to explain likely visible concerns in everyday language. Map acne to acne, age_spot to dark_spots, wrinkle to fine_lines, pore to pores, and other supported metrics only to the closest canonical characteristic. Do not invent dryness, sensitivity, or a disease.\n- For every characteristic, explain the relevant scores and their limits. evidence_angles must include front because Perfect Corp analyzes the front-facing image only. Confidence means confidence in explaining the supplied metric, not medical certainty. Omit unsupported findings.\n- Never diagnose acne, hyperpigmentation, rosacea, melasma, scarring, or any other disease. State what an image-based score cannot establish, such as cause or a medical condition.\n- Do not infer identity, age, gender, ethnicity, or sensitive traits.\n- Recommendations must target a concern supported by the metrics, explain the ingredient purpose, and include concrete usage and safety instructions. Recommend ingredients only, never brands. Prefer one or two evidence-supported ingredients over a generic list.\n- Skip ingredients in the user's allergy list or commonly related ingredients, tell the user to check the full label, and avoid combining multiple strong actives. Include patch testing and slow introduction where appropriate.\n- Build a beginner routine with at most 4 steps morning and 4 evening. Include sun protection when brightening or exfoliating is recommended.\n- The five required scan images passed quality checks before this request. For scan_quality, report all five captured angles as usable, but do not claim Perfect Corp analyzed the side angles.\n- Clearly distinguish visual estimates from things images cannot confirm. Include a non-medical disclaimer.\n- User-declared skin type/concerns are context only; Perfect Corp metrics decide findings. Previous reports are comparison context only; never invent change.\n- Return JSON exactly matching the schema. Keep canonical keys and enum values unchanged; every other string is in ${responseLanguage}.`;
+  const providerName = provider === "perfectcorp" ? "Perfect Corp" : "OpenAI";
+  return `You are SkinSight AI by Bebet. ${providerName} has analyzed only the user's front-facing selfie and returned structured visual scores. You will receive those metrics, not the image. Treat supplied scores as the source of truth and do not invent or alter measurements. Scores from different providers are not calibrated to each other.
+
+Rules:
+- Write ALL user-visible text in ${responseLanguage}.
+- Scores range from 1 to 100; lower scores indicate a more visible concern, while higher scores generally indicate a healthier-looking appearance. Explain them as visual estimates, never medical measurements.
+- For the OpenAI provider, the skin_type metric is confidence in visible skin-type cues, not a skin-health score.
+- Use the supplied metrics to explain likely visible concerns in everyday language. Map acne to acne, age_spot to dark_spots, wrinkle to fine_lines, pore to pores, and other supported metrics only to the closest canonical characteristic. Do not invent dryness, sensitivity, or a disease.
+- For every characteristic, explain the relevant scores and their limits. evidence_angles must include front because the scoring provider analyzes only the front-facing image. Confidence means confidence in explaining the supplied metric, not medical certainty. Omit unsupported findings.
+- Never diagnose acne, hyperpigmentation, rosacea, melasma, scarring, or any other disease. State what an image-based score cannot establish, such as cause or a medical condition.
+- Do not infer identity, age, gender, ethnicity, or sensitive traits.
+- Recommendations must target a concern supported by the metrics, explain the ingredient purpose, and include concrete usage and safety instructions. Recommend ingredients only, never brands. Prefer one or two evidence-supported ingredients over a generic list.
+- Skip ingredients in the user's allergy list or commonly related ingredients, tell the user to check the full label, and avoid combining multiple strong actives. Include patch testing and slow introduction where appropriate.
+- Build a beginner routine with at most 4 steps morning and 4 evening. Include sun protection when brightening or exfoliating is recommended.
+- The five required scan images passed quality checks before this request. For scan_quality, report all five captured angles as usable, but do not claim the provider analyzed the side angles.
+- Clearly distinguish visual estimates from things images cannot confirm. Include a non-medical disclaimer.
+- User-declared skin type/concerns are context only; scoring-provider metrics decide findings. Previous reports are comparison context only; never invent change.
+- Return JSON exactly matching the schema. Keep canonical keys and enum values unchanged; every other string is in ${responseLanguage}.`;
 }
 
 function finalizeReport(raw: SkinReportData) {
@@ -240,7 +259,18 @@ export async function POST(request: Request) {
     );
   }
 
-  if (!process.env.PERFECT_CORP_API_KEY) {
+  let scoringProvider: SkinScoringProvider;
+  try {
+    scoringProvider = getSkinScoringProvider();
+  } catch (error) {
+    console.error("skin scoring provider configuration error:", error);
+    return NextResponse.json(
+      { error: english ? "SKIN_SCORING_PROVIDER must be set to perfectcorp or openai." : "Itakda ang SKIN_SCORING_PROVIDER sa perfectcorp o openai." },
+      { status: 503 },
+    );
+  }
+
+  if (scoringProvider === "perfectcorp" && !process.env.PERFECT_CORP_API_KEY) {
     return NextResponse.json(
       { error: english ? "The Perfect Corp skin scoring API is not configured yet." : "Hindi pa naka-configure ang Perfect Corp skin scoring API." },
       { status: 503 },
@@ -298,8 +328,8 @@ export async function POST(request: Request) {
   ].filter(Boolean) as string[];
   const declaredContext = declared.length
     ? english
-      ? `The user listed these themselves: ${declared.join("; ")}. Treat that as context only — the Perfect Corp metrics decide what the report says.`
-      : `Sariling sinabi ng user: ${declared.join("; ")}. Konteksto lang iyon — ang Perfect Corp metrics pa rin ang batayan ng report.`
+      ? `The user listed these themselves: ${declared.join("; ")}. Treat that as context only — the selected scoring-provider metrics decide what the report says.`
+      : `Sariling sinabi ng user: ${declared.join("; ")}. Konteksto lang iyon — ang metrics ng piniling scoring provider ang batayan ng report.`
     : "";
 
   const { data: previousReport } = await supabase
@@ -322,13 +352,16 @@ export async function POST(request: Request) {
       : `Dating ulat (${previousDate}), para ikumpara:\n${previousDigest}`
     : "";
 
-  let perfectCorpMetrics;
+  let skinMetrics: SkinMetric[];
   try {
-    perfectCorpMetrics = await analyzeWithPerfectCorp(parsed.images.find((image) => image.angle === "front")!.dataUrl);
+    const frontImage = parsed.images.find((image) => image.angle === "front")!.dataUrl;
+    skinMetrics = scoringProvider === "perfectcorp"
+      ? await analyzeWithPerfectCorp(frontImage)
+      : await analyzeWithOpenAI(frontImage, openai);
   } catch (error) {
-    console.error("Perfect Corp skin analysis error:", error);
+    console.error(`${scoringProvider} skin analysis error:`, error);
     return NextResponse.json(
-      { error: english ? "Perfect Corp could not complete this scan. Try a clear, front-facing photo in even lighting." : "Hindi natapos ng Perfect Corp ang scan. Subukan ang malinaw at diretso sa harap na larawan na pantay ang ilaw.", code: "perfect_corp_unavailable" },
+      { error: english ? "The selected skin scoring service could not complete this scan. Try a clear, front-facing photo in even lighting." : "Hindi natapos ng piniling skin scoring service ang scan. Subukan ang malinaw at diretso sa harap na larawan na pantay ang ilaw.", code: "skin_scoring_unavailable" },
       { status: 502 },
     );
   }
@@ -337,8 +370,8 @@ export async function POST(request: Request) {
     {
       type: "text" as const,
       text: english
-        ? `Explain these Perfect Corp results in clear English. Create an organized report and recommendations using only the supplied metrics. Results: ${JSON.stringify(perfectCorpMetrics)}. Captured scan angles: ${angleList}. ${allergyContext} ${declaredContext} ${previousContext}`
-        : `Ipaliwanag ang Perfect Corp results sa malinaw na Filipino. Gumawa ng report at recommendations gamit lamang ang ibinigay na metrics. Results: ${JSON.stringify(perfectCorpMetrics)}. Mga nakuhang anggulo: ${angleList}. ${allergyContext} ${declaredContext} ${previousContext}`,
+        ? `Explain these ${scoringProvider === "perfectcorp" ? "Perfect Corp" : "OpenAI"} visual skin scores in clear English. Create an organized report and recommendations using only the supplied metrics. Results: ${JSON.stringify(skinMetrics)}. Captured scan angles: ${angleList}. ${allergyContext} ${declaredContext} ${previousContext}`
+        : `Ipaliwanag ang visual skin scores mula sa ${scoringProvider === "perfectcorp" ? "Perfect Corp" : "OpenAI"} sa malinaw na Filipino. Gumawa ng report at recommendations gamit lamang ang ibinigay na metrics. Results: ${JSON.stringify(skinMetrics)}. Mga nakuhang anggulo: ${angleList}. ${allergyContext} ${declaredContext} ${previousContext}`,
     },
   ];
 
@@ -348,7 +381,7 @@ export async function POST(request: Request) {
         model: OPENAI_MODEL,
         temperature: 0.5,
         messages: [
-          { role: "system", content: systemPrompt(language) },
+          { role: "system", content: systemPrompt(language, scoringProvider) },
           { role: "user", content: userContent as never },
         ],
         response_format: {
@@ -376,7 +409,7 @@ export async function POST(request: Request) {
     if (!content) throw new Error(english ? "No analysis result was returned." : "Walang natanggap na resulta mula sa pagsusuri.");
 
     const finalized = finalizeReport(JSON.parse(content) as SkinReportData);
-    const report = finalized ? { ...finalized, perfectcorp: { metrics: perfectCorpMetrics } } : null;
+    const report = finalized ? { ...finalized, skin_scoring: { provider: scoringProvider, metrics: skinMetrics } } : null;
     if (!report) {
       return NextResponse.json(
         {
@@ -408,7 +441,7 @@ export async function POST(request: Request) {
         user_id: user.id,
         summary: report.overall_summary ?? null,
         data: report,
-        model: `${OPENAI_MODEL}+perfectcorp-skin-analysis`,
+        model: `${OPENAI_MODEL}+${scoringProvider}-skin-analysis`,
       })
       .select("id")
       .single();

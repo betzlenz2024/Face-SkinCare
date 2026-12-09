@@ -62,7 +62,8 @@ export default async function AnalysisPage({
   const characteristics = data.characteristics ?? [];
   const areas = data.areas ?? [];
   const recommendations = data.recommendations ?? [];
-  const skinMetrics = data.perfectcorp?.metrics ?? [];
+  const scoringResult = data.skin_scoring ?? (data.perfectcorp ? { provider: "perfectcorp" as const, metrics: data.perfectcorp.metrics } : null);
+  const skinMetrics = scoringResult?.metrics ?? [];
   const ingredientArt = await loadIngredientArt(
     supabase,
     recommendations.map((item) => item.ingredient),
@@ -125,9 +126,13 @@ export default async function AnalysisPage({
       </Card>
 
       {skinMetrics.length > 0 && (
-        <section aria-labelledby="perfectcorp-results">
-          <h2 id="perfectcorp-results" className="mb-1 font-display text-xl font-semibold">{localized(language, "Skin scan scores", "Skin scan scores")}</h2>
-          <p className="mb-3 text-sm text-muted-foreground">{localized(language, "Scores and visual overlays returned by Perfect Corp. Higher scores indicate a healthier-looking result.", "Scores at visual overlays mula sa Perfect Corp. Mas mataas na score, mas healthy ang itsura ayon sa scan.")}</p>
+        <section aria-labelledby="skin-scoring-results">
+          <h2 id="skin-scoring-results" className="mb-1 font-display text-xl font-semibold">{localized(language, "Skin scan scores", "Skin scan scores")}</h2>
+          <p className="mb-3 text-sm text-muted-foreground">
+            {scoringResult?.provider === "openai"
+              ? localized(language, "Provider: OpenAI. These are approximate visual estimates, not calibrated to Perfect Corp; OpenAI does not provide skin-analysis overlays.", "Provider: OpenAI. Tinatayang visual scores ito at hindi naka-calibrate sa Perfect Corp; walang skin-analysis overlay ang OpenAI.")
+              : localized(language, "Provider: Perfect Corp. Scores and visual overlays are returned by Perfect Corp; higher scores indicate a healthier-looking result.", "Provider: Perfect Corp. Mula sa Perfect Corp ang scores at visual overlays; mas mataas na score ay mas healthy ang itsura ayon sa scan.")}
+          </p>
           <div className="grid gap-3 sm:grid-cols-2">
             {skinMetrics.map((metric) => (
               <Card key={metric.type} className="p-4">
@@ -139,6 +144,7 @@ export default async function AnalysisPage({
                   <div className="h-full rounded-full bg-primary/70" style={{ width: `${Math.max(0, Math.min(100, metric.ui_score))}%` }} />
                 </div>
                 <p className="mt-2 text-xs text-muted-foreground">{localized(language, `Raw score: ${metric.raw_score.toFixed(1)}. This is a visual estimate, not a medical measurement.`, `Raw score: ${metric.raw_score.toFixed(1)}. Visual estimate ito, hindi medical measurement.`)}</p>
+                {scoringResult?.provider === "openai" && metric.type === "skin_type" && <p className="mt-1 text-xs text-muted-foreground">{localized(language, "For skin type, this score reflects confidence in visible cues, not skin health.", "Para sa skin type, antas ito ng kumpiyansa sa nakikitang palatandaan, hindi score ng kalusugan ng balat.")}</p>}
                 {metric.mask_urls.length > 0 && (
                   <div className="mt-3 grid grid-cols-2 gap-2">
                     {metric.mask_urls.slice(0, 2).map((maskUrl, index) => (

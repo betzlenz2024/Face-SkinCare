@@ -36,6 +36,18 @@ export interface RoutineStep {
 /** Lumang ulat ay string[]; bago ay RoutineStep[]. Parehong tinatanggap. */
 export type RoutineItem = string | RoutineStep;
 
+export interface SkinMetric {
+  type: string;
+  ui_score: number;
+  raw_score: number;
+  mask_urls: string[];
+}
+
+export interface SkinScoringResult {
+  provider: "perfectcorp" | "openai";
+  metrics: SkinMetric[];
+}
+
 export interface SkinReportData {
   overall_summary: string;
   skin_type_guess: string;
@@ -45,13 +57,9 @@ export interface SkinReportData {
   morning_routine: RoutineItem[];
   evening_routine: RoutineItem[];
   disclaimer: string;
+  skin_scoring?: SkinScoringResult;
   perfectcorp?: {
-    metrics: Array<{
-      type: string;
-      ui_score: number;
-      raw_score: number;
-      mask_urls: string[];
-    }>;
+    metrics: SkinMetric[];
   };
   scan_quality?: {
     overall_score: number;
