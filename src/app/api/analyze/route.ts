@@ -328,7 +328,7 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error("Perfect Corp skin analysis error:", error);
     return NextResponse.json(
-      { error: english ? "The skin scoring service could not complete this scan. Check the Perfect Corp API configuration and try again." : "Hindi natapos ng skin scoring service ang scan. Tingnan ang Perfect Corp API configuration at subukan ulit.", code: "perfect_corp_unavailable" },
+      { error: english ? "Perfect Corp could not complete this scan. Try a clear, front-facing photo in even lighting." : "Hindi natapos ng Perfect Corp ang scan. Subukan ang malinaw at diretso sa harap na larawan na pantay ang ilaw.", code: "perfect_corp_unavailable" },
       { status: 502 },
     );
   }
