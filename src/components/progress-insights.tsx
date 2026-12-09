@@ -5,6 +5,7 @@ import type { Severity, SkinCharacteristic, SkinReportData } from "@/lib/types";
 import type { Language } from "@/lib/language";
 import { localized } from "@/lib/language";
 import { canonicalCharacteristic, characteristicLabel } from "@/lib/skin-terms";
+import { compareScans, scanQualityAverage, type ProgressDirection } from "@/lib/progress-comparison";
 
 type ProgressReport = {
   id: string;
@@ -35,6 +36,9 @@ function compareText(current: SkinCharacteristic | undefined, previous: SkinChar
   if (current && !previous) return localized(language, "New in this comparison", "Unang nabanggit sa comparison");
   if (!current && previous) return localized(language, "Not in the latest report", "Wala sa pinakabagong report");
   if (!current || !previous) return localized(language, "Not enough data", "Kulang ang data");
+  if ((current.confidence ?? 0) < 0.55 || (previous.confidence ?? 0) < 0.55) {
+    return localized(language, "Uncertain comparison", "Hindi sigurado ang comparison");
+  }
 
   const difference = severityRank[current.severity] - severityRank[previous.severity];
   if (difference > 0) return localized(language, "Higher severity estimate", "Mas mataas ang severity");
@@ -62,6 +66,65 @@ function comparisonPairs(current: SkinReportData, previous: SkinReportData, lang
     current: latest.get(key),
     previous: earlier.get(key),
   }));
+}
+
+function directionLabel(direction: ProgressDirection, language: Language) {
+  const labels = {
+    improving: ["Improving estimate", "Mas mababang estimate"],
+    stable: ["Mostly stable", "Halos pareho"],
+    worsening: ["Higher estimate", "Mas mataas na estimate"],
+    uncertain: ["Needs more consistent scans", "Kailangan ng mas consistent na scan"],
+  } as const;
+  return localized(language, labels[direction][0], labels[direction][1]);
+}
+
+function ProgressSnapshotCard({ reports, language }: { reports: ProgressReport[]; language: Language }) {
+  if (reports.length < 2) return null;
+
+  const snapshot = compareScans(reports[0].data, reports[1].data);
+  const quality = scanQualityAverage(reports.slice(0, 3));
+  const tone = snapshot.direction === "improving"
+    ? "border-emerald-200 bg-emerald-50/60"
+    : snapshot.direction === "worsening"
+      ? "border-amber-200 bg-amber-50/60"
+      : "border-border bg-card";
+
+  return (
+    <Card className={`p-5 sm:p-6 ${tone}`}>
+      <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
+        <div>
+          <p className="text-sm font-medium text-primary">{localized(language, "Scan-to-scan snapshot", "Snapshot ng bawat scan")}</p>
+          <h2 className="mt-1 font-display text-xl font-semibold">{directionLabel(snapshot.direction, language)}</h2>
+        </div>
+        <p className="text-xs text-muted-foreground">{localized(language, "Based on the two latest reports", "Base sa dalawang pinakabagong report")}</p>
+      </div>
+
+      <div className="mt-4 grid gap-2 sm:grid-cols-4">
+        <div className="rounded-xl border border-border/70 bg-background/70 p-3">
+          <p className="text-xs text-muted-foreground">{localized(language, "Lower estimate", "Mas mababa")}</p>
+          <p className="mt-1 text-2xl font-semibold text-emerald-700">{snapshot.improved}</p>
+        </div>
+        <div className="rounded-xl border border-border/70 bg-background/70 p-3">
+          <p className="text-xs text-muted-foreground">{localized(language, "Stable", "Pareho")}</p>
+          <p className="mt-1 text-2xl font-semibold">{snapshot.stable}</p>
+        </div>
+        <div className="rounded-xl border border-border/70 bg-background/70 p-3">
+          <p className="text-xs text-muted-foreground">{localized(language, "Higher estimate", "Mas mataas")}</p>
+          <p className="mt-1 text-2xl font-semibold text-amber-700">{snapshot.worsened}</p>
+        </div>
+        <div className="rounded-xl border border-border/70 bg-background/70 p-3">
+          <p className="text-xs text-muted-foreground">{localized(language, "Uncertain", "Hindi sigurado")}</p>
+          <p className="mt-1 text-2xl font-semibold text-muted-foreground">{snapshot.uncertain}</p>
+        </div>
+      </div>
+
+      <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
+        {quality === null
+          ? localized(language, "The older reports do not contain scan-quality scores, so the comparison uses the reported visual estimates only.", "Walang scan-quality score ang older reports, kaya visual estimates lang ang ginamit sa comparison.")
+          : localized(language, `Recent scan-quality average: ${Math.round(quality * 100)}%. Keep lighting, distance, and angles similar for a cleaner comparison.`, `Average ng recent scan quality: ${Math.round(quality * 100)}%. Panatilihing pareho ang ilaw, distance, at mga anggulo para mas malinaw ang comparison.`)}
+      </p>
+    </Card>
+  );
 }
 
 function ComparisonCard({ reports, language }: { reports: ProgressReport[]; language: Language }) {
@@ -105,11 +168,11 @@ function ComparisonCard({ reports, language }: { reports: ProgressReport[]; lang
               <div className="mt-3 grid grid-cols-2 gap-3 text-xs">
                 <div>
                   <p className="mb-1 text-muted-foreground">{localized(language, "Previous report", "Lumang report")}</p>
-                  {earlier ? <SeverityBadge severity={earlier.severity} language={language} /> : <span className="text-muted-foreground">{localized(language, "Not mentioned", "Wala")}</span>}
+                  {earlier ? <><SeverityBadge severity={earlier.severity} language={language} /><span className="ml-2 text-muted-foreground">{Math.round((earlier.confidence ?? 0) * 100)}%</span></> : <span className="text-muted-foreground">{localized(language, "Not mentioned", "Wala")}</span>}
                 </div>
                 <div>
                   <p className="mb-1 text-muted-foreground">{localized(language, "Latest report", "Bagong report")}</p>
-                  {current ? <SeverityBadge severity={current.severity} language={language} /> : <span className="text-muted-foreground">{localized(language, "Not mentioned", "Wala")}</span>}
+                  {current ? <><SeverityBadge severity={current.severity} language={language} /><span className="ml-2 text-muted-foreground">{Math.round((current.confidence ?? 0) * 100)}%</span></> : <span className="text-muted-foreground">{localized(language, "Not mentioned", "Wala")}</span>}
                 </div>
               </div>
             </div>
@@ -267,6 +330,7 @@ function SeverityTimelineChart({ reports, language }: { reports: ProgressReport[
 export function ProgressInsights({ reports, language }: { reports: ProgressReport[]; language: Language }) {
   return (
     <div className="space-y-4">
+      <ProgressSnapshotCard reports={reports} language={language} />
       <ComparisonCard reports={reports} language={language} />
       <SeverityTimelineChart reports={reports} language={language} />
     </div>
