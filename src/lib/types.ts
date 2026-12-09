@@ -9,6 +9,9 @@ export interface SkinCharacteristic {
   name: string;
   severity: Severity;
   confidence: number;
+  visual_observation?: string;
+  evidence_angles?: string[];
+  not_confirmable_from_images?: string;
 }
 
 export interface IngredientRecommendation {
@@ -16,6 +19,8 @@ export interface IngredientRecommendation {
   why: string;
   /** Canonical characteristic key na tinutugunan. Wala sa mga lumang ulat. */
   for?: string;
+  usage?: string;
+  safety?: string;
 }
 
 export interface RoutineStep {
@@ -40,6 +45,11 @@ export interface SkinReportData {
   morning_routine: RoutineItem[];
   evening_routine: RoutineItem[];
   disclaimer: string;
+  scan_quality?: {
+    overall_score: number;
+    retry_required: boolean;
+    angle_coverage: Array<{ angle: string; usable: boolean; reason: string }>;
+  };
 }
 
 export interface Profile {

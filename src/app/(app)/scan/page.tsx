@@ -25,6 +25,7 @@ import {
   type FaceCheckFailure,
   type PoseDetector,
 } from "@/lib/face-landmarker";
+import { REQUIRED_SCAN_ANGLES, type ImageQualityMetrics, qualityFailure } from "@/lib/scan-quality";
 
 
 type Phase = "idle" | "preview" | "scanning" | "uploading" | "error";
@@ -32,9 +33,10 @@ type Phase = "idle" | "preview" | "scanning" | "uploading" | "error";
 interface CapturedImage {
   angle: string;
   dataUrl: string;
+  quality: ImageQualityMetrics;
 }
 
-type CaptureResult = { dataUrl: string; baseline: PoseSample | null };
+type CaptureResult = { dataUrl: string; quality: ImageQualityMetrics; baseline: PoseSample | null };
 
 /** Gaano katagal hintayin ang tamang pose bago laktawan ang anggulo. */
 const STEP_TIMEOUT_MS = 15_000;
@@ -155,7 +157,7 @@ export default function ScanPage() {
    * pagbabago sa kulay. Ang tanging pagbabago ay laki (downscale) at salamin
    * (para tugma sa preview) — wala itong epekto sa kondisyon ng balat.
    */
-  function captureFrame(): string | null {
+  function captureFrame(): { dataUrl: string; quality: ImageQualityMetrics } | null {
     const video = videoRef.current;
     if (!video || !video.videoWidth) return null;
     const max = 720;
@@ -178,7 +180,29 @@ export default function ScanPage() {
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
     // 0.9 para hindi madurog ng JPEG ang pores at texture.
-    return canvas.toDataURL("image/jpeg", 0.9);
+    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    let sum = 0;
+    let sumSquares = 0;
+    let edgeSum = 0;
+    let samples = 0;
+    let previous = 0;
+    const stride = Math.max(1, Math.floor(Math.min(canvas.width, canvas.height) / 160));
+    for (let y = 0; y < canvas.height; y += stride) {
+      for (let x = 0; x < canvas.width; x += stride) {
+        const i = (y * canvas.width + x) * 4;
+        const luminance = 0.2126 * pixels[i] + 0.7152 * pixels[i + 1] + 0.0722 * pixels[i + 2];
+        sum += luminance;
+        sumSquares += luminance * luminance;
+        if (samples > 0) edgeSum += Math.abs(luminance - previous);
+        previous = luminance;
+        samples += 1;
+      }
+    }
+    const brightness = samples ? sum / samples : 0;
+    const contrast = samples ? Math.sqrt(Math.max(0, sumSquares / samples - brightness * brightness)) : 0;
+    const sharpness = samples > 1 ? edgeSum / (samples - 1) : 0;
+    const quality = { width: canvas.width, height: canvas.height, brightness, contrast, sharpness };
+    return { dataUrl: canvas.toDataURL("image/jpeg", 0.9), quality };
   }
 
   async function analyze() {
@@ -212,8 +236,8 @@ export default function ScanPage() {
       await sleep(100);
     }
     if (cancelRef.current) return null;
-    const dataUrl = captureFrame();
-    return dataUrl ? { dataUrl, baseline: null } : null;
+    const captured = captureFrame();
+    return captured ? { ...captured, baseline: null } : null;
   }
 
   async function captureWithPose(
@@ -254,8 +278,8 @@ export default function ScanPage() {
       setStepProgress(Math.min(1, held / HOLD_MS));
 
       if (held >= HOLD_MS) {
-        const dataUrl = captureFrame();
-        return dataUrl ? { dataUrl, baseline: baseline ? null : pose } : null;
+        const captured = captureFrame();
+        return captured ? { ...captured, baseline: baseline ? null : pose } : null;
       }
 
       await sleep(DETECT_INTERVAL_MS);
@@ -296,7 +320,7 @@ export default function ScanPage() {
 
       if (result) {
         if (result.baseline) baseline = result.baseline;
-        imagesRef.current.push({ angle: step.id, dataUrl: result.dataUrl });
+        imagesRef.current.push({ angle: step.id, dataUrl: result.dataUrl, quality: result.quality });
         setCaptured(imagesRef.current.length);
       }
       await sleep(200);
@@ -307,14 +331,19 @@ export default function ScanPage() {
       return;
     }
 
-    if (imagesRef.current.length < 3) {
+    const qualityIssue = imagesRef.current.find((image) => qualityFailure(image.quality));
+    if (imagesRef.current.length !== REQUIRED_SCAN_ANGLES.length || qualityIssue) {
       streamRef.current?.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
       setError(
         localized(
           language,
-          "We could not capture enough angles. Move to a brighter spot and try again.",
-          "Kulang ang anggulong nakuha namin. Pumunta sa mas maliwanag na lugar tapos subukan ulit.",
+          qualityIssue
+            ? "The scan images were not clear enough for a reliable result. Use even lighting, hold the phone steady, and try again."
+            : "We could not capture all five angles. Move to a brighter spot and try the complete scan again.",
+          qualityIssue
+            ? "Hindi sapat ang linaw ng scan para maging reliable ang result. Gumamit ng pantay na ilaw, huwag igalaw ang phone, tapos subukan ulit."
+            : "Hindi nakuha ang limang anggulo. Pumunta sa mas maliwanag na lugar at ulitin ang buong scan.",
         ),
       );
       setPhase("error");
