@@ -20,7 +20,6 @@ import { poseVerdict, relativePose, type PoseHint, type PoseSample } from "@/lib
 import {
   getFaceCheckFailure,
   loadPoseDetector,
-  preloadPoseDetector,
   withTimeout,
   type FaceCheckFailure,
   type PoseDetector,
@@ -88,6 +87,7 @@ export default function ScanPage() {
   const [streamNote, setStreamNote] = useState<string | null>(null);
   const [poseHint, setPoseHint] = useState<PoseHint>("ok");
   const [detectionMode, setDetectionMode] = useState<"pose" | "timer" | null>(null);
+  const [faceCheckStatus, setFaceCheckStatus] = useState<"loading" | "ready" | "fallback">("loading");
   const [faceCheckReason, setFaceCheckReason] = useState<FaceCheckFailure | null>(null);
   const [startingCamera, setStartingCamera] = useState(false);
 
@@ -112,6 +112,14 @@ export default function ScanPage() {
       return;
     }
     setStartingCamera(true);
+    setFaceCheckStatus("loading");
+    setFaceCheckReason(null);
+    const detectorPromise = loadPoseDetector();
+    void detectorPromise.then((detector) => {
+      if (!mountedRef.current) return;
+      setFaceCheckStatus(detector ? "ready" : "fallback");
+      if (!detector) setFaceCheckReason(getFaceCheckFailure() ?? "timeout");
+    });
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: {
@@ -140,8 +148,6 @@ export default function ScanPage() {
         await videoRef.current.play().catch(() => {});
       }
       setPhase("preview");
-      // Habang nag-aayos pa ang user, naglo-load na ang detector.
-      preloadPoseDetector();
     } catch {
       setError(
         localized(language, "We could not access your camera. Allow camera access in your browser and try again.", "Hindi namin ma-open ang camera mo. Payagan ang camera sa browser tapos subukan ulit."),
@@ -300,8 +306,9 @@ export default function ScanPage() {
     setPoseHint("ok");
     setPhase("scanning");
 
-    const detector = await withTimeout(loadPoseDetector(), 45_000);
+    const detector = await withTimeout(loadPoseDetector(), 20_000);
     setDetectionMode(detector ? "pose" : "timer");
+    setFaceCheckStatus(detector ? "ready" : "fallback");
     setFaceCheckReason(detector ? null : (getFaceCheckFailure() ?? "timeout"));
 
     let baseline: PoseSample | null = null;
@@ -399,6 +406,16 @@ export default function ScanPage() {
             </p>
           )}
 
+          {phase === "preview" && (
+            <p className={`absolute inset-x-0 ${streamNote ? "top-8" : "top-0"} px-3 py-1.5 text-center text-xs font-medium ${faceCheckStatus === "ready" ? "bg-emerald-400/95 text-emerald-950" : faceCheckStatus === "fallback" ? "bg-amber-400/95 text-amber-950" : "bg-white/90 text-slate-900"}`} role="status" aria-live="polite">
+              {faceCheckStatus === "ready"
+                ? localized(language, "Live face guide ready", "Handa na ang live face guide")
+                : faceCheckStatus === "fallback"
+                  ? localized(language, `Live face guide unavailable — ${faceCheckReason ? FAILURE_COPY[faceCheckReason][0] : "timer mode will be used"}.`, `Hindi gumagana ang live face guide — ${faceCheckReason ? FAILURE_COPY[faceCheckReason][1] : "timer ang gagamitin"}.`)
+                  : localized(language, "Preparing live face guide…", "Inihahanda ang live face guide…")}
+            </p>
+          )}
+
           {/* Face guide */}
           {(phase === "preview" || phase === "scanning") && (
             <div className="pointer-events-none absolute inset-0 grid place-items-center">
@@ -492,7 +509,7 @@ export default function ScanPage() {
                   {localized(language, "Analyzing your skin…", "Sinusuri ang balat mo…")}
                 </p>
                 <p className="mx-auto mt-1 max-w-xs text-sm text-primary-foreground/70">
-                  {localized(language, `AI is analyzing ${captured} captured angles. This usually takes 10–30 seconds.`, `Sinusuri ng AI ang ${captured} anggulong nakuha. Karaniwang tumatagal ito ng 10–30 segundo.`)}
+                  {localized(language, "Perfect Corp is scoring your front scan. OpenAI will explain the results. This usually takes 10–30 seconds.", "Perfect Corp ang magbibigay ng skin scores mula sa front scan. Ipapaliwanag naman ng OpenAI ang results. Karaniwang 10–30 segundo ito.")}
                 </p>
               </div>
             </div>

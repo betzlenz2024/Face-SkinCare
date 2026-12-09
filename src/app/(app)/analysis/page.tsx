@@ -62,6 +62,7 @@ export default async function AnalysisPage({
   const characteristics = data.characteristics ?? [];
   const areas = data.areas ?? [];
   const recommendations = data.recommendations ?? [];
+  const skinMetrics = data.perfectcorp?.metrics ?? [];
   const ingredientArt = await loadIngredientArt(
     supabase,
     recommendations.map((item) => item.ingredient),
@@ -122,6 +123,37 @@ export default async function AnalysisPage({
           </div>
         )}
       </Card>
+
+      {skinMetrics.length > 0 && (
+        <section aria-labelledby="perfectcorp-results">
+          <h2 id="perfectcorp-results" className="mb-1 font-display text-xl font-semibold">{localized(language, "Skin scan scores", "Skin scan scores")}</h2>
+          <p className="mb-3 text-sm text-muted-foreground">{localized(language, "Scores and visual overlays returned by Perfect Corp. Higher scores indicate a healthier-looking result.", "Scores at visual overlays mula sa Perfect Corp. Mas mataas na score, mas healthy ang itsura ayon sa scan.")}</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {skinMetrics.map((metric) => (
+              <Card key={metric.type} className="p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="font-medium capitalize">{metric.type.replaceAll("_", " ")}</span>
+                  <span className="text-sm font-semibold tabular-nums">{Math.round(metric.ui_score)} / 100</span>
+                </div>
+                <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted" role="meter" aria-label={`${metric.type} skin score`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(metric.ui_score)}>
+                  <div className="h-full rounded-full bg-primary/70" style={{ width: `${Math.max(0, Math.min(100, metric.ui_score))}%` }} />
+                </div>
+                <p className="mt-2 text-xs text-muted-foreground">{localized(language, `Raw score: ${metric.raw_score.toFixed(1)}. This is a visual estimate, not a medical measurement.`, `Raw score: ${metric.raw_score.toFixed(1)}. Visual estimate ito, hindi medical measurement.`)}</p>
+                {metric.mask_urls.length > 0 && (
+                  <div className="mt-3 grid grid-cols-2 gap-2">
+                    {metric.mask_urls.slice(0, 2).map((maskUrl, index) => (
+                      <a key={maskUrl} href={maskUrl} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-lg border border-border" aria-label={`${metric.type} visual analysis ${index + 1}`}>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={maskUrl} alt={`${metric.type} skin analysis overlay`} loading="lazy" className="aspect-square w-full object-cover" />
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </Card>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section id="katangian" className="scroll-mt-6">
         <div className="mb-3 flex items-end justify-between gap-3">
