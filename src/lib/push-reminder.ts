@@ -1,6 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
-import { appDateString } from "@/lib/routine";
+import { appDateString, normalizeRoutine, routineStepKey } from "@/lib/routine";
 import { isPushConfigured, sendPush } from "@/lib/push";
+import type { RoutineItem } from "@/lib/types";
 
 type Period = "morning" | "evening";
 
@@ -14,6 +15,23 @@ const COPY: Record<Period, Record<"fil" | "en", { title: string; body: string }>
     en: { title: "Before bed", body: "Finish your evening routine — it takes one tap." },
   },
 };
+
+export function pendingRoutineStepCount(
+  period: Period,
+  routine: RoutineItem[] | null | undefined,
+  completedStepKeys: Iterable<string>,
+) {
+  const completed = new Set(completedStepKeys);
+  return normalizeRoutine(routine).filter((_, index) => !completed.has(routineStepKey(period, index))).length;
+}
+
+function reminderCopy(period: Period, language: "fil" | "en", pendingSteps: number) {
+  const copy = COPY[period][language];
+  const suffix = language === "en"
+    ? `${pendingSteps} step${pendingSteps === 1 ? "" : "s"} left.`
+    : `${pendingSteps} step pa ang natitira.`;
+  return { ...copy, body: `${copy.body} ${suffix}` };
+}
 
 function manilaHour(now = new Date()) {
   return Number(
@@ -76,7 +94,7 @@ export async function handleReminderRequest(request: Request) {
   const userIds = [...new Set(subscriptions.map((row) => row.user_id as string))];
   const { data: logs, error: logsError } = await admin
     .from("routine_logs")
-    .select("user_id, period")
+    .select("user_id, period, step_key")
     .eq("log_date", appDateString())
     .in("user_id", userIds);
 
@@ -86,9 +104,32 @@ export async function handleReminderRequest(request: Request) {
     return Response.json({ error: logsError.message }, { status: 500 });
   }
 
-  const alreadyDone = new Set(
-    (logs ?? []).filter((log) => log.period === period).map((log) => log.user_id as string),
-  );
+  const completedByUser = new Map<string, Set<string>>();
+  for (const log of logs ?? []) {
+    if (log.period !== period) continue;
+    const userId = log.user_id as string;
+    const keys = completedByUser.get(userId) ?? new Set<string>();
+    keys.add(log.step_key as string);
+    completedByUser.set(userId, keys);
+  }
+
+  const { data: reports, error: reportsError } = await admin
+    .from("reports")
+    .select("user_id, data, created_at")
+    .in("user_id", userIds)
+    .order("created_at", { ascending: false });
+
+  if (reportsError) {
+    return Response.json({ error: reportsError.message }, { status: 500 });
+  }
+
+  const latestRoutineByUser = new Map<string, RoutineItem[]>();
+  for (const report of reports ?? []) {
+    const userId = report.user_id as string;
+    if (latestRoutineByUser.has(userId)) continue;
+    const data = report.data as { morning_routine?: RoutineItem[]; evening_routine?: RoutineItem[] } | null;
+    latestRoutineByUser.set(userId, data?.[`${period}_routine` as "morning_routine" | "evening_routine"] ?? []);
+  }
 
   let sent = 0;
   let skipped = 0;
@@ -97,7 +138,9 @@ export async function handleReminderRequest(request: Request) {
   const today = appDateString();
 
   for (const subscription of subscriptions) {
-    if (alreadyDone.has(subscription.user_id as string)) {
+    const userId = subscription.user_id as string;
+    const pendingSteps = pendingRoutineStepCount(period, latestRoutineByUser.get(userId), completedByUser.get(userId) ?? []);
+    if (pendingSteps === 0) {
       skipped += 1;
       continue;
     }
@@ -127,7 +170,7 @@ export async function handleReminderRequest(request: Request) {
       continue;
     }
 
-    const copy = COPY[period][subscription.language === "en" ? "en" : "fil"];
+    const copy = reminderCopy(period, subscription.language === "en" ? "en" : "fil", pendingSteps);
     const result = await sendPush(
       {
         endpoint: subscription.endpoint as string,

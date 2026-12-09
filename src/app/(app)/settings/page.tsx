@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { SignOutButton } from "@/components/sign-out-button";
 import { NotificationToggle } from "@/components/notification-toggle";
+import { PushTestButton } from "@/components/push-test-button";
 import { useLanguage } from "@/components/language-provider";
 import { localized } from "@/lib/language";
 
@@ -189,6 +190,9 @@ export default function SettingsPage() {
           {localized(language, "Get a gentle nudge around 7:00 AM and 7:00 PM if you have not checked off your routine yet. Only sent when there is something left to do.", "Makatanggap ng reminder bandang 7:00 AM at 7:00 PM kung hindi mo pa na-tick ang routine mo. Ipapadala lang kung may natitira pang gagawin.")}
         </p>
         <NotificationToggle />
+        <div className="mt-4 border-t border-border pt-4">
+          <PushTestButton />
+        </div>
       </Card>
 
       <Card>
