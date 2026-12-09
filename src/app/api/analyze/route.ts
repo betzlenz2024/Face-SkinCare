@@ -7,6 +7,7 @@ import { getLanguage } from "@/lib/language-server";
 import { CANONICAL_CHARACTERISTICS } from "@/lib/skin-terms";
 import { reportDigest } from "@/lib/report-digest";
 import type { SkinReportData } from "@/lib/types";
+import { clampConfidence, hasAllScanAngles, MIN_REPORT_CONFIDENCE, qualityFailure, REQUIRED_SCAN_ANGLES } from "@/lib/scan-quality";
 
 export const maxDuration = 60;
 
@@ -16,11 +17,24 @@ const imageSchema = z.object({
     .string()
     .regex(/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/i)
     .max(2_500_000, "Masyadong malaki ang larawan"),
+  quality: z.object({
+    width: z.number().int().positive(),
+    height: z.number().int().positive(),
+    brightness: z.number().finite(),
+    contrast: z.number().finite(),
+    sharpness: z.number().finite(),
+  }),
 });
 
 const bodySchema = z.object({
-  images: z.array(imageSchema).min(1).max(6),
+  images: z.array(imageSchema).length(REQUIRED_SCAN_ANGLES.length),
   language: z.enum(["en", "fil"]).optional(),
+}).superRefine((body, ctx) => {
+  const angles = body.images.map((image) => image.angle);
+  if (!hasAllScanAngles(angles)) ctx.addIssue({ code: "custom", path: ["images"], message: "All five scan angles are required." });
+  body.images.forEach((image, index) => {
+    if (qualityFailure(image.quality)) ctx.addIssue({ code: "custom", path: ["images", index, "quality"], message: "Image quality is insufficient." });
+  });
 });
 
 /**
@@ -55,6 +69,7 @@ function buildReportSchema(routineItem: object) {
       "morning_routine",
       "evening_routine",
       "disclaimer",
+      "scan_quality",
     ],
     properties: {
       overall_summary: { type: "string" },
@@ -76,14 +91,17 @@ function buildReportSchema(routineItem: object) {
         items: {
           type: "object",
           additionalProperties: false,
-          required: ["name", "severity", "confidence"],
+          required: ["name", "severity", "confidence", "visual_observation", "evidence_angles", "not_confirmable_from_images"],
           properties: {
-            name: { type: "string" },
+            name: { type: "string", enum: [...CANONICAL_CHARACTERISTICS] },
             severity: {
               type: "string",
               enum: ["none", "mild", "moderate", "noticeable"],
             },
             confidence: { type: "number" },
+            visual_observation: { type: "string" },
+            evidence_angles: { type: "array", items: { type: "string", enum: [...REQUIRED_SCAN_ANGLES] } },
+            not_confirmable_from_images: { type: "string" },
           },
         },
       },
@@ -92,17 +110,41 @@ function buildReportSchema(routineItem: object) {
         items: {
           type: "object",
           additionalProperties: false,
-          required: ["ingredient", "why", "for"],
+          required: ["ingredient", "why", "for", "usage", "safety"],
           properties: {
             ingredient: { type: "string" },
             why: { type: "string" },
             for: { type: "string", enum: [...CANONICAL_CHARACTERISTICS] },
+            usage: { type: "string" },
+            safety: { type: "string" },
           },
         },
       },
       morning_routine: { type: "array", items: routineItem },
       evening_routine: { type: "array", items: routineItem },
       disclaimer: { type: "string" },
+      scan_quality: {
+        type: "object",
+        additionalProperties: false,
+        required: ["overall_score", "retry_required", "angle_coverage"],
+        properties: {
+          overall_score: { type: "number" },
+          retry_required: { type: "boolean" },
+          angle_coverage: {
+            type: "array",
+            items: {
+              type: "object",
+              additionalProperties: false,
+              required: ["angle", "usable", "reason"],
+              properties: {
+                angle: { type: "string", enum: [...REQUIRED_SCAN_ANGLES] },
+                usable: { type: "boolean" },
+                reason: { type: "string" },
+              },
+            },
+          },
+        },
+      },
       },
     },
   };
@@ -119,11 +161,26 @@ export const legacyReportJsonSchema = buildReportSchema({ type: "string" });
 
 function systemPrompt(language: "en" | "fil") {
   const responseLanguage = language === "en" ? "natural, clear English" : "natural at malinaw na Filipino";
-  return `You are SkinSight AI by Bebet, a careful assistant that reviews visible cosmetic skin characteristics from several face images of the same person, taken from different angles.\n\nRules:\n- Write ALL user-visible text in ${responseLanguage}, including summaries, observations, recommendations, routine steps, and disclaimers. Keep ingredient names and technical terms in their standard spelling when clearer.\n- Describe only visible cosmetic skin characteristics (such as acne, redness, pores, texture, fine lines, dark spots, and possible dryness or oiliness).\n- For the \"name\" field of each characteristic, use exactly one of these keys, lowercase and untranslated: acne, redness, dark_spots, pores, texture, fine_lines, oiliness, dryness, uneven_tone, sensitivity. They are machine identifiers that the app translates for display. Every other string still follows the language rule.\n- Do not identify the person or infer identity, age, gender, ethnicity, or sensitive traits.\n- Do not give medical diagnoses. Present all observations as uncertain visual estimates.\n- Be careful and balanced; do not alarm the user.\n- Confidence must be a number from 0 to 1.\n- Recommend only general skincare ingredients, not branded products; explain potential benefits and avoid combining many strong active ingredients.\n- For each recommendation, set the \"for\" field to the one detected characteristic key it targets. Never recommend an ingredient without a finding that supports it.\n- Choose the ingredient the evidence points to. Do not default to one all-purpose active in every report, and do not repeat the same ingredient list from one report to the next.\n- If two findings genuinely need different ingredients, recommend different ones. If one ingredient serves several findings, say so instead of inventing a second ingredient.\n- Skip ingredients that the user's allergy list rules out, and mention when a lower-strength option is safer to start with.
-- Build the routine as structured steps. "step" is the action (cleanse, treat, moisturize, protect). "product" is the type of product, never a brand (e.g. gentle gel cleanser, 5% niacinamide serum, mineral SPF 50). "ingredient" is the key active or null. "frequency" says how often, e.g. twice daily, every other night, 2x per week — strong actives must start slowly and say so here.
-- Keep each routine realistic for a beginner: at most 4 steps in the morning and 4 in the evening. Always include sun protection in the morning when the routine has any exfoliating or brightening active.
-- The user may have listed their own skin type and concerns. Use that as context, but the images decide what the report says. If they disagree, trust the images and note the difference gently.
-- If a previous report is provided, compare against it. State what changed only when the images support it. Never invent progress.\n- Include patch-testing guidance and suggest seeing a dermatologist for persistent or severe concerns.\n- Return JSON that exactly follows the provided schema. Keep field names and enum values exactly as specified; write every user-facing string value in ${responseLanguage}.`;
+  return `You are SkinSight AI by Bebet, a conservative visual skincare assistant reviewing exactly five images of the same person: front, left, right, upper, and lower.\n\nRules:\n- Write ALL user-visible text in ${responseLanguage}.\n- Analyze all five angles together. Do not treat the front image as representative of the whole face. Use angle_coverage to mark whether each required angle is usable and explain any limitation.\n- Check for visible acne/pimples (name acne), dark spots/hyperpigmentation (name dark_spots), wrinkles (name fine_lines), pores, and visible skin texture. Include other canonical keys only when clearly visible.\n- Only include a characteristic when clearly visible in at least one usable image. If absent, ambiguous, obscured, or suggested only by lighting, omit it rather than reporting it as mild. Do not use severity none as a placeholder.\n- For each characteristic, give a concise visual_observation, list evidence_angles, and state not_confirmable_from_images: what an image cannot establish, such as cause, infection, allergy, or a medical condition. Never diagnose acne, hyperpigmentation, rosacea, melasma, scarring, or any other disease.\n- Confidence is evidence confidence from 0 to 1, not severity. Findings below ${MIN_REPORT_CONFIDENCE} should be omitted.\n- Do not infer identity, age, gender, ethnicity, or sensitive traits.\n- Recommendations must be personalized: each must target a characteristic present in the report, explain the ingredient purpose in why, and include concrete usage and safety instructions. Recommend ingredients only, never brands. Prefer one or two evidence-supported ingredients over a generic list.\n- Skip ingredients in the user's allergy list or commonly related ingredients, tell the user to check the full label, and avoid combining multiple strong actives. Include patch testing and slow introduction where appropriate.\n- Build a beginner routine with at most 4 steps morning and 4 evening. Include sun protection when brightening or exfoliating is recommended.\n- If image quality, coverage, lighting, occlusion, or evidence is insufficient, set retry_required true, mark affected angles unusable, provide no unsupported findings or active recommendations, and ask for another scan in the summary.\n- Clearly distinguish visual estimates from things images cannot confirm. Include a non-medical disclaimer.\n- User-declared skin type/concerns are context only; images decide findings. Previous reports are comparison context only; never invent change.\n- Return JSON exactly matching the schema. Keep canonical keys and enum values unchanged; every other string is in ${responseLanguage}.`;
+}
+
+function finalizeReport(raw: SkinReportData) {
+  const quality = raw.scan_quality;
+  const coverage = Array.isArray(quality?.angle_coverage) ? quality.angle_coverage : [];
+  const coveredAngles = new Set(coverage.filter((item) => item?.usable).map((item) => item?.angle));
+  if (quality?.retry_required || (quality?.overall_score ?? 0) < 0.65 || !hasAllScanAngles([...coveredAngles])) return null;
+
+  const characteristics = (raw.characteristics ?? []).filter((item) => {
+    const confidence = clampConfidence(item.confidence);
+    const evidence = Array.isArray(item.evidence_angles) ? item.evidence_angles : [];
+    return item.severity !== "none" && confidence >= MIN_REPORT_CONFIDENCE && evidence.length > 0 && evidence.every((angle) => REQUIRED_SCAN_ANGLES.includes(angle as (typeof REQUIRED_SCAN_ANGLES)[number]));
+  }).map((item) => ({ ...item, confidence: clampConfidence(item.confidence) }));
+
+  const supported = new Set(characteristics.map((item) => item.name));
+  const recommendations = (raw.recommendations ?? []).filter((item) =>
+    supported.has(item.for ?? "") && (item.usage ?? "").trim().length > 0 && (item.safety ?? "").trim().length > 0,
+  );
+  return { ...raw, characteristics, recommendations };
 }
 
 export async function POST(request: Request) {
@@ -142,7 +199,15 @@ export async function POST(request: Request) {
   try {
     parsed = bodySchema.parse(await request.json());
   } catch {
-    return NextResponse.json({ error: savedEnglish ? "The request is invalid." : "Hindi wastong laman ng kahilingan" }, { status: 400 });
+    return NextResponse.json(
+      {
+        error: savedEnglish
+          ? "This scan is missing one of the five required angles or is not clear enough. Please capture the complete scan again."
+          : "Kulang ang isa sa limang anggulo o hindi sapat ang linaw ng scan. Paki-capture ulit ang buong scan.",
+        code: "rescan_required",
+      },
+      { status: 422 },
+    );
   }
 
   const language = normalizeLanguage(parsed.language ?? savedLanguage);
@@ -294,7 +359,18 @@ export async function POST(request: Request) {
     const content = completion.choices[0]?.message?.content;
     if (!content) throw new Error(english ? "No analysis result was returned." : "Walang natanggap na resulta mula sa pagsusuri.");
 
-    const report = JSON.parse(content);
+    const report = finalizeReport(JSON.parse(content) as SkinReportData);
+    if (!report) {
+      return NextResponse.json(
+        {
+          error: english
+            ? "The images did not provide enough clear evidence for a reliable analysis. Please capture another complete scan in even lighting."
+            : "Hindi sapat ang malinaw na evidence sa mga larawan para maging reliable ang analysis. Paki-capture ulit ang buong scan sa pantay na ilaw.",
+          code: "rescan_required",
+        },
+        { status: 422 },
+      );
+    }
 
     const { data: scan, error: scanError } = await supabase
       .from("scans")

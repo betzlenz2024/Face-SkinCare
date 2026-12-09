@@ -152,6 +152,9 @@ export default async function AnalysisPage({
                   <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-muted" role="meter" aria-label={localized(language, `Confidence level for ${characteristicLabel(item.name, "en")}`, `Antas ng katiyakan para sa ${characteristicLabel(item.name, "fil")}`)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={confidencePercent}>
                     <div className="h-full rounded-full bg-primary/70" style={{ width: `${confidencePercent}%` }} />
                   </div>
+                  {item.visual_observation && <p className="mt-3 text-sm leading-relaxed text-foreground">{item.visual_observation}</p>}
+                  {item.evidence_angles?.length ? <p className="mt-2 text-xs text-muted-foreground">{localized(language, "Seen in: ", "Nakita sa: ")}{item.evidence_angles.join(", ")}</p> : null}
+                  {item.not_confirmable_from_images && <p className="mt-2 text-xs text-muted-foreground"><span className="font-medium">{localized(language, "Image limits: ", "Limit ng image: ")}</span>{item.not_confirmable_from_images}</p>}
                   <p className="mt-2 text-xs text-muted-foreground">{localized(language, "This level is an AI estimate, not a measure of medical certainty.", "Estimate lang ito ng AI, hindi medical na sukatan.")}</p>
                 </div>
               </details>
@@ -215,6 +218,8 @@ export default async function AnalysisPage({
                   <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
                 </summary>
                 <p className="mt-3 border-t border-border pt-3 text-sm leading-relaxed text-muted-foreground">{recommendation.why}</p>
+                {recommendation.usage && <p className="mt-2 text-sm leading-relaxed text-muted-foreground"><span className="font-medium text-foreground">{localized(language, "How to use: ", "Paano gamitin: ")}</span>{recommendation.usage}</p>}
+                {recommendation.safety && <p className="mt-2 text-sm leading-relaxed text-muted-foreground"><span className="font-medium text-foreground">{localized(language, "Safety: ", "Safety: ")}</span>{recommendation.safety}</p>}
                 <ProductFinder ingredient={recommendation.ingredient} />
               </details>
             ))}
