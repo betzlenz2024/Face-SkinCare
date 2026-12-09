@@ -46,6 +46,8 @@ export interface SkinMetric {
 export interface SkinScoringResult {
   provider: "perfectcorp" | "openai";
   metrics: SkinMetric[];
+  /** Private Storage object path; present only for OpenAI scans that saved the front photo. */
+  reference_image_path?: string;
 }
 
 export interface SkinReportData {

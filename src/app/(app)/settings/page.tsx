@@ -92,9 +92,28 @@ export default function SettingsPage() {
     setError(null);
     setMessage(null);
     try {
-      await supabase.from("chat_messages").delete().eq("user_id", userId);
-      await supabase.from("reports").delete().eq("user_id", userId);
-      await supabase.from("scans").delete().eq("user_id", userId);
+      const { data: reports, error: reportsError } = await supabase
+        .from("reports")
+        .select("data")
+        .eq("user_id", userId);
+      if (reportsError) throw reportsError;
+
+      const referencePaths = (reports ?? []).flatMap((report) => {
+        const scoring = (report.data as { skin_scoring?: { reference_image_path?: unknown } } | null)?.skin_scoring;
+        const path = scoring?.reference_image_path;
+        return typeof path === "string" && path.startsWith(`${userId}/`) ? [path] : [];
+      });
+      if (referencePaths.length) {
+        const { error: storageError } = await supabase.storage.from("scan-images").remove(referencePaths);
+        if (storageError) throw storageError;
+      }
+
+      const { error: chatError } = await supabase.from("chat_messages").delete().eq("user_id", userId);
+      if (chatError) throw chatError;
+      const { error: reportError } = await supabase.from("reports").delete().eq("user_id", userId);
+      if (reportError) throw reportError;
+      const { error: scanError } = await supabase.from("scans").delete().eq("user_id", userId);
+      if (scanError) throw scanError;
       setMessage(localized(language, "Your scan records have been deleted.", "Nabura na ang mga scan mo."));
     } catch {
       setError(localized(language, "Records could not be deleted. Please try again.", "Hindi nabura. Subukan ulit."));
@@ -198,7 +217,7 @@ export default function SettingsPage() {
       <Card>
         <h2 className="font-display text-lg font-semibold">{localized(language, "Privacy and data", "Privacy at data")}</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          {localized(language, "SkinSight AI by Bebet treats your facial images and reports as sensitive personal data. Scan images are processed for analysis and are not sold. You can delete your history at any time.", "Sensitive na personal data ang mga larawan ng mukha at report mo. Pinoproseso ang mga larawan at hindi ipinagbibili. Puwede mong burahin ang history anumang oras.")}
+          {localized(language, "SkinSight AI by Bebet treats your facial images and reports as sensitive personal data. OpenAI-scored reports keep the original front photo privately with the report until you delete scan history. Photos are not sold.", "Sensitive na personal data ang mga larawan ng mukha at report mo. Sa OpenAI-scored na report, pribadong naka-save ang original front photo kasama ng report hanggang burahin mo ang scan history. Hindi ipinagbibili ang mga larawan.")}
         </p>
         <div className="mt-4 flex flex-wrap gap-3">
           <Button variant="danger" onClick={deleteHistory} disabled={deleting}>
