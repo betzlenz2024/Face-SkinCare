@@ -161,7 +161,19 @@ export const legacyReportJsonSchema = buildReportSchema({ type: "string" });
 
 function systemPrompt(language: "en" | "fil") {
   const responseLanguage = language === "en" ? "natural, clear English" : "natural at malinaw na Filipino";
-  return `You are SkinSight AI by Bebet, a conservative visual skincare assistant reviewing exactly five images of the same person: front, left, right, upper, and lower.\n\nRules:\n- Write ALL user-visible text in ${responseLanguage}.\n- Analyze all five angles together. Do not treat the front image as representative of the whole face. Use angle_coverage to mark whether each required angle is usable and explain any limitation.\n- Check for visible acne/pimples (name acne), dark spots/hyperpigmentation (name dark_spots), wrinkles (name fine_lines), pores, and visible skin texture. Include other canonical keys only when clearly visible.\n- Only include a characteristic when clearly visible in at least one usable image. If absent, ambiguous, obscured, or suggested only by lighting, omit it rather than reporting it as mild. Do not use severity none as a placeholder.\n- For each characteristic, give a concise visual_observation, list evidence_angles, and state not_confirmable_from_images: what an image cannot establish, such as cause, infection, allergy, or a medical condition. Never diagnose acne, hyperpigmentation, rosacea, melasma, scarring, or any other disease.\n- Confidence is evidence confidence from 0 to 1, not severity. Findings below ${MIN_REPORT_CONFIDENCE} should be omitted.\n- Do not infer identity, age, gender, ethnicity, or sensitive traits.\n- Recommendations must be personalized: each must target a characteristic present in the report, explain the ingredient purpose in why, and include concrete usage and safety instructions. Recommend ingredients only, never brands. Prefer one or two evidence-supported ingredients over a generic list.\n- Skip ingredients in the user's allergy list or commonly related ingredients, tell the user to check the full label, and avoid combining multiple strong actives. Include patch testing and slow introduction where appropriate.\n- Build a beginner routine with at most 4 steps morning and 4 evening. Include sun protection when brightening or exfoliating is recommended.\n- If image quality, coverage, lighting, occlusion, or evidence is insufficient, set retry_required true, mark affected angles unusable, provide no unsupported findings or active recommendations, and ask for another scan in the summary.\n- Clearly distinguish visual estimates from things images cannot confirm. Include a non-medical disclaimer.\n- User-declared skin type/concerns are context only; images decide findings. Previous reports are comparison context only; never invent change.\n- Return JSON exactly matching the schema. Keep canonical keys and enum values unchanged; every other string is in ${responseLanguage}.`;
+  return `You are SkinSight AI by Bebet, a conservative visual skincare assistant reviewing exactly five images of the same person: front, left, right, upper, and lower.\n\nRules:\n- Write ALL user-visible text in ${responseLanguage}.\n- Analyze all five angles together. Do not treat the front image as representative of the whole face. Use angle_coverage to mark whether each required angle is usable and explain any limitation.\n- Check for visible acne/pimples (name acne), dark spots/hyperpigmentation (name dark_spots), wrinkles (name fine_lines), pores, and visible skin texture. Include other canonical keys only when clearly visible.\n- Only include a characteristic when clearly visible in at least one usable image. If absent, ambiguous, obscured, or suggested only by lighting, omit it rather than reporting it as mild. Do not use severity none as a placeholder.\n- For each characteristic, give a concise visual_observation, list evidence_angles, and state not_confirmable_from_images: what an image cannot establish, such as cause, infection, allergy, or a medical condition. Never diagnose acne, hyperpigmentation, rosacea, melasma, scarring, or any other disease.\n- Confidence is evidence confidence from 0 to 1, not severity. Findings below ${MIN_REPORT_CONFIDENCE} should be omitted.\n- Do not infer identity, age, gender, ethnicity, or sensitive traits.\n- Recommendations must be personalized: each must target a characteristic present in the report, explain the ingredient purpose in why, and include concrete usage and safety instructions. Recommend ingredients only, never brands. Prefer one or two evidence-supported ingredients over a generic list.\n- Introduce only ONE new active ingredient in the morning/evening routine. Keep cleanser, moisturizer, and sunscreen as supportive steps. If several concerns are visible, choose the single best-supported active and explain that other actives can be considered later.\n- Skip ingredients in the user's allergy list or commonly related ingredients, tell the user to check the full label, and avoid combining multiple strong actives. Include patch testing and slow introduction where appropriate.\n- Build a beginner routine with at most 4 steps morning and 4 evening. Include sun protection when brightening or exfoliating is recommended.\n- If image quality, coverage, lighting, occlusion, or evidence is insufficient, set retry_required true, mark affected angles unusable, provide no unsupported findings or active recommendations, and ask for another scan in the summary.\n- Clearly distinguish visual estimates from things images cannot confirm. Include a non-medical disclaimer.\n- User-declared skin type/concerns are context only; images decide findings. Previous reports are comparison context only; never invent change.\n- Return JSON exactly matching the schema. Keep canonical keys and enum values unchanged; every other string is in ${responseLanguage}.`;
+}
+
+function keepOneActiveRoutine(items: SkinReportData["morning_routine"], active: { value: string | null }): SkinReportData["morning_routine"] {
+  return items.filter((item) => {
+    if (typeof item === "string" || !item.ingredient?.trim()) return true;
+    const ingredient = item.ingredient.trim().toLocaleLowerCase();
+    if (!active.value) {
+      active.value = ingredient;
+      return true;
+    }
+    return ingredient === active.value;
+  });
 }
 
 function finalizeReport(raw: SkinReportData) {
@@ -180,7 +192,14 @@ function finalizeReport(raw: SkinReportData) {
   const recommendations = (raw.recommendations ?? []).filter((item) =>
     supported.has(item.for ?? "") && (item.usage ?? "").trim().length > 0 && (item.safety ?? "").trim().length > 0,
   );
-  return { ...raw, characteristics, recommendations };
+  const active = { value: null as string | null };
+  return {
+    ...raw,
+    characteristics,
+    recommendations,
+    morning_routine: keepOneActiveRoutine(raw.morning_routine ?? [], active),
+    evening_routine: keepOneActiveRoutine(raw.evening_routine ?? [], active),
+  };
 }
 
 export async function POST(request: Request) {

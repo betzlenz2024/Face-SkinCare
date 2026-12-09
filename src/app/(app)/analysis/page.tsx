@@ -62,6 +62,10 @@ export default async function AnalysisPage({
   const characteristics = data.characteristics ?? [];
   const areas = data.areas ?? [];
   const recommendations = data.recommendations ?? [];
+  const firstRecommendation = recommendations[0];
+  const focusFinding = firstRecommendation?.for
+    ? characteristics.find((item) => item.name === firstRecommendation.for)
+    : characteristics[0];
   const ingredientArt = await loadIngredientArt(
     supabase,
     recommendations.map((item) => item.ingredient),
@@ -120,6 +124,31 @@ export default async function AnalysisPage({
             ))}
             {characteristics.length > 3 && <a href="#katangian" className="inline-flex items-center rounded-full border border-border/80 bg-card px-3 py-1.5 text-sm text-primary hover:underline">+{characteristics.length - 3} {localized(language, "more", "pa")}</a>}
           </div>
+        )}
+      </Card>
+
+      <Card className="border-primary/20 bg-card p-5 sm:p-6">
+        <p className="text-xs font-semibold uppercase tracking-wide text-primary">{localized(language, "What to focus on first", "Ano ang unahin")}</p>
+        {focusFinding ? (
+          <>
+            <h2 className="mt-1 font-display text-xl font-semibold">{characteristicLabel(focusFinding.name, language)}</h2>
+            <p className="mt-2 text-sm leading-relaxed text-foreground">
+              {focusFinding.visual_observation || localized(language, "This is the clearest visible feature in your scan.", "Ito ang pinaka-clear na feature na nakita sa scan mo.")}
+            </p>
+            {firstRecommendation && (
+              <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+                <span className="font-medium text-foreground">{localized(language, "Start with: ", "Unahin: ")}</span>
+                {firstRecommendation.why}
+              </p>
+            )}
+            <p className="mt-3 text-xs text-muted-foreground">
+              {localized(language, "This is a visual estimate. Add only one new active at a time so you can see how your skin responds.", "Visual estimate lang ito. Isang bagong active lang muna para makita kung paano mag-react ang balat mo.")}
+            </p>
+          </>
+        ) : (
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+            {localized(language, "No clear concern was recorded from this scan, so no targeted active is being prioritized.", "Walang clear na concern na na-record sa scan na ito, kaya walang targeted active na inuuna.")}
+          </p>
         )}
       </Card>
 

@@ -68,6 +68,9 @@ export default async function RoutinePage() {
         <p className="mt-1 text-sm text-muted-foreground">
           {localized(language, "Based on your latest analysis. Add only one new product at a time.", "Base sa huling analysis. Isang bagong produkto lang muna bawat dagdag.")}
         </p>
+        <p className="mt-2 max-w-2xl rounded-xl border border-primary/20 bg-primary/5 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
+          {localized(language, "Your routine starts with one targeted active. Keep the rest of the steps supportive, and wait before adding another active.", "Isang targeted active lang muna ang routine mo. Supportive steps muna ang iba, at maghintay bago magdagdag ng panibagong active.")}
+        </p>
       </header>
 
       <Card>
@@ -111,6 +114,8 @@ export default async function RoutinePage() {
                 <p className="mt-3 border-t border-border pt-3 text-sm leading-relaxed text-muted-foreground">
                   {recommendation.why}
                 </p>
+                {recommendation.usage && <p className="mt-2 text-sm leading-relaxed text-muted-foreground"><span className="font-medium text-foreground">{localized(language, "How to use: ", "Paano gamitin: ")}</span>{recommendation.usage}</p>}
+                {recommendation.safety && <p className="mt-2 text-sm leading-relaxed text-muted-foreground"><span className="font-medium text-foreground">{localized(language, "Safety: ", "Safety: ")}</span>{recommendation.safety}</p>}
               </details>
             ))}
           </div>

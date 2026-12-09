@@ -25,6 +25,14 @@ export function reportDigest(data: SkinReportData | null | undefined): string {
         .map((c) => `${c.name} (${c.severity}, ${Math.round((c.confidence ?? 0) * 100)}%)`)
         .join("; ")}`,
     );
+    const tentative = findings.filter((c) => (c.confidence ?? 0) < 0.7);
+    if (tentative.length) {
+      parts.push(
+        `Confidence guidance: Treat ${tentative.map((c) => c.name).join(", ")} as tentative visual estimates. Do not recommend a strong active based only on these findings; explain the uncertainty and suggest a clearer rescan if relevant.`,
+      );
+    }
+  } else {
+    parts.push("Confidence guidance: No clear visible concern was recorded. Do not invent a concern or recommend a targeted active.");
   }
 
   const areas = (data.areas ?? []).filter((a) => a.observations?.length);
