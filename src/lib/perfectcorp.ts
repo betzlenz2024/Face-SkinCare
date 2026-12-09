@@ -8,6 +8,10 @@ export interface PerfectCorpMetric {
 interface ApiResponse {
   status?: number;
   data?: {
+    error?: string;
+    error_code?: string;
+    error_message?: string;
+    message?: string;
     files?: Array<{
       file_id?: string;
       requests?: Array<{ url?: string; headers?: Record<string, string> }>;
@@ -110,7 +114,12 @@ export async function analyzeWithPerfectCorp(dataUrl: string): Promise<PerfectCo
     });
     const result = await readJson(resultResponse);
     const status = result.data?.task_status;
-    if (status === "error") throw new Error("Perfect Corp could not process this scan. Try a clear, front-facing photo in even lighting.");
+    if (status === "error") {
+      const errorCode = result.error_code ?? result.data?.error_code;
+      const errorMessage = result.error ?? result.data?.error ?? result.data?.error_message ?? result.data?.message;
+      const details = [errorCode, errorMessage].filter((value): value is string => typeof value === "string" && value.length > 0);
+      throw new Error(`Perfect Corp task failed${details.length ? ` (${details.join(": ")})` : " (task_status: error; provider gave no details)"}.`);
+    }
     if (status === "success") {
       const metrics = (result.data?.results?.output || []).map(asMetric).filter((item): item is PerfectCorpMetric => item !== null);
       if (metrics.length === 0) throw new Error("Perfect Corp completed the scan without returning skin scores.");
