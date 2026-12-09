@@ -53,7 +53,7 @@ export function PushTestButton() {
       } else if (!body.pushConfigured) {
         setMessage(localized(language, "The VAPID keys are missing on the server.", "Kulang ang VAPID keys sa server."));
       } else if (!body.subscriptions) {
-        setMessage(localized(language, "No device is saved yet. Turn on order alerts first.", "Wala pang naka-save na device. I-on muna ang order alerts."));
+        setMessage(localized(language, "No device is saved yet. Turn on routine reminders first.", "Wala pang naka-save na device. I-on muna ang routine reminders."));
       } else if (body.sent) {
         setMessage(
           localized(
@@ -66,8 +66,8 @@ export function PushTestButton() {
         setMessage(
           localized(
             language,
-            "Nothing was delivered. Turn alerts off and on again, then retry.",
-            "Walang naipadala. I-off at i-on ulit ang alerts, tapos subukan ulit.",
+            "Nothing was delivered. Turn reminders off and on again, then retry.",
+            "Walang naipadala. I-off at i-on ulit ang reminders, tapos subukan ulit.",
           ),
         );
       }
