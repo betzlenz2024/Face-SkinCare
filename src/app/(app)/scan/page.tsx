@@ -16,7 +16,15 @@ import { SCAN_STEPS } from "@/lib/scan-config";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/components/language-provider";
 import { localized } from "@/lib/language";
-import { poseVerdict, relativePose, type PoseHint, type PoseSample } from "@/lib/face-pose";
+import {
+  faceCropRect,
+  MIN_PERFECT_CORP_FACE_WIDTH,
+  poseVerdict,
+  relativePose,
+  type FaceBounds,
+  type PoseHint,
+  type PoseSample,
+} from "@/lib/face-pose";
 import {
   getFaceCheckFailure,
   loadPoseDetector,
@@ -46,7 +54,7 @@ const DETECT_INTERVAL_MS = 70;
 const HINT_COPY: Record<PoseHint, [string, string]> = {
   ok: ["Hold still…", "Huwag gumalaw…"],
   no_face: ["Move your face into the oval", "Ilagay ang mukha sa loob ng hugis"],
-  too_far: ["Move closer to the camera", "Lumapit sa kamera"],
+  too_far: ["Move closer until your face fills most of the guide", "Lumapit hanggang mapuno ng mukha mo ang halos buong guide"],
   turn_left: ["Turn a little more to your left", "Lumingon pa nang bahagya pakaliwa"],
   turn_right: ["Turn a little more to your right", "Lumingon pa nang bahagya pakanan"],
   chin_up: ["Raise your chin a little", "Itaas nang bahagya ang baba"],
@@ -165,14 +173,17 @@ export default function ScanPage() {
    * pagbabago sa kulay. Ang tanging pagbabago ay laki (downscale) at salamin
    * (para tugma sa preview) — wala itong epekto sa kondisyon ng balat.
    */
-  function captureFrame(): { dataUrl: string; quality: ImageQualityMetrics } | null {
+  function captureFrame(faceBounds?: FaceBounds): { dataUrl: string; quality: ImageQualityMetrics } | null {
     const video = videoRef.current;
     if (!video || !video.videoWidth) return null;
     const max = 720;
-    const scale = Math.min(1, max / Math.max(video.videoWidth, video.videoHeight));
+    const crop = faceBounds
+      ? faceCropRect(faceBounds, video.videoWidth, video.videoHeight)
+      : { x: 0, y: 0, width: video.videoWidth, height: video.videoHeight };
+    const scale = Math.min(1, max / Math.max(crop.width, crop.height));
     const canvas = document.createElement("canvas");
-    canvas.width = Math.round(video.videoWidth * scale);
-    canvas.height = Math.round(video.videoHeight * scale);
+    canvas.width = Math.round(crop.width * scale);
+    canvas.height = Math.round(crop.height * scale);
     const ctx = canvas.getContext("2d");
     if (!ctx) return null;
 
@@ -185,7 +196,7 @@ export default function ScanPage() {
     // ng gumagamit ang siyang sinusuri.
     ctx.translate(canvas.width, 0);
     ctx.scale(-1, 1);
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    ctx.drawImage(video, crop.x, crop.y, crop.width, crop.height, 0, 0, canvas.width, canvas.height);
 
     // 0.9 para hindi madurog ng JPEG ang pores at texture.
     const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
@@ -272,6 +283,15 @@ export default function ScanPage() {
         continue;
       }
 
+      if (step.id === "front" && pose.faceWidth < MIN_PERFECT_CORP_FACE_WIDTH) {
+        setPoseHint("too_far");
+        setPoseHeld(false);
+        holdStart = null;
+        setStepProgress(0);
+        await sleep(DETECT_INTERVAL_MS);
+        continue;
+      }
+
       const verdict = poseVerdict(baseline ? relativePose(pose, baseline) : pose, step.target);
       setPoseHint(verdict.hint);
       setPoseHeld(false);
@@ -289,7 +309,7 @@ export default function ScanPage() {
 
       if (held >= HOLD_MS) {
         setPoseHeld(true);
-        const captured = captureFrame();
+        const captured = captureFrame(step.id === "front" ? pose.faceBounds : undefined);
         return captured ? { ...captured, baseline: baseline ? null : pose } : null;
       }
 
@@ -428,7 +448,7 @@ export default function ScanPage() {
           {/* Face guide */}
           {(phase === "preview" || phase === "scanning") && (
             <div className="pointer-events-none absolute inset-0 grid place-items-center">
-              <div className="h-[72%] w-[52%] rounded-[50%] border-2 border-dashed border-white/70" />
+              <div className="h-[86%] w-[76%] rounded-[50%] border-2 border-dashed border-white/70" />
             </div>
           )}
 
@@ -472,7 +492,7 @@ export default function ScanPage() {
                   </span>
                 )}
               </div>
-              <p className="mt-2 text-sm text-white/90">{localized(language, ({front:"Look straight at the camera. Move your hair away so your forehead and whole face are visible.",left:"Slowly turn your head to the left and hold still.",right:"Slowly turn your head to the right and hold still.",upper:"Raise your chin slightly and move your hair away from your forehead.",lower:"Lower your chin slightly to show the lower part of your face."} as Record<string,string>)[step.id] ?? step.instruction, step.instruction)}</p>
+              <p className="mt-2 text-sm text-white/90">{localized(language, ({front:"Look straight at the camera and move closer until your face fills most of the oval. Keep your forehead and chin visible.",left:"Slowly turn your head to the left and hold still.",right:"Slowly turn your head to the right and hold still.",upper:"Raise your chin slightly and move your hair away from your forehead.",lower:"Lower your chin slightly to show the lower part of your face."} as Record<string,string>)[step.id] ?? step.instruction, step.id === "front" ? "Tumingin nang diretso sa camera at lumapit hanggang mapuno ng mukha mo ang halos buong hugis. Tiyaking kita pa rin ang noo at baba." : step.instruction)}</p>
               {detectionMode === "timer" && (
                 <p className="mt-1 text-xs text-amber-300">
                   {localized(language, "Face check is unavailable — using a timer instead.", "Hindi available ang face check — timer na lang ang gagamitin.")}
