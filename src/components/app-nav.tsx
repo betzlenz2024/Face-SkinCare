@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
-import { ClipboardList, ImageIcon, Loader2, Menu, MessageCircle, Settings, User, Wallet, X } from "lucide-react";
+import { ClipboardList, ImageIcon, Loader2, Menu, MessageCircle, Settings, TrendingUp, User, Wallet, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/components/language-provider";
 import { LanguageSelector } from "@/components/language-selector";
@@ -99,6 +99,7 @@ export function AppNav({ variant = "sidebar" }: AppNavProps) {
       : [
           ...items,
           { href: "/admin/orders", en: "Payments", fil: "Mga bayad", icon: ClipboardList, badge: pendingOrders },
+          { href: "/admin/finance", en: "Finance", fil: "Panalapi", icon: TrendingUp },
         ];
 
   const links = visibleItems.map((item) => {

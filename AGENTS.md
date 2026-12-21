@@ -246,7 +246,12 @@ per-image cost instead of recomputing tokens. `/create` drives it through
 `/api/images`; output goes to the private `generated-images` bucket and an
 `assets` row.
 
-Not built yet: the admin finance dashboard. The blueprint is
+`0031_student_ai_finance.sql` adds `finance_summary(days)`: revenue, provider
+spend, held budget, margin, credits granted/consumed/outstanding, active plans
+and trials, pending and declined orders, failed jobs, unknown-cost requests and
+the daily series. `/admin/finance` renders it for admins.
+
+Not built yet: reconciliation against the GCash statement. The blueprint is
 `Student_AI_Platform_Project_Blueprint.pdf` at the workspace root. The trial is
 7 days; plans are 30 days. Apply pending migrations by pasting
 `supabase/RUN_PENDING.sql` into the Supabase SQL editor.
