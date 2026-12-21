@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getOpenAI, OPENAI_IMAGE_MODEL } from "@/lib/openai";
 import { readCreditSummary } from "@/lib/credits";
+import { loadEntitlement } from "@/lib/plans";
 
 export const maxDuration = 120;
 
@@ -36,6 +37,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "invalid prompt" }, { status: 400 });
   }
 
+  const admin = createAdminClient();
+  if (!admin) {
+    return NextResponse.json({ error: "not configured" }, { status: 503 });
+  }
+
   let openai;
   try {
     openai = getOpenAI();
@@ -44,7 +50,26 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "not configured" }, { status: 503 });
   }
 
-  const { data: rate } = await supabase
+  const entitlement = await loadEntitlement(admin, user.id);
+  const hd = entitlement.flags.image_quality === "hd";
+
+  if (entitlement.flags.images_per_period !== null) {
+    const { data: used, error: usedError } = await admin.rpc("images_used", { p_user_id: user.id });
+    if (usedError) console.error("images_used error:", usedError);
+    const count = typeof used === "number" ? used : 0;
+    if (count >= entitlement.flags.images_per_period) {
+      return NextResponse.json(
+        {
+          error: `Ang ${entitlement.planCode} plan ay may ${entitlement.flags.images_per_period} larawan lang. Mag-upgrade para makagawa pa.`,
+          code: "image_limit_reached",
+          limit: entitlement.flags.images_per_period,
+        },
+        { status: 403 },
+      );
+    }
+  }
+
+  const { data: rate } = await admin
     .from("model_rates")
     .select("id")
     .eq("kind", "image")
@@ -56,13 +81,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "not configured" }, { status: 503 });
   }
 
-  await supabase.rpc("claim_trial_credits");
+  await admin.rpc("grant_trial_for", { p_user_id: user.id });
 
+  // Ang HD ay mas mahal sa provider, kaya dalawang yunit ang hinihold.
+  // Pansamantala ito hanggang ma-verify ang totoong presyo ng HD.
   const reservation = (
-    await supabase.rpc("reserve_image_credits", {
+    await admin.rpc("reserve_image_credits", {
       p_user_id: user.id,
       p_rate_id: rate.id,
-      p_images: 1,
+      p_images: hd ? 2 : 1,
       p_idempotency_key: randomUUID(),
     })
   ).data as ReserveResult | null;
@@ -91,6 +118,7 @@ export async function POST(request: Request) {
       model: OPENAI_IMAGE_MODEL,
       prompt: parsed.data.prompt,
       size: parsed.data.size,
+      quality: hd ? "high" : "medium",
       n: 1,
     });
 
@@ -98,9 +126,6 @@ export async function POST(request: Request) {
     if (!base64) {
       throw new Error("no image returned");
     }
-
-    const admin = createAdminClient();
-    if (!admin) throw new Error("service role missing");
 
     const objectPath = `${user.id}/${randomUUID()}.png`;
     const bytes = Buffer.from(base64, "base64");
@@ -122,7 +147,7 @@ export async function POST(request: Request) {
     if (assetError) throw new Error(assetError.message);
 
     const billed = (
-      await supabase.rpc("settle_credits", {
+      await admin.rpc("settle_credits", {
         p_usage_id: reservation.usage_id,
         p_actual_input_tokens: 0,
         p_actual_output_tokens: 0,
@@ -145,7 +170,7 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     console.error("image route error:", error);
-    await supabase.rpc("release_credits", {
+    await admin.rpc("release_credits", {
       p_usage_id: reservation.usage_id,
       p_reason: "provider_error",
     });

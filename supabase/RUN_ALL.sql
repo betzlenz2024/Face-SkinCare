@@ -2,7 +2,7 @@
 --  RUN_ALL.sql — para sa BAGONG Supabase project
 -- ============================================================================
 --
---  Ito ang LAHAT ng migration, 0001 hanggang 0032, sa tamang
+--  Ito ang LAHAT ng migration, 0001 hanggang 0036, sa tamang
 --  pagkakasunod-sunod. Isang paste lang.
 --
 --  PAANO GAMITIN
@@ -3642,3 +3642,793 @@ create policy "chat_delete_own" on public.chat_messages
 -- ibinibigay para hindi umasa sa default ng project.
 grant select, insert, delete on public.chat_messages to authenticated;
 grant all on public.chat_messages to service_role;
+
+-- ==========================================================================
+-- 0033_student_ai_plans_v2.sql
+-- ==========================================================================
+
+-- ---------------------------------------------------------------------------
+-- 0033 — Student AI: bagong plan versions at plan entitlements
+--
+-- Immutable ang plan_versions, kaya bagong version ang paraan ng pagbabago ng
+-- presyo. Hindi ginalaw ang version 1: iyon ang binili ng mga existing na
+-- subscriber, at iyon pa rin ang nakalagay sa mga confirmed order.
+--
+-- Ang limits ay nasa feature_flags. Ang code ang nagpapatupad; hindi ito
+-- dekorasyon. Idempotent: ligtas ulitin.
+-- ---------------------------------------------------------------------------
+
+-- 1. Bagong versions -------------------------------------------------------
+insert into public.plan_versions (plan_code, version, price_php_centavos, credits, ttl_days, feature_flags)
+values
+  ('trial', 2,     0,   30,  7, '{
+     "max_chars": 2000, "max_input_tokens": 4096, "max_output_tokens": 512,
+     "daily_chat_limit": 10, "images_per_period": 1,
+     "image_quality": "standard", "models": ["basic"],
+     "pdf": false, "report": false, "reasoning": false
+   }'::jsonb),
+  ('basic', 2,  4900,  150, 30, '{
+     "max_chars": 4000, "max_input_tokens": 8192, "max_output_tokens": 1024,
+     "daily_chat_limit": null, "images_per_period": null,
+     "image_quality": "standard", "models": ["basic"],
+     "pdf": false, "report": false, "reasoning": false
+   }'::jsonb),
+  ('plus',  2,  9900,  300, 30, '{
+     "max_chars": 8000, "max_input_tokens": 16384, "max_output_tokens": 2048,
+     "daily_chat_limit": null, "images_per_period": null,
+     "image_quality": "standard", "models": ["basic", "advanced"],
+     "pdf": true, "report": false, "reasoning": false
+   }'::jsonb),
+  ('pro',   2, 39900, 1200, 30, '{
+     "max_chars": 32000, "max_input_tokens": 32768, "max_output_tokens": 8192,
+     "daily_chat_limit": null, "images_per_period": null,
+     "image_quality": "hd", "models": ["basic", "advanced", "reasoning"],
+     "pdf": true, "report": true, "reasoning": true
+   }'::jsonb)
+on conflict (plan_code, version) do nothing;
+
+-- 2. Flags ng pinakabagong version ----------------------------------------
+-- Ang limits ay laging mula sa kasalukuyang version ng plan code. Ang
+-- credits at presyo naman ay mula sa version na binili ng user, para hindi
+-- mabago ang nabiling terms.
+create or replace function public.plan_flags(p_plan_code text)
+returns jsonb
+language sql stable set search_path = public, pg_temp as $$
+  select coalesce(
+    (select pv.feature_flags
+       from public.plan_versions pv
+      where pv.plan_code = p_plan_code
+      order by pv.version desc
+      limit 1),
+    '{}'::jsonb
+  )
+$$;
+
+-- 3. Anong plan ang aktibo ngayon ----------------------------------------
+create or replace function public.effective_plan(p_user_id uuid)
+returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_code text;
+  v_version uuid;
+  v_credits integer;
+  v_price integer;
+  v_ends timestamptz;
+  v_trial boolean := false;
+begin
+  select pv.plan_code, pv.id, pv.credits, pv.price_php_centavos, s.ends_at
+    into v_code, v_version, v_credits, v_price, v_ends
+    from public.subscriptions s
+    join public.plan_versions pv on pv.id = s.plan_version_id
+   where s.user_id = p_user_id and s.status = 'active' and s.ends_at > now()
+   order by s.ends_at desc
+   limit 1;
+
+  if v_code is null then
+    select pv.plan_code, pv.id, pv.credits, pv.price_php_centavos, t.expires_at
+      into v_code, v_version, v_credits, v_price, v_ends
+      from public.trial_grants t
+      join public.plan_versions pv on pv.id = t.plan_version_id
+     where t.user_id = p_user_id and t.expires_at > now()
+     order by t.expires_at desc
+     limit 1;
+    v_trial := v_code is not null;
+  end if;
+
+  -- Walang aktibong plan: pinakamababang limit pa rin ang ipapatupad.
+  if v_code is null then
+    v_code := 'trial';
+    v_trial := true;
+  end if;
+
+  return jsonb_build_object(
+    'ok', true,
+    'plan_code', v_code,
+    'plan_version_id', v_version,
+    'credits_total', coalesce(v_credits, 0),
+    'price_php_centavos', coalesce(v_price, 0),
+    'expires_at', v_ends,
+    'is_trial', v_trial,
+    'flags', public.plan_flags(v_code)
+  );
+end $$;
+
+-- 4. Para sa UI: sariling plan lang --------------------------------------
+create or replace function public.my_plan()
+returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_user uuid := auth.uid();
+begin
+  if v_user is null then
+    return jsonb_build_object('ok', false, 'reason', 'unauthenticated');
+  end if;
+  return public.effective_plan(v_user);
+end $$;
+
+-- 5. Mga bilang para sa daily at trial caps ------------------------------
+create or replace function public.chat_requests_today(p_user_id uuid)
+returns integer
+language sql stable set search_path = public, pg_temp as $$
+  select count(*)::integer
+    from public.usage_requests
+   where user_id = p_user_id
+     and kind = 'text'
+     and created_at >= (date_trunc('day', now() at time zone 'Asia/Manila')
+                        at time zone 'Asia/Manila')
+$$;
+
+create or replace function public.images_used(p_user_id uuid)
+returns integer
+language sql stable set search_path = public, pg_temp as $$
+  select count(*)::integer
+    from public.usage_requests
+   where user_id = p_user_id
+     and kind = 'image'
+     and status in ('reserved', 'in_flight', 'settled')
+$$;
+
+-- 6. Isang billable request kada account ---------------------------------
+insert into public.platform_settings (key, value) values
+  ('max_concurrent_requests', '1'::jsonb)
+on conflict (key) do update set value = '1'::jsonb;
+
+-- 7. Grants --------------------------------------------------------------
+revoke all on function public.effective_plan(uuid) from public, anon, authenticated;
+revoke all on function public.chat_requests_today(uuid) from public, anon, authenticated;
+revoke all on function public.images_used(uuid) from public, anon, authenticated;
+revoke all on function public.my_plan() from public, anon;
+grant execute on function public.effective_plan(uuid) to service_role;
+grant execute on function public.chat_requests_today(uuid) to service_role;
+grant execute on function public.images_used(uuid) to service_role;
+grant execute on function public.my_plan() to authenticated, service_role;
+grant execute on function public.plan_flags(text) to authenticated, service_role;
+
+-- ==========================================================================
+-- 0034_student_ai_accounting.sql
+-- ==========================================================================
+
+-- ---------------------------------------------------------------------------
+-- 0034 — Student AI: accounting hardening
+--
+-- Apat na bagay:
+--   1. Ang totoong gastos (USD mula sa provider) ang sinusuri, hindi tantiya.
+--   2. Kapag lumampas ang gastos sa hold, may variance record at pause.
+--   3. Kapag hindi tiyak ang usage, 'unknown' — hindi "libre".
+--   4. Ang money RPCs ay service_role lang. Hindi pwedeng tawagan ng browser.
+--
+-- Idempotent: ligtas ulitin.
+-- ---------------------------------------------------------------------------
+
+-- 1. Mga bagong column -----------------------------------------------------
+alter table public.usage_requests
+  add column if not exists actual_usd_micros bigint,
+  add column if not exists variance_units integer not null default 0,
+  add column if not exists calls integer not null default 1,
+  add column if not exists usage_source text not null default 'estimated';
+
+alter table public.usage_requests
+  drop constraint if exists usage_requests_source_check;
+alter table public.usage_requests
+  add constraint usage_requests_source_check
+  check (usage_source in ('provider_reported', 'estimated', 'unknown'));
+
+-- 2. Trial grant para sa server ------------------------------------------
+-- Kapareho ng claim_trial_credits(), pero tahasang p_user_id — kaya
+-- service_role lang ang makakatawag at hindi ito umaasa sa auth.uid().
+create or replace function public.grant_trial_for(p_user_id uuid)
+returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_campaign public.trial_campaigns%rowtype;
+  v_plan public.plan_versions%rowtype;
+  v_grant uuid;
+  v_lot uuid;
+  v_expires timestamptz;
+begin
+  if p_user_id is null then
+    return jsonb_build_object('ok', false, 'reason', 'unauthenticated');
+  end if;
+
+  if exists (select 1 from public.trial_grants where user_id = p_user_id) then
+    return jsonb_build_object('ok', false, 'reason', 'already_claimed');
+  end if;
+
+  select * into v_campaign
+  from public.trial_campaigns
+  where active
+  order by created_at
+  limit 1
+  for update;
+
+  if not found then
+    return jsonb_build_object('ok', false, 'reason', 'no_campaign');
+  end if;
+
+  if v_campaign.slots_used >= v_campaign.slots then
+    return jsonb_build_object('ok', false, 'reason', 'campaign_full');
+  end if;
+
+  select * into v_plan
+  from public.plan_versions
+  where plan_code = 'trial'
+  order by version desc
+  limit 1;
+
+  if not found then
+    return jsonb_build_object('ok', false, 'reason', 'no_trial_plan');
+  end if;
+
+  v_expires := now() + make_interval(days => v_plan.ttl_days);
+
+  insert into public.trial_grants (
+    user_id, campaign_id, plan_version_id, expires_at, budget_hold_php_micros
+  ) values (
+    p_user_id, v_campaign.id, v_plan.id, v_expires, 0
+  ) returning id into v_grant;
+
+  insert into public.credit_lots (user_id, trial_grant_id, granted, expires_at)
+  values (p_user_id, v_grant, v_plan.credits, v_expires)
+  returning id into v_lot;
+
+  insert into public.credit_entries (lot_id, kind, units, idempotency_key, reason)
+  values (v_lot, 'grant', v_plan.credits, 'trial-grant:' || p_user_id, 'trial');
+
+  update public.trial_campaigns
+  set slots_used = slots_used + 1
+  where id = v_campaign.id;
+
+  return jsonb_build_object(
+    'ok', true, 'credits', v_plan.credits, 'lot_id', v_lot, 'expires_at', v_expires
+  );
+end $$;
+
+-- 3. Settlement gamit ang totoong USD cost --------------------------------
+-- Ang provider ang nagsasabi ng gastos (hal. usage.cost ng OpenRouter).
+-- Isang credit = PHP 0.10 ng budgeted na gastos.
+create or replace function public.settle_credits_usd(
+  p_usage_id uuid,
+  p_usd_micros bigint,
+  p_input_tokens integer,
+  p_output_tokens integer,
+  p_calls integer default 1,
+  p_provider_request_id text default null,
+  p_source text default 'provider_reported'
+) returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_usage public.usage_requests%rowtype;
+  v_rate public.model_rates%rowtype;
+  v_php_micros bigint;
+  v_actual_credits integer;
+  v_available integer;
+  v_charged integer;
+  v_variance integer := 0;
+  v_period uuid;
+begin
+  select * into v_usage from public.usage_requests where id = p_usage_id for update;
+  if not found then
+    return jsonb_build_object('ok', false, 'reason', 'unknown_request');
+  end if;
+
+  if v_usage.status in ('settled', 'released') then
+    return jsonb_build_object(
+      'ok', true, 'replay', true, 'status', v_usage.status,
+      'actual_units', v_usage.actual_units, 'actual_php_micros', v_usage.actual_php_micros
+    );
+  end if;
+
+  select * into v_rate from public.model_rates where id = v_usage.model_rate_id;
+
+  v_php_micros := ceil(
+    greatest(p_usd_micros, 0) * v_rate.usd_to_php * (1 + v_rate.buffer_ratio)
+  )::bigint;
+
+  v_actual_credits := public.credits_for_php(v_php_micros, v_rate.php_per_credit_micros);
+
+  perform 1 from public.credit_lots where id = v_usage.lot_id for update;
+
+  insert into public.credit_entries (lot_id, kind, units, request_id, idempotency_key, reason)
+  values (v_usage.lot_id, 'release', v_usage.reserved_units, v_usage.id,
+          'release:' || v_usage.id, 'settle');
+
+  v_available := public.lot_available(v_usage.lot_id);
+  v_charged := least(v_actual_credits, v_available);
+
+  if v_actual_credits > v_usage.reserved_units then
+    v_variance := v_actual_credits - v_usage.reserved_units;
+  end if;
+
+  insert into public.credit_entries (lot_id, kind, units, request_id, idempotency_key, reason)
+  values (v_usage.lot_id, 'consume', -v_charged, v_usage.id,
+          'consume:' || v_usage.id,
+          case when v_variance > 0 then 'settle:variance' else 'settle' end);
+
+  v_period := public.ensure_budget_period('global');
+  insert into public.budget_entries (period_id, kind, php_micros, request_id)
+  values (v_period, 'release', -v_usage.cap_php_micros, v_usage.id)
+  on conflict (request_id, kind) do nothing;
+  insert into public.budget_entries (period_id, kind, php_micros, request_id)
+  values (v_period, 'spend', v_php_micros, v_usage.id)
+  on conflict (request_id, kind) do nothing;
+
+  update public.usage_requests
+  set status = 'settled',
+      actual_units = v_charged,
+      actual_php_micros = v_php_micros,
+      actual_usd_micros = greatest(p_usd_micros, 0),
+      variance_units = v_variance,
+      calls = greatest(p_calls, 1),
+      usage_source = p_source,
+      provider_request_id = coalesce(p_provider_request_id, provider_request_id),
+      updated_at = now()
+  where id = p_usage_id;
+
+  -- Lumampas sa hold: i-record at i-pause ang AI hanggang may mag-review.
+  if v_variance > 0 then
+    insert into public.audit_events (actor, action, target, after_data)
+    values (v_usage.user_id, 'credit_variance', p_usage_id::text,
+            jsonb_build_object(
+              'reserved_units', v_usage.reserved_units,
+              'actual_units', v_actual_credits,
+              'variance_units', v_variance,
+              'actual_usd_micros', p_usd_micros,
+              'provider_request_id', p_provider_request_id
+            ));
+    insert into public.platform_settings (key, value)
+    values ('ai_paused', 'true'::jsonb)
+    on conflict (key) do update set value = 'true'::jsonb;
+  end if;
+
+  return jsonb_build_object(
+    'ok', true, 'replay', false, 'status', 'settled',
+    'reserved_units', v_usage.reserved_units,
+    'actual_units', v_charged,
+    'actual_php_micros', v_php_micros,
+    'variance_units', v_variance
+  );
+end $$;
+
+-- 4. Kapag hindi tiyak ang usage -----------------------------------------
+-- Hindi ibinabalik ang hold at hindi ito itinuturing na libre. Mananatiling
+-- 'unknown' hanggang may mag-reconcile, at ang buong cap ang binibilang sa
+-- budget para hindi makalusot ang gastos.
+create or replace function public.mark_usage_unknown(
+  p_usage_id uuid,
+  p_reason text default 'usage_unavailable'
+) returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_usage public.usage_requests%rowtype;
+  v_period uuid;
+begin
+  select * into v_usage from public.usage_requests where id = p_usage_id for update;
+  if not found then
+    return jsonb_build_object('ok', false, 'reason', 'unknown_request');
+  end if;
+
+  if v_usage.status in ('settled', 'released') then
+    return jsonb_build_object('ok', true, 'replay', true, 'status', v_usage.status);
+  end if;
+
+  v_period := public.ensure_budget_period('global');
+  insert into public.budget_entries (period_id, kind, php_micros, request_id)
+  values (v_period, 'spend', v_usage.cap_php_micros, v_usage.id)
+  on conflict (request_id, kind) do nothing;
+
+  update public.usage_requests
+  set status = 'unknown',
+      usage_source = 'unknown',
+      actual_php_micros = v_usage.cap_php_micros,
+      updated_at = now()
+  where id = p_usage_id;
+
+  insert into public.audit_events (actor, action, target, after_data)
+  values (v_usage.user_id, 'usage_unknown', p_usage_id::text,
+          jsonb_build_object('reason', left(coalesce(p_reason, 'unknown'), 120),
+                             'cap_php_micros', v_usage.cap_php_micros));
+
+  return jsonb_build_object('ok', true, 'status', 'unknown',
+                            'pending_units', v_usage.reserved_units);
+end $$;
+
+-- 5. OpenRouter rate card -------------------------------------------------
+-- PANSAMANTALA ang mga numero. Ang settlement ay gumagamit ng totoong
+-- usage.cost mula sa OpenRouter, kaya ang rate na ito ay para lang sa laki
+-- ng hold. Palitan pagkatapos i-verify sa invoice.
+insert into public.model_rates (
+  provider, model, version, kind,
+  input_usd_per_mtok, output_usd_per_mtok, image_usd_max,
+  max_output_tokens, usd_to_php, buffer_ratio, php_per_credit_micros
+) values
+  ('openrouter', 'deepseek/deepseek-v4.1-flash-1017', 1, 'text',
+   0.026, 0.26, null, 8192, 60, 0.25, 100000)
+on conflict (provider, model, version) do nothing;
+
+-- 6. Access: money RPCs para sa server lang ------------------------------
+revoke all on function public.reserve_credits(uuid, uuid, integer, integer, text)
+  from public, anon, authenticated;
+revoke all on function public.settle_credits(uuid, integer, integer, text)
+  from public, anon, authenticated;
+revoke all on function public.release_credits(uuid, text)
+  from public, anon, authenticated;
+revoke all on function public.reserve_image_credits(uuid, uuid, integer, text)
+  from public, anon, authenticated;
+revoke all on function public.reserve_hold(uuid, uuid, bigint, text, text)
+  from public, anon, authenticated;
+revoke all on function public.claim_trial_credits()
+  from public, anon, authenticated;
+revoke all on function public.settle_credits_usd(uuid, bigint, integer, integer, integer, text, text)
+  from public, anon, authenticated;
+revoke all on function public.mark_usage_unknown(uuid, text)
+  from public, anon, authenticated;
+revoke all on function public.grant_trial_for(uuid)
+  from public, anon, authenticated;
+
+grant execute on function public.reserve_credits(uuid, uuid, integer, integer, text) to service_role;
+grant execute on function public.settle_credits(uuid, integer, integer, text) to service_role;
+grant execute on function public.release_credits(uuid, text) to service_role;
+grant execute on function public.reserve_image_credits(uuid, uuid, integer, text) to service_role;
+grant execute on function public.reserve_hold(uuid, uuid, bigint, text, text) to service_role;
+grant execute on function public.settle_credits_usd(uuid, bigint, integer, integer, integer, text, text) to service_role;
+grant execute on function public.mark_usage_unknown(uuid, text) to service_role;
+grant execute on function public.grant_trial_for(uuid) to service_role;
+
+-- ==========================================================================
+-- 0035_student_ai_gooddollar.sql
+-- ==========================================================================
+
+-- ---------------------------------------------------------------------------
+-- 0035 — Student AI: GoodDollar sa bagong schema
+--
+-- Nasa payment_orders, plan_versions, crypto_quotes at subscriptions na ang
+-- order. Hindi na ginagamit ang gooddollar_payment_* (legacy). Nananatili ang
+-- mga lumang table para sa historical records — hindi binubura.
+--
+-- NAKA-DISABLE. Wala pang secure na paraan para i-attribute ang isang
+-- transfer sa isang order: kailangan ng natatanging deposit address kada
+-- order, at wala tayong custody o address-generation service. Kapag shared
+-- receiver + parehong halaga lang ang gagamitin, hindi malalaman kung kanino
+-- ang bayad. Kaya hindi ito pinapagana at hindi ito ginagaya.
+--
+-- Idempotent: ligtas ulitin.
+-- ---------------------------------------------------------------------------
+
+-- 1. Settings -------------------------------------------------------------
+insert into public.platform_settings (key, value) values
+  ('gooddollar_enabled', 'false'::jsonb),
+  ('gooddollar_receiver', '{
+     "network": "celo",
+     "chain_id": 42220,
+     "token": "G$",
+     "token_contract": "0x62B8B11039FcfE5aB0C56E743bC417D4a469483",
+     "token_decimals": 18,
+     "address": null
+   }'::jsonb),
+  ('gooddollar_php_per_token', 'null'::jsonb),
+  ('gooddollar_deposit_address_source', 'null'::jsonb)
+on conflict (key) do nothing;
+
+-- 2. Order + quote --------------------------------------------------------
+create or replace function public.create_gooddollar_order(p_plan_code text)
+returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_user uuid := auth.uid();
+  v_enabled boolean;
+  v_plan public.plan_versions%rowtype;
+  v_receiver jsonb;
+  v_rate numeric;
+  v_address text;
+  v_amount_atomic numeric(78, 0);
+  v_quote uuid;
+  v_order uuid;
+  v_expires timestamptz := now() + interval '10 minutes';
+begin
+  if v_user is null then
+    return jsonb_build_object('ok', false, 'reason', 'unauthenticated');
+  end if;
+
+  select coalesce((value #>> '{}')::boolean, false) into v_enabled
+  from public.platform_settings where key = 'gooddollar_enabled';
+
+  if not coalesce(v_enabled, false) then
+    return jsonb_build_object('ok', false, 'reason', 'disabled');
+  end if;
+
+  select * into v_plan
+  from public.plan_versions
+  where plan_code = p_plan_code and plan_code <> 'trial'
+  order by version desc
+  limit 1;
+
+  if not found then
+    return jsonb_build_object('ok', false, 'reason', 'unknown_plan');
+  end if;
+
+  select value into v_receiver
+  from public.platform_settings where key = 'gooddollar_receiver';
+
+  select (value #>> '{}')::numeric into v_rate
+  from public.platform_settings where key = 'gooddollar_php_per_token';
+
+  select value #>> '{}' into v_address
+  from public.platform_settings where key = 'gooddollar_deposit_address_source';
+
+  -- Walang quote o walang natatanging address: huwag magkunwari.
+  if v_rate is null or v_rate <= 0 then
+    return jsonb_build_object('ok', false, 'reason', 'no_quote_source');
+  end if;
+  if v_address is null or length(trim(v_address)) = 0 then
+    return jsonb_build_object('ok', false, 'reason', 'no_deposit_address');
+  end if;
+
+  -- PHP centavos -> token, atomic units
+  v_amount_atomic := ceil(
+    (v_plan.price_php_centavos / 100.0) / v_rate
+    * power(10, coalesce((v_receiver ->> 'token_decimals')::integer, 18))
+  )::numeric(78, 0);
+
+  insert into public.crypto_quotes (
+    chain_id, token_contract, token_decimals, deposit_address,
+    amount_atomic, rate_snapshot, source, start_block, expires_at
+  ) values (
+    coalesce((v_receiver ->> 'chain_id')::integer, 42220),
+    coalesce(v_receiver ->> 'token_contract', ''),
+    coalesce((v_receiver ->> 'token_decimals')::integer, 18),
+    v_address,
+    v_amount_atomic,
+    jsonb_build_object('php_per_token', v_rate, 'plan_code', v_plan.plan_code,
+                       'plan_version', v_plan.version),
+    'platform_setting',
+    0,
+    v_expires
+  ) returning id into v_quote;
+
+  insert into public.payment_orders (
+    user_id, plan_version_id, method, status, amount_php_centavos,
+    receiver_snapshot, quote_id, expires_at
+  ) values (
+    v_user, v_plan.id, 'gooddollar', 'awaiting_transfer', v_plan.price_php_centavos,
+    v_receiver, v_quote, v_expires
+  ) returning id into v_order;
+
+  return jsonb_build_object(
+    'ok', true,
+    'order_id', v_order,
+    'quote_id', v_quote,
+    'plan_code', v_plan.plan_code,
+    'price_php_centavos', v_plan.price_php_centavos,
+    'credits', v_plan.credits,
+    'receiver', v_receiver,
+    'amount_atomic', v_amount_atomic::text,
+    'expires_at', v_expires
+  );
+end $$;
+
+revoke all on function public.create_gooddollar_order(text) from public, anon;
+grant execute on function public.create_gooddollar_order(text) to authenticated, service_role;
+
+-- ==========================================================================
+-- 0036_student_ai_finance_v2.sql
+-- ==========================================================================
+
+-- ---------------------------------------------------------------------------
+-- 0036 — Student AI: mas detalyadong finance summary
+--
+-- Kapareho ng 0031 pero may hiwalay na:
+--   * kita kada plan at kada paraan ng bayad
+--   * totoong gastos sa provider (USD) kumpara sa hold na budget
+--   * token usage (input/output/reasoning)
+--   * variance at naka-pending na request
+--
+-- Idempotent: ligtas ulitin.
+-- ---------------------------------------------------------------------------
+
+create or replace function public.finance_summary(p_days integer default 30)
+returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_since timestamptz := now() - make_interval(days => greatest(least(coalesce(p_days, 30), 365), 1));
+  v_revenue_centavos bigint;
+  v_activated integer;
+  v_pending integer;
+  v_declined integer;
+  v_spend_micros bigint;
+  v_reserved_micros bigint;
+  v_credits_granted bigint;
+  v_credits_consumed bigint;
+  v_credits_released bigint;
+  v_credits_outstanding bigint;
+  v_active_subs integer;
+  v_trials integer;
+  v_failed_jobs integer;
+  v_unknown integer;
+  v_budget_limit bigint;
+  v_budget_committed bigint;
+  v_revenue_series jsonb;
+  v_spend_series jsonb;
+  v_by_plan jsonb;
+  v_gcash_centavos bigint;
+  v_gooddollar_centavos bigint;
+  v_actual_usd_micros bigint;
+  v_actual_php_micros bigint;
+  v_calls bigint;
+  v_variance_units bigint;
+  v_variance_requests integer;
+  v_paused boolean;
+  v_trial_used integer;
+  v_trial_slots integer;
+begin
+  if not public.is_admin() then
+    raise exception 'finance_summary: admin only' using errcode = '42501';
+  end if;
+
+  select
+    coalesce(sum(amount_php_centavos) filter (where status = 'activated'), 0),
+    count(*) filter (where status = 'activated'),
+    count(*) filter (where status = 'pending_review'),
+    count(*) filter (where status = 'declined')
+  into v_revenue_centavos, v_activated, v_pending, v_declined
+  from public.payment_orders
+  where created_at >= v_since;
+
+  select
+    coalesce(sum(amount_php_centavos) filter (where method = 'gcash'), 0),
+    coalesce(sum(amount_php_centavos) filter (where method = 'gooddollar'), 0)
+  into v_gcash_centavos, v_gooddollar_centavos
+  from public.payment_orders
+  where created_at >= v_since and status = 'activated';
+
+  select coalesce(jsonb_agg(row_to_json(t)::jsonb order by t.centavos desc), '[]'::jsonb)
+  into v_by_plan
+  from (
+    select pv.plan_code,
+           count(*)::bigint as orders,
+           sum(po.amount_php_centavos)::bigint as centavos
+      from public.payment_orders po
+      join public.plan_versions pv on pv.id = po.plan_version_id
+     where po.status = 'activated' and po.created_at >= v_since
+     group by pv.plan_code
+  ) t;
+
+  select
+    coalesce(sum(php_micros) filter (where kind = 'spend'), 0),
+    coalesce(sum(php_micros) filter (where kind in ('reserve', 'release')), 0)
+  into v_spend_micros, v_reserved_micros
+  from public.budget_entries
+  where created_at >= v_since;
+
+  select
+    coalesce(sum(units) filter (where kind = 'grant'), 0),
+    coalesce(-sum(units) filter (where kind = 'consume'), 0),
+    coalesce(sum(units) filter (where kind = 'release'), 0)
+  into v_credits_granted, v_credits_consumed, v_credits_released
+  from public.credit_entries
+  where created_at >= v_since;
+
+  select coalesce(sum(e.units), 0)
+  into v_credits_outstanding
+  from public.credit_lots l
+  join public.credit_entries e on e.lot_id = l.id
+  where l.expires_at > now();
+
+  select count(*) into v_active_subs
+  from public.subscriptions where status = 'active' and ends_at > now();
+
+  select count(*) into v_trials
+  from public.trial_grants where expires_at > now();
+
+  select count(*) into v_failed_jobs
+  from public.jobs where state in ('failed', 'dead');
+
+  select count(*) into v_unknown
+  from public.usage_requests where status = 'unknown';
+
+  select
+    coalesce(sum(actual_usd_micros), 0),
+    coalesce(sum(actual_php_micros), 0),
+    coalesce(sum(variance_units), 0),
+    count(*) filter (where variance_units > 0)
+  into v_actual_usd_micros, v_actual_php_micros, v_variance_units, v_variance_requests
+  from public.usage_requests
+  where created_at >= v_since and status = 'settled';
+
+  select
+    coalesce(sum(calls), 0)
+  into v_calls
+  from public.usage_requests
+  where created_at >= v_since and status = 'settled';
+
+  select coalesce((value #>> '{}')::boolean, false)
+  into v_paused
+  from public.platform_settings where key = 'ai_paused';
+
+  select coalesce(sum(slots_used), 0), coalesce(sum(slots), 0)
+  into v_trial_used, v_trial_slots
+  from public.trial_campaigns where active;
+
+  select p.limit_php_micros, coalesce(sum(e.php_micros), 0)
+  into v_budget_limit, v_budget_committed
+  from public.budget_periods p
+  left join public.budget_entries e on e.period_id = p.id
+  where p.scope = 'global'
+    and now() between p.period_start and p.period_end
+  group by p.id, p.limit_php_micros
+  order by p.period_start desc
+  limit 1;
+
+  select coalesce(jsonb_agg(jsonb_build_object('day', day, 'value', value) order by day), '[]'::jsonb)
+  into v_revenue_series
+  from (
+    select date_trunc('day', created_at) as day, sum(amount_php_centavos)::bigint as value
+    from public.payment_orders
+    where status = 'activated' and created_at >= v_since
+    group by 1
+  ) t;
+
+  select coalesce(jsonb_agg(jsonb_build_object('day', day, 'value', value) order by day), '[]'::jsonb)
+  into v_spend_series
+  from (
+    select date_trunc('day', created_at) as day, sum(php_micros)::bigint as value
+    from public.budget_entries
+    where kind = 'spend' and created_at >= v_since
+    group by 1
+  ) t;
+
+  return jsonb_build_object(
+    'ok', true,
+    'days', greatest(least(coalesce(p_days, 30), 365), 1),
+    'revenue_centavos', v_revenue_centavos,
+    'revenue_gcash_centavos', v_gcash_centavos,
+    'revenue_gooddollar_centavos', v_gooddollar_centavos,
+    'revenue_by_plan', v_by_plan,
+    'spend_micros', v_spend_micros,
+    'actual_php_micros', v_actual_php_micros,
+    'actual_usd_micros', v_actual_usd_micros,
+    'reserved_micros', v_reserved_micros,
+    'margin_micros', v_revenue_centavos * 10000 - v_spend_micros,
+    'margin_actual_micros', v_revenue_centavos * 10000 - v_actual_php_micros,
+    'orders_activated', v_activated,
+    'orders_pending', v_pending,
+    'orders_declined', v_declined,
+    'credits_granted', v_credits_granted,
+    'credits_consumed', v_credits_consumed,
+    'credits_released', v_credits_released,
+    'credits_outstanding', v_credits_outstanding,
+    'calls', v_calls,
+    'variance_units', v_variance_units,
+    'variance_requests', v_variance_requests,
+    'ai_paused', coalesce(v_paused, false),
+    'trial_slots_used', v_trial_used,
+    'trial_slots', v_trial_slots,
+    'active_subscriptions', v_active_subs,
+    'active_trials', v_trials,
+    'failed_jobs', v_failed_jobs,
+    'unknown_usage', v_unknown,
+    'budget_limit_micros', v_budget_limit,
+    'budget_committed_micros', v_budget_committed,
+    'revenue_series', v_revenue_series,
+    'spend_series', v_spend_series
+  );
+end $$;

@@ -14,7 +14,7 @@ function request(path: string, cookies: Record<string, string> = {}) {
   const headers = new Headers();
   const jar = Object.entries(cookies).map(([k, v]) => `${k}=${v}`).join("; ");
   if (jar) headers.set("cookie", jar);
-  return new NextRequest(`https://skinsightcare.test${path}`, { headers });
+  return new NextRequest(`https://studentai.test${path}`, { headers });
 }
 
 /** Ibinabalik ng updateSession ang response na dala ang refreshed na cookies. */

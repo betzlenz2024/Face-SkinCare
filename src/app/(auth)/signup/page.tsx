@@ -97,7 +97,7 @@ export function SignupForm({ onSwitchToLogin }: { onSwitchToLogin?: () => void }
   return (
     <div className="card-surface w-full max-w-md p-8">
       <h1 className="font-display text-2xl font-semibold">{t("Create an account", "Gumawa ng account")}</h1>
-      <p className="mt-1 text-sm text-muted-foreground">{t("Start understanding your skin in just a few minutes.", "Simulan ang pag-unawa sa balat mo — ilang minuto lang.")}</p>
+      <p className="mt-1 text-sm text-muted-foreground">{t("Start studying smarter in just a few minutes.", "Magsimulang mag-aral nang mas matalino — ilang minuto lang.")}</p>
       <form onSubmit={onSubmit} className="mt-6 space-y-4" noValidate>
         <div><Label htmlFor="username">{t("Username", "Username")}</Label><Input id="username" value={form.username} onChange={(e) => update("username", e.target.value)} placeholder={t("e.g. glow_by_ana", "hal. kintab_ni_ana")} autoComplete="username" /><FieldError>{errors.username}</FieldError></div>
         <div><Label htmlFor="fullName">{t("Full name", "Buong pangalan")}</Label><Input id="fullName" value={form.fullName} onChange={(e) => update("fullName", e.target.value)} placeholder={t("Name shown on your profile", "Pangalang lalabas sa profile mo")} autoComplete="name" /><FieldError>{errors.fullName}</FieldError></div>

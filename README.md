@@ -1,78 +1,143 @@
-# SkinSight AI
+# Student AI
 
-**Intelligent Facial Skin Analysis & Personalized Skincare Assistant**
+**An affordable AI study assistant for Filipino students.**
 
-> See Your Skin. Understand Your Skin. Care Smarter.
+Student AI answers homework questions, explains lessons step by step, helps with
+essays and code, and generates images for schoolwork. Usage is paid in credits
+so that API spending stays predictable: every request reserves its maximum cost
+before it is sent, and the actual cost is settled afterwards.
 
-SkinSight AI is an AI-powered skincare web app. Users complete a guided
-30-second, multi-angle facial scan, receive a structured visual skin analysis, get
-a personalized morning/evening routine, can ask an AI skincare assistant
-questions, and can track visible changes over time.
-
-> **Not a medical device.** All observations are visual estimates, not medical
-> diagnoses. For persistent or severe concerns, consult a dermatologist.
+The app was previously SkinSight AI (facial skin analysis). The skincare domain
+has been removed; historical data and payment records were preserved.
 
 ## Features
 
-- **Accounts** — signup with username, full name, email, and password (18+ only),
-  secure login/logout, session persistence, and protected routes.
-- **Guided scan** — 5 timed angles (front, left, right, upper, lower) with a face
-  guide, countdown, and progress.
-- **AI analysis** — secure server-side OpenAI vision call returning observations
-  by area, cautious severity, confidence indicators, and ingredient suggestions.
-- **Personalized routine** — morning and evening steps with reasons and patch-test
-  guidance.
-- **AI assistant** — chat that can use your latest analysis as context.
-- **Progress tracker** — scan timeline with cautious summaries.
-- **Privacy** — RLS on all user data, consent, and delete-your-data controls.
+- **Accounts** — email/password signup and login through Supabase Auth, protected
+  routes, session handling.
+- **AI chat** — server-side chat with web search, Markdown rendering, and a
+  per-plan character limit, input-token budget and output-token cap.
+- **Image generation** — one image at a time, charged in credits before the
+  request is sent.
+- **Credits** — a ledger with lots, holds, settlement and expiry. One credit
+  represents at most PHP 0.10 of budgeted provider cost.
+- **GCash payments** — manual review: choose a plan, upload the receipt, enter
+  the reference, admin approves, then the plan activates.
+- **Admin dashboard** — orders, receipt review, and finance (revenue by plan,
+  actual provider spend, variance, outstanding credits).
+
+## Plans
+
+| Plan | Price | Credits | Validity | Message chars | Input tokens | Output tokens |
+|---|---:|---:|---|---:|---:|---:|
+| Free Trial | ₱0 | 30 | 7 days | 2,000 | 4,096 | 512 |
+| Student Basic | ₱49 | 150 | 30 days | 4,000 | 8,192 | 1,024 |
+| Student Plus | ₱99 | 300 | 30 days | 8,000 | 16,384 | 2,048 |
+| Student Pro | ₱399 | 1,200 | 30 days | 32,000 | 32,768 | 8,192 |
+
+Trial is limited to 10 chat requests per day and one image for the whole trial.
+Long-form report mode, PDF analysis and HD images are Pro features.
+
+Limits live in `plan_versions.feature_flags` and are enforced by the server, not
+by hidden UI. `plan_versions` is append-only: new prices are new versions, so
+existing subscribers keep the terms they bought.
+
+## Credit model
+
+```
+budgeted PHP = provider USD cost × exchange rate × (1 + 0.25 safety allowance)
+credits      = max(1, ceil(budgeted PHP / ₱0.10))
+```
+
+- The maximum cost is reserved **before** the provider is called.
+- Settlement uses the provider's reported `usage.cost` when available, otherwise
+  a conservative token estimate.
+- Unused reservation is released. A balance can never go negative.
+- If a verified cost exceeds its reservation, the variance is recorded, the AI is
+  paused, and an admin must clear `platform_settings.ai_paused`.
+- If usage cannot be determined, the request stays `unknown` and is **not**
+  treated as free.
 
 ## Tech stack
 
 Next.js 16 (App Router) · React 19 · Tailwind CSS v4 · Supabase (Auth + Postgres +
-RLS) · OpenAI `gpt-4o-mini`.
+RLS + Storage) · OpenRouter (primary LLM) · OpenAI (images, and text fallback).
 
 ## Quick start
 
 ```bash
-cp .env.example .env.local   # fill in Supabase + OpenAI values
+cp .env.example .env.local   # fill in the values below
 npm install
 npm run dev
 ```
 
-Then open http://localhost:3000.
+Open http://localhost:3000.
 
-See **[docs/SETUP.md](docs/SETUP.md)** for Supabase project setup, running the SQL
-migration, auth configuration, and deployment (Vercel / Railway).
+### Environment variables
+
+| Variable | Required | Purpose |
+|---|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | yes | Supabase project URL |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | yes | Supabase anon key |
+| `SUPABASE_SERVICE_ROLE_KEY` | yes | Server-only; accounting RPCs and storage |
+| `OPENROUTER_API_KEY` | yes* | Primary LLM gateway |
+| `OPENROUTER_BASE_URL` | no | Defaults to `https://openrouter.ai/api/v1` |
+| `OPENROUTER_MODEL` | no | Must be in the verified allowlist |
+| `OPENAI_API_KEY` | yes* | Image generation; text fallback |
+| `OPENAI_IMAGE_MODEL` | no | Defaults to `gpt-image-1` |
+| `BRAVE_SEARCH_API_KEY` | no | Enables web search |
+
+\* At least one chat provider is required. `OPENROUTER_MODEL` is rejected if it
+is not in `src/lib/openrouter.ts`'s allowlist — this prevents silent fallbacks to
+unpriced models.
+
+## Database
+
+Migrations are forward-only and live in `supabase/migrations/`.
+
+| File | Use |
+|---|---|
+| `supabase/RUN_ALL.sql` | **New** project: every migration, one paste |
+| `supabase/RUN_PENDING.sql` | **Existing** project: migrations 0019 onward |
+| `supabase/PREFLIGHT.sql` | Read-only check before upgrading |
+
+```bash
+npm run sql:all       # rebuild RUN_ALL.sql
+npm run sql:pending   # rebuild RUN_PENDING.sql (fails if a migration is missing)
+```
+
+For an existing database, run only the migrations you have not applied. Never
+rerun the old destructive SkinSight reset migration on a live project.
+
+## Verification
+
+```bash
+npm run typecheck
+npm run lint
+npm run copy:check
+npm run test
+npm run verify
+npm run build
+```
+
+## Known limitations
+
+- **GoodDollar is disabled.** A direct G$ transfer cannot be attributed to an
+  order without a unique deposit address per order. Until an address-generation
+  or custody service is in place, the checkout returns `disabled` rather than
+  simulating a successful payment. Historical GoodDollar records are untouched.
+- **OpenRouter rate card is provisional.** Holds use placeholder rates; final
+  charges use the provider's reported cost. Update `model_rates` after verifying
+  the invoice.
+- **HD images are priced provisionally** at two standard units until the real
+  high-quality price is verified.
+- **Chat responses are capped by the 60-second route limit.** Raising output
+  beyond ~2,000 tokens requires a longer hosting limit.
+- **Uploaded receipts are never deleted.** There is no retention job yet; GCash
+  screenshots contain personal data.
 
 ## Documentation
 
-- [docs/DECISIONS.md](docs/DECISIONS.md) — product/technical decisions and rationale
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — system design, data model, security
-- [docs/SETUP.md](docs/SETUP.md) — setup, deployment, verification checklist
-- [supabase/migrations/0001_init.sql](supabase/migrations/0001_init.sql) — database schema + RLS
-
-## Project structure
-
-```
-src/
-  app/
-    (auth)/login, (auth)/signup     # auth pages
-    (app)/dashboard, scan, analysis # protected app shell + pages
-    api/analyze, api/chat           # server-side OpenAI routes
-    auth/callback, auth/signout     # session routes
-  components/                       # UI + nav + scan/chat components
-  lib/supabase/                     # browser, server, proxy clients
-  lib/openai.ts, lib/types.ts       # server AI client + shared types
-  proxy.ts                          # Next 16 auth proxy (was middleware)
-supabase/migrations/                # SQL schema + RLS
-docs/                               # decisions, architecture, setup
-```
-
-## Status
-
-Core foundation implemented: auth, DB schema + RLS, secure AI analysis and chat
-routes, guided scan, and all main pages (dashboard, analysis, routine, assistant,
-progress, profile, settings) with the premium botanical theme.
-
-To make it fully live you must supply your own Supabase project (URL + anon key)
-and OpenAI API key, then run the SQL migration. See `docs/SETUP.md`.
+- [docs/DECISIONS.md](docs/DECISIONS.md) — product and technical decisions
+- [docs/SETUP.md](docs/SETUP.md) — setup, deployment, verification
+- [supabase/README.md](supabase/README.md) — which SQL file to run

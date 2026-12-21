@@ -266,3 +266,27 @@ Not built yet: reconciliation against the GCash statement. The blueprint is
 `Student_AI_Platform_Project_Blueprint.pdf` at the workspace root. The trial is
 7 days; plans are 30 days. Apply pending migrations by pasting
 `supabase/RUN_PENDING.sql` into the Supabase SQL editor.
+
+## Student AI — current shape (after the repurposing)
+
+- **Plans and limits** live in `plan_versions.feature_flags` (append-only table).
+  `effective_plan(user_id)` returns the purchased plan version's price/credits
+  plus the *latest* version's flags. Read it through `my_plan()` from the client
+  and through `src/lib/plans.ts` on the server.
+- **Money RPCs are service-role only**: `reserve_credits`, `settle_credits`,
+  `settle_credits_usd`, `release_credits`, `mark_usage_unknown`,
+  `reserve_image_credits`, `grant_trial_for`. Never call them from a
+  user-scoped Supabase client — they will fail with `permission denied`.
+- **Chat provider** is OpenRouter (`src/lib/openrouter.ts`), with an allowlist of
+  verified models. OpenAI remains the fallback and the image provider. Set
+  `OPENROUTER_API_KEY` to switch; an unknown `OPENROUTER_MODEL` throws instead of
+  silently falling back.
+- **Settlement** prefers the provider-reported `usage.cost`; otherwise it uses a
+  conservative token estimate. A cost above the hold records a variance and sets
+  `platform_settings.ai_paused = true`.
+- **Migrations** are forward-only and numbered sequentially. Add new files at the
+  end and register them in `SECTIONS` in `scripts/build-pending-sql.mjs` (the
+  build fails otherwise). Rebuild bundles with `npm run sql:all`.
+- **GoodDollar** is intentionally disabled (`create_gooddollar_order` returns
+  `disabled`). Do not "fix" it by accepting a shared receiver address: a G$
+  transfer cannot be attributed to an order without a per-order deposit address.

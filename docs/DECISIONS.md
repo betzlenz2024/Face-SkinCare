@@ -1,5 +1,14 @@
 # SkinSight AI — Decisions Log
 
+> **Status (Student AI).** This app was SkinSight AI (facial skin analysis) and
+> has been repurposed as Student AI, a study assistant for Filipino students.
+> The skincare domain, scan flow and skin-specific scoring providers were
+> removed; accounts, payments and ledger data were preserved. Some sections
+> below still describe the original design and are kept for history. For the
+> current behaviour — plans, limits, credit accounting, providers — see
+> [README.md](../README.md).
+
+
 This file records the product and technical decisions made before implementation,
 based on the Revised Project Proposal and the project owner's answers.
 
