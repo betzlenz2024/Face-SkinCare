@@ -251,6 +251,10 @@ spend, held budget, margin, credits granted/consumed/outstanding, active plans
 and trials, pending and declined orders, failed jobs, unknown-cost requests and
 the daily series. `/admin/finance` renders it for admins.
 
+`supabase/PREFLIGHT.sql` is a read-only check to run before `RUN_PENDING.sql`.
+`0032_student_ai_restore_chat.sql` recreates `chat_messages` (0001 is the only
+other place it is defined) in case it was dropped by hand.
+
 Not built yet: reconciliation against the GCash statement. The blueprint is
 `Student_AI_Platform_Project_Blueprint.pdf` at the workspace root. The trial is
 7 days; plans are 30 days. Apply pending migrations by pasting

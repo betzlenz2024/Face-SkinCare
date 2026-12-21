@@ -18,6 +18,7 @@ const SECTIONS = [
   { file: "0029_student_ai_gcash.sql", title: "0029 — Student AI: GCash order, receipt, approval" },
   { file: "0030_student_ai_images.sql", title: "0030 — Student AI: image generation sa parehong reservation" },
   { file: "0031_student_ai_finance.sql", title: "0031 — Student AI: finance_summary() para sa admin" },
+  { file: "0032_student_ai_restore_chat.sql", title: "0032 — Ibalik ang chat_messages kung na-drop" },
 ];
 
 const HEADER = `-- ============================================================================
@@ -57,6 +58,7 @@ const HEADER = `-- =============================================================
 --    0030  reserve_image_credits + generated-images bucket. Ang larawan ay
 --          may takdang halaga kada piraso.
 --    0031  finance_summary(): kita, gastos, margin, pending at alerts.
+--    0032  ibalik ang chat_messages kung na-drop nang manu-mano.
 --
 --  HINDI ITO ANG MIGRATION SOURCE. Generated ito mula sa:
 --    supabase/migrations/0019_single_welcome_credit.sql
@@ -72,6 +74,7 @@ const HEADER = `-- =============================================================
 --    supabase/migrations/0029_student_ai_gcash.sql
 --    supabase/migrations/0030_student_ai_images.sql
 --    supabase/migrations/0031_student_ai_finance.sql
+--    supabase/migrations/0032_student_ai_restore_chat.sql
 --  I-regenerate: npm run sql:pending
 -- ============================================================================
 `;

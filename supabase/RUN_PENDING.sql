@@ -35,6 +35,7 @@
 --    0030  reserve_image_credits + generated-images bucket. Ang larawan ay
 --          may takdang halaga kada piraso.
 --    0031  finance_summary(): kita, gastos, margin, pending at alerts.
+--    0032  ibalik ang chat_messages kung na-drop nang manu-mano.
 --
 --  HINDI ITO ANG MIGRATION SOURCE. Generated ito mula sa:
 --    supabase/migrations/0019_single_welcome_credit.sql
@@ -50,6 +51,7 @@
 --    supabase/migrations/0029_student_ai_gcash.sql
 --    supabase/migrations/0030_student_ai_images.sql
 --    supabase/migrations/0031_student_ai_finance.sql
+--    supabase/migrations/0032_student_ai_restore_chat.sql
 --  I-regenerate: npm run sql:pending
 -- ============================================================================
 
@@ -2220,3 +2222,47 @@ end $$;
 
 revoke all on function public.finance_summary(integer) from public, anon;
 grant execute on function public.finance_summary(integer) to authenticated, service_role;
+
+-- ============================================================================
+-- 0032 — Ibalik ang chat_messages kung na-drop
+-- ============================================================================
+
+-- ---------------------------------------------------------------------------
+-- 0032 — Ibalik ang chat_messages
+--
+-- Ginawa ito ng 0001, at walang migration na gumagawa muli. Kapag na-drop
+-- nang manu-mano, babagsak ang /api/chat pagkatapos ng sagot — bayad na ang
+-- credits, wala namang naitalang usapan.
+--
+-- Kapareho ito ng 0001. Idempotent: kung nandiyan pa, wala itong gagawin.
+-- ---------------------------------------------------------------------------
+
+create table if not exists public.chat_messages (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  role text not null check (role in ('user', 'assistant', 'system')),
+  content text not null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists chat_messages_user_created_idx
+  on public.chat_messages (user_id, created_at desc);
+
+alter table public.chat_messages enable row level security;
+
+drop policy if exists "chat_select_own" on public.chat_messages;
+create policy "chat_select_own" on public.chat_messages
+  for select using (auth.uid() = user_id);
+
+drop policy if exists "chat_insert_own" on public.chat_messages;
+create policy "chat_insert_own" on public.chat_messages
+  for insert with check (auth.uid() = user_id);
+
+drop policy if exists "chat_delete_own" on public.chat_messages;
+create policy "chat_delete_own" on public.chat_messages
+  for delete using (auth.uid() = user_id);
+
+-- Sa Supabase, may default privileges ang authenticated. Dito hayagang
+-- ibinibigay para hindi umasa sa default ng project.
+grant select, insert, delete on public.chat_messages to authenticated;
+grant all on public.chat_messages to service_role;
