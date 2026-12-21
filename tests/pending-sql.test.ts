@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { asUser, makeDb, MIGRATIONS, seedUsers, USER_A } from "./helpers/db";
+import { missingFromPending } from "../scripts/build-pending-sql.mjs";
 
 const PENDING_PATH = path.join(process.cwd(), "supabase", "RUN_PENDING.sql");
 const pending = fs.readFileSync(PENDING_PATH, "utf8");
@@ -15,6 +16,13 @@ const SOURCES = [
 ];
 
 describe("RUN_PENDING.sql", () => {
+  it("walang migration mula 0019 pataas na nakalimutan", () => {
+    expect(
+      missingFromPending(),
+      "may migration na wala sa RUN_PENDING.sql — idagdag sa SECTIONS at patakbuhin: npm run sql:pending",
+    ).toEqual([]);
+  });
+
   it("nasa loob ang bawat migration, verbatim", () => {
     for (const file of SOURCES) {
       const sql = fs.readFileSync(path.join(MIGRATIONS, file), "utf8").trim();
