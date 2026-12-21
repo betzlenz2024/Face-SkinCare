@@ -239,7 +239,14 @@ the credit lot in one transaction. Re-approving returns a replay instead of a
 second grant, and a reference can only be spent once. `/buy` drives it, and
 `/admin/orders` is the review queue.
 
-Not built yet: image generation and the admin finance dashboard. The blueprint is
+`0030_student_ai_images.sql` puts image generation behind the same reservation:
+`reserve_hold()` is now the single hold implementation, `reserve_credits()` and
+`reserve_image_credits()` are thin wrappers, and settle charges the fixed
+per-image cost instead of recomputing tokens. `/create` drives it through
+`/api/images`; output goes to the private `generated-images` bucket and an
+`assets` row.
+
+Not built yet: the admin finance dashboard. The blueprint is
 `Student_AI_Platform_Project_Blueprint.pdf` at the workspace root. The trial is
 7 days; plans are 30 days. Apply pending migrations by pasting
 `supabase/RUN_PENDING.sql` into the Supabase SQL editor.
