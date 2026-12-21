@@ -130,7 +130,7 @@ export function HomeInstallGate({ children }: { children: React.ReactNode }) {
 
   return (
     <section
-      aria-label={isEnglish ? "Install SkinSight AI by Bebet" : "Pag-install ng SkinSight AI by Bebet"}
+      aria-label={isEnglish ? "Install Student AI" : "Pag-install ng Student AI"}
       aria-modal="true"
       className="fixed inset-0 z-[100] flex min-h-[100dvh] items-center justify-center overflow-y-auto bg-[#faf8f2] px-4 py-8 text-[#263a33]"
       role="dialog"
@@ -152,14 +152,14 @@ export function HomeInstallGate({ children }: { children: React.ReactNode }) {
               className="h-20 w-20 object-contain"
             />
           </div>
-          <p className="text-sm font-semibold tracking-wide text-[#17483d]">SkinSight AI by Bebet</p>
+          <p className="text-sm font-semibold tracking-wide text-[#17483d]">Student AI</p>
           <h1 className="mt-3 font-display text-3xl font-semibold leading-tight sm:text-4xl">
             {isEnglish ? "Install the app to continue" : "I-install ang app para magpatuloy"}
           </h1>
           <p className="mt-4 max-w-md text-sm leading-relaxed text-[#5c6b62] sm:text-base">
             {isEnglish
-              ? "To view the homepage, first add SkinSight AI by Bebet to your device. Once you open the installed app, the homepage will appear automatically."
-              : "Para makita ang homepage, idagdag muna ang SkinSight AI by Bebet sa iyong device. Kapag nabuksan mo na ang naka-install na app, awtomatikong lalabas ang homepage."}
+              ? "To view the homepage, first add Student AI to your device. Once you open the installed app, the homepage will appear automatically."
+              : "Para makita ang homepage, idagdag muna ang Student AI sa iyong device. Kapag nabuksan mo na ang naka-install na app, awtomatikong lalabas ang homepage."}
           </p>
 
           <Button
@@ -224,8 +224,8 @@ export function HomeInstallGate({ children }: { children: React.ReactNode }) {
                   : "Hindi pa namin natanggap ang kumpirmasyon ng device. Kung may bagong icon na sa Home Screen, buksan iyon. Kung wala, sundin ang gabay sa ibaba.")}
               {installStatus === "installed" &&
                 (isEnglish
-                  ? "Your browser confirmed the installation. Open the new SkinSight AI by Bebet icon from your Home Screen or device menu."
-                  : "Kinumpirma ng browser ang pag-install. Buksan ang bagong icon ng SkinSight AI by Bebet sa Home Screen o sa menu ng iyong device.")}
+                  ? "Your browser confirmed the installation. Open the new Student AI icon from your Home Screen or device menu."
+                  : "Kinumpirma ng browser ang pag-install. Buksan ang bagong icon ng Student AI sa Home Screen o sa menu ng iyong device.")}
               {installStatus === "dismissed" &&
                 (isEnglish
                   ? "The app hasn’t been installed yet. Choose “Install” in your browser pop-up, or follow the guide below."

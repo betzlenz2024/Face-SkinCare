@@ -1,6 +1,6 @@
 -- ============================================================================
 --  RUN_PENDING.sql
---  Limang migration na hindi pa naipapatakbo sa Supabase.
+--  Mga migration na hindi pa naipapatakbo sa Supabase.
 -- ============================================================================
 --
 --  PAANO GAMITIN
@@ -21,6 +21,21 @@
 --    0022  Itinaas ang search limit: 3 -> 5 kada araw. Function lang ang
 --          pinapalitan; buhay pa rin ang table, policy, at grant ng 0021.
 --    0023  Private scan-images bucket at owner-only upload/read/delete policies.
+--    0024  Binubura ang skincare tables at profiles columns.
+--    0025  Plans, trial campaign, subscriptions, credit lots/entries, usage
+--          requests at provider budget. Ang ledger ay append-only.
+--    0026  Payment orders, GCash evidence/receipts, G$ quotes, chain events,
+--          allocations, assets, jobs, audit at conversations/messages.
+--    0027  reserve_credits / settle_credits / release_credits at
+--          claim_trial_credits. Bago magpadala ng AI request, may hold muna
+--          sa credits at provider budget.
+--    0028  credit_summary(): natitirang credits, plan at expiry para sa UI.
+--    0029  create_gcash_order, submit_gcash_receipt, review_gcash_order:
+--          order -> resibo -> review -> subscription + credits, isang txn.
+--    0030  reserve_image_credits + generated-images bucket. Ang larawan ay
+--          may takdang halaga kada piraso.
+--    0031  finance_summary(): kita, gastos, margin, pending at alerts.
+--    0032  ibalik ang chat_messages kung na-drop nang manu-mano.
 --
 --  HINDI ITO ANG MIGRATION SOURCE. Generated ito mula sa:
 --    supabase/migrations/0019_single_welcome_credit.sql
@@ -28,6 +43,15 @@
 --    supabase/migrations/0021_web_search_usage.sql
 --    supabase/migrations/0022_web_search_limit_5.sql
 --    supabase/migrations/0023_openai_scan_images.sql
+--    supabase/migrations/0024_student_ai_reset.sql
+--    supabase/migrations/0025_student_ai_ledger.sql
+--    supabase/migrations/0026_student_ai_payments.sql
+--    supabase/migrations/0027_student_ai_reserve.sql
+--    supabase/migrations/0028_student_ai_credit_summary.sql
+--    supabase/migrations/0029_student_ai_gcash.sql
+--    supabase/migrations/0030_student_ai_images.sql
+--    supabase/migrations/0031_student_ai_finance.sql
+--    supabase/migrations/0032_student_ai_restore_chat.sql
 --  I-regenerate: npm run sql:pending
 -- ============================================================================
 
@@ -113,8 +137,24 @@ grant execute on function public.claim_welcome_credits() to authenticated;
 
 revoke update on table public.profiles from authenticated;
 
-grant update (full_name, skin_type, concerns, allergies)
-  on public.profiles to authenticated;
+-- Ang listahan ay dinamiko: pagkatapos ng 0024, wala na ang skin_type,
+-- concerns at allergies. Kaya ang natitira lang ang ibinibigay, at
+-- ligtas ulitin ang buong RUN_PENDING.
+do $$
+declare
+  cols text;
+begin
+  select string_agg(quote_ident(column_name), ', ')
+  into cols
+  from information_schema.columns
+  where table_schema = 'public'
+    and table_name = 'profiles'
+    and column_name in ('full_name', 'skin_type', 'concerns', 'allergies');
+
+  if cols is not null then
+    execute format('grant update (%s) on public.profiles to authenticated', cols);
+  end if;
+end $$;
 
 -- ============================================================================
 -- 0021 — search_usage + claim_web_search(): 3 kada araw
@@ -314,3 +354,1915 @@ begin
   $sql$;
 end;
 $$;
+
+-- ============================================================================
+-- 0024 — Student AI: alisin ang skincare tables at columns
+-- ============================================================================
+
+-- ---------------------------------------------------------------------------
+-- 0024 — Student AI: alisin ang skincare domain (0024)
+--
+-- Conversational AI + image generation na ang produkto. Wala nang face scan,
+-- routine, skin report, ingredient media, o voucher. Idempotent: ligtas ulitin.
+-- ---------------------------------------------------------------------------
+
+drop table if exists public.ingredient_media cascade;
+drop table if exists public.routine_logs cascade;
+drop table if exists public.reports cascade;
+drop table if exists public.scans cascade;
+drop table if exists public.skin_scan_usage cascade;
+drop table if exists public.scan_packs cascade;
+drop table if exists public.voucher_codes cascade;
+
+alter table public.profiles drop column if exists skin_type;
+alter table public.profiles drop column if exists allergies;
+alter table public.profiles drop column if exists concerns;
+
+-- Naka-pin dati ang orders sa scan_packs; wala nang pack ngayon.
+-- Sa bagong project, wala pang orders table — kaya sinusuri muna.
+do $$
+begin
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'orders' and column_name = 'pack_id'
+  ) then
+    alter table public.orders alter column pack_id drop not null;
+  end if;
+end $$;
+
+-- ============================================================================
+-- 0025 — Student AI: plans, trial, subscriptions, credit ledger
+-- ============================================================================
+
+-- ---------------------------------------------------------------------------
+-- 0025 — Student AI: plans, trial, subscriptions at ang credit ledger
+--
+-- Ang bawat credit ay may pinagmulan (trial o subscription). Ang ledger ay
+-- append-only: hold -> consume/release, hindi basta binabago ang balanse.
+-- Pera: integer centavos (bayad), bigint micro-PHP (gastos sa provider).
+-- Idempotent: ligtas ulitin.
+-- ---------------------------------------------------------------------------
+
+-- 1. Plans --------------------------------------------------------------
+create table if not exists public.plan_versions (
+  id uuid primary key default gen_random_uuid(),
+  plan_code text not null check (plan_code in ('trial', 'basic', 'plus', 'pro')),
+  version integer not null check (version > 0),
+  price_php_centavos integer not null check (price_php_centavos >= 0),
+  credits integer not null check (credits > 0),
+  ttl_days integer not null check (ttl_days > 0),
+  feature_flags jsonb not null default '{}'::jsonb,
+  effective_at timestamptz not null default now(),
+  created_at timestamptz not null default now(),
+  unique (plan_code, version)
+);
+
+insert into public.plan_versions (plan_code, version, price_php_centavos, credits, ttl_days, feature_flags)
+values
+  ('trial', 1,     0,  30,  7, '{"models":["basic"],"images":false,"pdf":false}'),
+  ('basic', 1,  4900, 150, 30, '{"models":["basic"],"images":"standard","pdf":false}'),
+  ('plus',  1,  9900, 300, 30, '{"models":["basic","advanced"],"images":"standard","pdf":true}'),
+  ('pro',   1, 19900, 600, 30, '{"models":["basic","advanced","reasoning"],"images":"high","pdf":true}')
+on conflict (plan_code, version) do nothing;
+
+-- Ang plan version ay hindi na binabago pagkatapos malikha; gumawa ng bago.
+create or replace function public.forbid_row_update()
+returns trigger language plpgsql as $$
+begin
+  raise exception 'immutable row: % cannot be updated, create a new version', tg_table_name;
+end $$;
+
+drop trigger if exists plan_versions_immutable on public.plan_versions;
+create trigger plan_versions_immutable
+  before update on public.plan_versions
+  for each row execute function public.forbid_row_update();
+
+-- 2. Trial campaign -----------------------------------------------------
+create table if not exists public.trial_campaigns (
+  id text primary key,
+  name text not null,
+  slots integer not null check (slots > 0),
+  slots_used integer not null default 0 check (slots_used >= 0),
+  budget_php_micros bigint not null check (budget_php_micros >= 0),
+  spent_php_micros bigint not null default 0 check (spent_php_micros >= 0),
+  active boolean not null default true,
+  created_at timestamptz not null default now(),
+  check (slots_used <= slots)
+);
+
+insert into public.trial_campaigns (id, name, slots, budget_php_micros)
+values ('pilot-2026', '100-student pilot', 100, 300000000)
+on conflict (id) do nothing;
+
+create table if not exists public.trial_grants (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null unique references auth.users (id) on delete cascade,
+  campaign_id text not null references public.trial_campaigns (id),
+  plan_version_id uuid not null references public.plan_versions (id),
+  granted_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  budget_hold_php_micros bigint not null default 0 check (budget_hold_php_micros >= 0),
+  check (expires_at > granted_at)
+);
+
+-- 3. Subscriptions ------------------------------------------------------
+create table if not exists public.subscriptions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  plan_version_id uuid not null references public.plan_versions (id),
+  payment_order_id uuid unique,
+  starts_at timestamptz not null default now(),
+  ends_at timestamptz not null,
+  status text not null default 'active'
+    check (status in ('queued', 'active', 'expired', 'cancelled')),
+  created_at timestamptz not null default now(),
+  check (ends_at > starts_at)
+);
+
+-- Isang active na subscription kada user; ang renewal ay 'queued'.
+create unique index if not exists subscriptions_one_active_idx
+  on public.subscriptions (user_id) where status = 'active';
+
+-- 4. Credit lots --------------------------------------------------------
+create table if not exists public.credit_lots (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  trial_grant_id uuid references public.trial_grants (id) on delete cascade,
+  subscription_id uuid references public.subscriptions (id) on delete cascade,
+  granted integer not null check (granted > 0),
+  expires_at timestamptz not null,
+  created_at timestamptz not null default now(),
+  check ((trial_grant_id is null) <> (subscription_id is null))
+);
+
+create index if not exists credit_lots_user_expiry_idx
+  on public.credit_lots (user_id, expires_at);
+
+-- 5. Ledger -------------------------------------------------------------
+create table if not exists public.credit_entries (
+  id bigint generated always as identity primary key,
+  lot_id uuid not null references public.credit_lots (id) on delete cascade,
+  kind text not null check (kind in ('grant', 'hold', 'consume', 'release', 'expire', 'adjust')),
+  units integer not null check (units <> 0),
+  request_id uuid,
+  idempotency_key text unique,
+  actor uuid references auth.users (id) on delete set null,
+  reason text,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists credit_entries_lot_idx
+  on public.credit_entries (lot_id, created_at);
+
+-- Append-only: hindi maaaring i-update ang history. Delete ay pinapayagan
+-- lamang para sa account erasure (cascade).
+drop trigger if exists credit_entries_append_only on public.credit_entries;
+create trigger credit_entries_append_only
+  before update on public.credit_entries
+  for each row execute function public.forbid_row_update();
+
+-- 6. Model rates --------------------------------------------------------
+create table if not exists public.model_rates (
+  id uuid primary key default gen_random_uuid(),
+  provider text not null,
+  model text not null,
+  version integer not null check (version > 0),
+  input_usd_per_mtok numeric(12, 6) not null check (input_usd_per_mtok >= 0),
+  output_usd_per_mtok numeric(12, 6) not null check (output_usd_per_mtok >= 0),
+  image_usd_max numeric(12, 6) check (image_usd_max is null or image_usd_max >= 0),
+  max_output_tokens integer not null check (max_output_tokens > 0),
+  usd_to_php numeric(10, 4) not null check (usd_to_php > 0),
+  buffer_ratio numeric(5, 4) not null default 0.25 check (buffer_ratio >= 0),
+  php_per_credit_micros bigint not null default 100000 check (php_per_credit_micros > 0),
+  effective_at timestamptz not null default now(),
+  unique (provider, model, version)
+);
+
+drop trigger if exists model_rates_immutable on public.model_rates;
+create trigger model_rates_immutable
+  before update on public.model_rates
+  for each row execute function public.forbid_row_update();
+
+-- 7. Usage requests -----------------------------------------------------
+create table if not exists public.usage_requests (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  model_rate_id uuid not null references public.model_rates (id),
+  lot_id uuid references public.credit_lots (id) on delete set null,
+  status text not null default 'reserved'
+    check (status in ('reserved', 'in_flight', 'settled', 'released', 'unknown')),
+  reserved_units integer not null check (reserved_units > 0),
+  actual_units integer check (actual_units is null or actual_units >= 0),
+  cap_php_micros bigint not null check (cap_php_micros >= 0),
+  actual_php_micros bigint check (actual_php_micros is null or actual_php_micros >= 0),
+  provider_request_id text,
+  idempotency_key text not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (user_id, idempotency_key)
+);
+
+create index if not exists usage_requests_status_idx
+  on public.usage_requests (status, created_at);
+
+-- 8. Provider budget ----------------------------------------------------
+create table if not exists public.budget_periods (
+  id uuid primary key default gen_random_uuid(),
+  scope text not null check (scope in ('global', 'trial', 'paid')),
+  period_start timestamptz not null,
+  period_end timestamptz not null,
+  limit_php_micros bigint not null check (limit_php_micros >= 0),
+  unique (scope, period_start),
+  check (period_end > period_start)
+);
+
+create table if not exists public.budget_entries (
+  id bigint generated always as identity primary key,
+  period_id uuid not null references public.budget_periods (id) on delete cascade,
+  kind text not null check (kind in ('reserve', 'spend', 'release')),
+  php_micros bigint not null check (php_micros <> 0),
+  request_id uuid references public.usage_requests (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  unique (request_id, kind)
+);
+
+drop trigger if exists budget_entries_append_only on public.budget_entries;
+create trigger budget_entries_append_only
+  before update on public.budget_entries
+  for each row execute function public.forbid_row_update();
+
+-- 9. Access -------------------------------------------------------------
+alter table public.plan_versions enable row level security;
+alter table public.trial_campaigns enable row level security;
+alter table public.trial_grants enable row level security;
+alter table public.subscriptions enable row level security;
+alter table public.credit_lots enable row level security;
+alter table public.credit_entries enable row level security;
+alter table public.model_rates enable row level security;
+alter table public.usage_requests enable row level security;
+alter table public.budget_periods enable row level security;
+alter table public.budget_entries enable row level security;
+
+drop policy if exists plan_versions_read on public.plan_versions;
+create policy plan_versions_read on public.plan_versions
+  for select to authenticated using (true);
+
+drop policy if exists model_rates_read on public.model_rates;
+create policy model_rates_read on public.model_rates
+  for select to authenticated using (true);
+
+drop policy if exists trial_grants_select_own on public.trial_grants;
+create policy trial_grants_select_own on public.trial_grants
+  for select to authenticated using (auth.uid() = user_id);
+
+drop policy if exists subscriptions_select_own on public.subscriptions;
+create policy subscriptions_select_own on public.subscriptions
+  for select to authenticated using (auth.uid() = user_id);
+
+drop policy if exists credit_lots_select_own on public.credit_lots;
+create policy credit_lots_select_own on public.credit_lots
+  for select to authenticated using (auth.uid() = user_id);
+
+drop policy if exists credit_entries_select_own on public.credit_entries;
+create policy credit_entries_select_own on public.credit_entries
+  for select to authenticated using (
+    exists (
+      select 1 from public.credit_lots l
+      where l.id = credit_entries.lot_id and l.user_id = auth.uid()
+    )
+  );
+
+drop policy if exists usage_requests_select_own on public.usage_requests;
+create policy usage_requests_select_own on public.usage_requests
+  for select to authenticated using (auth.uid() = user_id);
+
+-- Students can read; only the backend writes balances and payments.
+revoke all on public.plan_versions, public.trial_campaigns, public.trial_grants,
+  public.subscriptions, public.credit_lots, public.credit_entries,
+  public.model_rates, public.usage_requests, public.budget_periods,
+  public.budget_entries from anon, authenticated;
+
+grant select on public.plan_versions, public.model_rates to authenticated;
+grant select on public.trial_grants, public.subscriptions, public.credit_lots,
+  public.credit_entries, public.usage_requests to authenticated;
+grant all on public.plan_versions, public.trial_campaigns, public.trial_grants,
+  public.subscriptions, public.credit_lots, public.credit_entries,
+  public.model_rates, public.usage_requests, public.budget_periods,
+  public.budget_entries to service_role;
+grant usage, select on all sequences in schema public to service_role;
+
+-- ============================================================================
+-- 0026 — Student AI: payment orders, GCash, G$ quotes, chat data
+-- ============================================================================
+
+-- ---------------------------------------------------------------------------
+-- 0026 — Student AI: payment orders, GCash review, G$ quotes at audit
+--
+-- Isang order, isang activation. Ang ebidensya (receipt o chain event) ay
+-- hindi kapareho ng bayad: kailangan ng payment_allocation bago mag-grant.
+-- Idempotent: ligtas ulitin.
+-- ---------------------------------------------------------------------------
+
+-- 1. Payment orders -----------------------------------------------------
+create table if not exists public.payment_orders (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  plan_version_id uuid not null references public.plan_versions (id),
+  method text not null check (method in ('gcash', 'gooddollar')),
+  status text not null default 'created'
+    check (status in (
+      'created', 'pending_review', 'awaiting_transfer', 'detected', 'confirming',
+      'confirmed', 'activated', 'declined', 'expired', 'exception', 'cancelled'
+    )),
+  amount_php_centavos integer not null check (amount_php_centavos > 0),
+  receiver_snapshot jsonb not null default '{}'::jsonb,
+  quote_id uuid,
+  issued_at timestamptz not null default now(),
+  expires_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists payment_orders_user_idx
+  on public.payment_orders (user_id, created_at desc);
+create index if not exists payment_orders_status_idx
+  on public.payment_orders (status, created_at);
+
+-- 2. GCash evidence -----------------------------------------------------
+create table if not exists public.gcash_evidence (
+  id uuid primary key default gen_random_uuid(),
+  order_id uuid not null references public.payment_orders (id) on delete cascade,
+  reference_raw text not null,
+  normalized_reference text not null,
+  object_key text not null,
+  file_sha256 text not null,
+  submitted_at timestamptz not null default now(),
+  review_state text not null default 'pending'
+    check (review_state in ('pending', 'approved', 'declined')),
+  reviewer_id uuid references auth.users (id) on delete set null,
+  reviewed_at timestamptz,
+  reason text
+);
+
+create index if not exists gcash_evidence_order_idx
+  on public.gcash_evidence (order_id, submitted_at desc);
+create unique index if not exists gcash_evidence_hash_idx
+  on public.gcash_evidence (file_sha256);
+
+-- 3. Verified GCash receipts (admin-matched, source of truth) -----------
+create table if not exists public.gcash_receipts (
+  id uuid primary key default gen_random_uuid(),
+  receiver_id text not null,
+  normalized_reference text not null,
+  verified_amount_php_centavos integer not null check (verified_amount_php_centavos > 0),
+  received_at timestamptz not null,
+  created_at timestamptz not null default now(),
+  unique (receiver_id, normalized_reference)
+);
+
+-- 4. G$ quotes ----------------------------------------------------------
+create table if not exists public.crypto_quotes (
+  id uuid primary key default gen_random_uuid(),
+  chain_id integer not null check (chain_id > 0),
+  token_contract text not null,
+  token_decimals integer not null check (token_decimals >= 0 and token_decimals <= 36),
+  deposit_address text not null unique,
+  amount_atomic numeric(78, 0) not null check (amount_atomic > 0),
+  rate_snapshot jsonb not null default '{}'::jsonb,
+  source text not null,
+  start_block bigint not null check (start_block >= 0),
+  issued_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  check (expires_at > issued_at)
+);
+
+alter table public.payment_orders
+  drop constraint if exists payment_orders_quote_fk;
+alter table public.payment_orders
+  add constraint payment_orders_quote_fk
+  foreign key (quote_id) references public.crypto_quotes (id) on delete set null;
+
+-- 5. Chain events -------------------------------------------------------
+create table if not exists public.chain_events (
+  id uuid primary key default gen_random_uuid(),
+  chain_id integer not null check (chain_id > 0),
+  tx_hash text not null,
+  log_index integer not null check (log_index >= 0),
+  block_hash text,
+  block_height bigint,
+  block_time timestamptz,
+  token_contract text not null,
+  sender text not null,
+  receiver text not null,
+  amount_atomic numeric(78, 0) not null check (amount_atomic > 0),
+  finality text not null default 'detected'
+    check (finality in ('detected', 'confirming', 'confirmed', 'reorged')),
+  created_at timestamptz not null default now(),
+  unique (chain_id, tx_hash, log_index)
+);
+
+create index if not exists chain_events_receiver_idx
+  on public.chain_events (receiver, created_at);
+
+-- 6. Allocations --------------------------------------------------------
+create table if not exists public.payment_allocations (
+  id uuid primary key default gen_random_uuid(),
+  order_id uuid not null references public.payment_orders (id) on delete cascade,
+  source_type text not null check (source_type in ('gcash_receipt', 'chain_event')),
+  source_id uuid not null,
+  amount_php_centavos integer not null check (amount_php_centavos > 0),
+  status text not null default 'allocated'
+    check (status in ('allocated', 'reversed', 'refunded')),
+  created_at timestamptz not null default now(),
+  unique (source_type, source_id)
+);
+
+-- 7. Generated and uploaded assets --------------------------------------
+create table if not exists public.assets (
+  id uuid primary key default gen_random_uuid(),
+  owner_user_id uuid not null references auth.users (id) on delete cascade,
+  kind text not null check (kind in ('receipt', 'attachment', 'generated_image')),
+  bucket text not null,
+  object_path text not null,
+  checksum text,
+  expires_at timestamptz,
+  created_at timestamptz not null default now(),
+  unique (bucket, object_path)
+);
+
+-- 8. Durable jobs -------------------------------------------------------
+create table if not exists public.jobs (
+  id uuid primary key default gen_random_uuid(),
+  job_key text not null unique,
+  kind text not null,
+  state text not null default 'queued'
+    check (state in ('queued', 'running', 'done', 'failed', 'dead')),
+  attempts integer not null default 0 check (attempts >= 0),
+  lease_until timestamptz,
+  retry_at timestamptz,
+  payload jsonb not null default '{}'::jsonb,
+  last_error text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists jobs_due_idx
+  on public.jobs (state, retry_at);
+
+-- 9. Audit --------------------------------------------------------------
+create table if not exists public.audit_events (
+  id bigint generated always as identity primary key,
+  actor uuid references auth.users (id) on delete set null,
+  action text not null,
+  target text,
+  before_data jsonb,
+  after_data jsonb,
+  correlation_id text,
+  created_at timestamptz not null default now()
+);
+
+drop trigger if exists audit_events_append_only on public.audit_events;
+create trigger audit_events_append_only
+  before update on public.audit_events
+  for each row execute function public.forbid_row_update();
+
+-- 10. Conversations -----------------------------------------------------
+create table if not exists public.conversations (
+  id uuid primary key default gen_random_uuid(),
+  owner_user_id uuid not null references auth.users (id) on delete cascade,
+  name text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists conversations_owner_idx
+  on public.conversations (owner_user_id, updated_at desc);
+
+create table if not exists public.messages (
+  id uuid primary key default gen_random_uuid(),
+  conversation_id uuid not null references public.conversations (id) on delete cascade,
+  role text not null check (role in ('user', 'assistant', 'system')),
+  content text not null,
+  model text,
+  usage_id uuid references public.usage_requests (id) on delete set null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists messages_conversation_idx
+  on public.messages (conversation_id, created_at);
+
+-- 11. Link subscriptions to the order that paid for them ---------------
+alter table public.subscriptions
+  drop constraint if exists subscriptions_payment_order_fk;
+alter table public.subscriptions
+  add constraint subscriptions_payment_order_fk
+  foreign key (payment_order_id) references public.payment_orders (id) on delete set null;
+
+-- 12. Access ------------------------------------------------------------
+alter table public.payment_orders enable row level security;
+alter table public.gcash_evidence enable row level security;
+alter table public.gcash_receipts enable row level security;
+alter table public.crypto_quotes enable row level security;
+alter table public.chain_events enable row level security;
+alter table public.payment_allocations enable row level security;
+alter table public.assets enable row level security;
+alter table public.jobs enable row level security;
+alter table public.audit_events enable row level security;
+alter table public.conversations enable row level security;
+alter table public.messages enable row level security;
+
+drop policy if exists payment_orders_select_own on public.payment_orders;
+create policy payment_orders_select_own on public.payment_orders
+  for select to authenticated using (auth.uid() = user_id);
+
+drop policy if exists gcash_evidence_select_own on public.gcash_evidence;
+create policy gcash_evidence_select_own on public.gcash_evidence
+  for select to authenticated using (
+    exists (
+      select 1 from public.payment_orders o
+      where o.id = gcash_evidence.order_id and o.user_id = auth.uid()
+    )
+  );
+
+drop policy if exists crypto_quotes_select_own on public.crypto_quotes;
+create policy crypto_quotes_select_own on public.crypto_quotes
+  for select to authenticated using (
+    exists (
+      select 1 from public.payment_orders o
+      where o.quote_id = crypto_quotes.id and o.user_id = auth.uid()
+    )
+  );
+
+drop policy if exists assets_select_own on public.assets;
+create policy assets_select_own on public.assets
+  for select to authenticated using (auth.uid() = owner_user_id);
+
+drop policy if exists conversations_own on public.conversations;
+create policy conversations_own on public.conversations
+  for all to authenticated
+  using (auth.uid() = owner_user_id)
+  with check (auth.uid() = owner_user_id);
+
+drop policy if exists messages_own on public.messages;
+create policy messages_own on public.messages
+  for all to authenticated
+  using (
+    exists (
+      select 1 from public.conversations c
+      where c.id = messages.conversation_id and c.owner_user_id = auth.uid()
+    )
+  )
+  with check (
+    exists (
+      select 1 from public.conversations c
+      where c.id = messages.conversation_id and c.owner_user_id = auth.uid()
+    )
+  );
+
+revoke all on public.payment_orders, public.gcash_evidence, public.gcash_receipts,
+  public.crypto_quotes, public.chain_events, public.payment_allocations,
+  public.assets, public.jobs, public.audit_events, public.conversations,
+  public.messages from anon, authenticated;
+
+grant select on public.payment_orders, public.gcash_evidence, public.crypto_quotes,
+  public.assets to authenticated;
+grant select, insert, update, delete on public.conversations, public.messages to authenticated;
+
+grant all on public.payment_orders, public.gcash_evidence, public.gcash_receipts,
+  public.crypto_quotes, public.chain_events, public.payment_allocations,
+  public.assets, public.jobs, public.audit_events, public.conversations,
+  public.messages to service_role;
+grant usage, select on all sequences in schema public to service_role;
+
+-- ============================================================================
+-- 0027 — Student AI: reserve, settle, release, trial claim
+-- ============================================================================
+
+-- ---------------------------------------------------------------------------
+-- 0027 — Student AI: reserve, settle at release ng credits
+--
+-- Bago magpadala ng AI request, nagre-reserve muna: hold sa credit lot at
+-- hold sa provider budget. Pagkatapos ng request, ini-settle ang totoong
+-- gastos at ibinabalik ang sobra. Kapag nabigo, release.
+--
+-- Isang request = isang usage_requests row. Idempotent ang lahat ng tawag.
+-- Idempotent din ang migration: ligtas ulitin.
+-- ---------------------------------------------------------------------------
+
+-- 1. Settings ------------------------------------------------------------
+create table if not exists public.platform_settings (
+  key text primary key,
+  value jsonb not null,
+  updated_at timestamptz not null default now()
+);
+
+insert into public.platform_settings (key, value) values
+  ('global_monthly_budget_php_micros', '2000000000'::jsonb),
+  ('trial_monthly_budget_php_micros', '300000000'::jsonb),
+  ('max_concurrent_requests', '2'::jsonb)
+on conflict (key) do nothing;
+
+alter table public.platform_settings enable row level security;
+revoke all on public.platform_settings from anon, authenticated;
+grant all on public.platform_settings to service_role;
+
+-- 2. Rate card (verify these numbers against the provider invoice) --------
+insert into public.model_rates (
+  provider, model, version,
+  input_usd_per_mtok, output_usd_per_mtok, image_usd_max,
+  max_output_tokens, usd_to_php, buffer_ratio, php_per_credit_micros
+) values
+  ('openai', 'gpt-4o-mini', 1, 0.15, 0.60, null, 16384, 60, 0.25, 100000)
+on conflict (provider, model, version) do nothing;
+
+-- 3. Helpers -------------------------------------------------------------
+create or replace function public.cost_php_micros(
+  p_rate_id uuid,
+  p_input_tokens integer,
+  p_output_tokens integer
+) returns bigint
+language sql stable as $$
+  select ceil(
+    ((p_input_tokens * r.input_usd_per_mtok + p_output_tokens * r.output_usd_per_mtok) / 1000000.0)
+    * r.usd_to_php * 1000000 * (1 + r.buffer_ratio)
+  )::bigint
+  from public.model_rates r
+  where r.id = p_rate_id
+$$;
+
+create or replace function public.credits_for_php(
+  p_php_micros bigint,
+  p_php_per_credit_micros bigint
+) returns integer
+language sql immutable as $$
+  select greatest(1, ceil(p_php_micros::numeric / greatest(p_php_per_credit_micros, 1))::integer)
+$$;
+
+create or replace function public.lot_available(p_lot_id uuid)
+returns integer
+language sql stable as $$
+  select coalesce(sum(units), 0)::integer
+  from public.credit_entries
+  where lot_id = p_lot_id
+$$;
+
+/** Gagawa ng budget period para sa kasalukuyang buwan kung wala pa. */
+create or replace function public.ensure_budget_period(p_scope text)
+returns uuid
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_start timestamptz := date_trunc('month', now() at time zone 'Asia/Manila') at time zone 'Asia/Manila';
+  v_end timestamptz := v_start + interval '1 month';
+  v_limit bigint;
+  v_id uuid;
+begin
+  select id into v_id
+  from public.budget_periods
+  where scope = p_scope and period_start = v_start;
+
+  if v_id is not null then
+    return v_id;
+  end if;
+
+  select (value #>> '{}')::bigint into v_limit
+  from public.platform_settings
+  where key = p_scope || '_monthly_budget_php_micros';
+
+  if v_limit is null then
+    raise exception 'budget limit not configured for scope %', p_scope;
+  end if;
+
+  insert into public.budget_periods (scope, period_start, period_end, limit_php_micros)
+  values (p_scope, v_start, v_end, v_limit)
+  on conflict (scope, period_start) do nothing
+  returning id into v_id;
+
+  if v_id is null then
+    select id into v_id
+    from public.budget_periods
+    where scope = p_scope and period_start = v_start;
+  end if;
+
+  return v_id;
+end $$;
+
+-- 4. Reserve -------------------------------------------------------------
+create or replace function public.reserve_credits(
+  p_user_id uuid,
+  p_rate_id uuid,
+  p_input_tokens integer,
+  p_max_output_tokens integer,
+  p_idempotency_key text
+) returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_caller uuid := auth.uid();
+  v_rate public.model_rates%rowtype;
+  v_cap bigint;
+  v_credits integer;
+  v_lot uuid;
+  v_candidate uuid;
+  v_available integer;
+  v_usage public.usage_requests%rowtype;
+  v_period uuid;
+  v_limit bigint;
+  v_committed bigint;
+  v_in_flight integer;
+  v_max_in_flight integer;
+begin
+  if v_caller is not null and v_caller <> p_user_id then
+    raise exception 'reserve_credits: user mismatch' using errcode = '42501';
+  end if;
+
+  -- Replay: parehong key, parehong sagot.
+  select * into v_usage
+  from public.usage_requests
+  where user_id = p_user_id and idempotency_key = p_idempotency_key;
+
+  if found then
+    return jsonb_build_object(
+      'ok', true, 'replay', true, 'usage_id', v_usage.id,
+      'status', v_usage.status, 'reserved_units', v_usage.reserved_units,
+      'cap_php_micros', v_usage.cap_php_micros
+    );
+  end if;
+
+  select * into v_rate from public.model_rates where id = p_rate_id;
+  if not found then
+    return jsonb_build_object('ok', false, 'reason', 'unknown_rate');
+  end if;
+
+  if p_input_tokens < 0 or p_max_output_tokens <= 0 then
+    return jsonb_build_object('ok', false, 'reason', 'invalid_request');
+  end if;
+
+  v_cap := public.cost_php_micros(p_rate_id, p_input_tokens, p_max_output_tokens);
+  v_credits := public.credits_for_php(v_cap, v_rate.php_per_credit_micros);
+
+  select coalesce((select (value #>> '{}')::integer
+                   from public.platform_settings
+                   where key = 'max_concurrent_requests'), 2)
+  into v_max_in_flight;
+
+  select count(*) into v_in_flight
+  from public.usage_requests
+  where user_id = p_user_id and status in ('reserved', 'in_flight');
+
+  if v_in_flight >= v_max_in_flight then
+    return jsonb_build_object('ok', false, 'reason', 'too_many_in_flight');
+  end if;
+
+  -- Pinakamaagang mag-expire na lot na may sapat na credits.
+  v_lot := null;
+  for v_candidate in
+    select id from public.credit_lots
+    where user_id = p_user_id and expires_at > now()
+    order by expires_at
+  loop
+    perform 1 from public.credit_lots where id = v_candidate for update;
+    v_available := public.lot_available(v_candidate);
+    if v_available >= v_credits then
+      v_lot := v_candidate;
+      exit;
+    end if;
+  end loop;
+
+  if v_lot is null then
+    return jsonb_build_object(
+      'ok', false, 'reason', 'insufficient_credits', 'required_units', v_credits
+    );
+  end if;
+
+  v_period := public.ensure_budget_period('global');
+  select limit_php_micros into v_limit
+  from public.budget_periods where id = v_period for update;
+
+  select coalesce(sum(php_micros), 0) into v_committed
+  from public.budget_entries where period_id = v_period;
+
+  if v_committed + v_cap > v_limit then
+    return jsonb_build_object('ok', false, 'reason', 'budget_exhausted');
+  end if;
+
+  insert into public.usage_requests (
+    user_id, model_rate_id, lot_id, status,
+    reserved_units, cap_php_micros, idempotency_key
+  ) values (
+    p_user_id, p_rate_id, v_lot, 'reserved',
+    v_credits, v_cap, p_idempotency_key
+  ) returning * into v_usage;
+
+  insert into public.credit_entries (lot_id, kind, units, request_id, idempotency_key, reason)
+  values (v_lot, 'hold', -v_credits, v_usage.id, 'hold:' || v_usage.id, 'reserve');
+
+  insert into public.budget_entries (period_id, kind, php_micros, request_id)
+  values (v_period, 'reserve', v_cap, v_usage.id);
+
+  return jsonb_build_object(
+    'ok', true, 'replay', false, 'usage_id', v_usage.id, 'status', v_usage.status,
+    'reserved_units', v_credits, 'cap_php_micros', v_cap, 'lot_id', v_lot
+  );
+end $$;
+
+-- 5. Settle --------------------------------------------------------------
+create or replace function public.settle_credits(
+  p_usage_id uuid,
+  p_actual_input_tokens integer,
+  p_actual_output_tokens integer,
+  p_provider_request_id text default null
+) returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_usage public.usage_requests%rowtype;
+  v_rate public.model_rates%rowtype;
+  v_actual_cap bigint;
+  v_actual_credits integer;
+  v_available integer;
+  v_charged integer;
+  v_period uuid;
+  v_variance boolean := false;
+begin
+  select * into v_usage from public.usage_requests where id = p_usage_id for update;
+  if not found then
+    return jsonb_build_object('ok', false, 'reason', 'unknown_request');
+  end if;
+
+  if v_usage.status in ('settled', 'released') then
+    return jsonb_build_object(
+      'ok', true, 'replay', true, 'status', v_usage.status,
+      'actual_units', v_usage.actual_units, 'actual_php_micros', v_usage.actual_php_micros
+    );
+  end if;
+
+  select * into v_rate from public.model_rates where id = v_usage.model_rate_id;
+
+  v_actual_cap := public.cost_php_micros(
+    v_usage.model_rate_id,
+    greatest(p_actual_input_tokens, 0),
+    greatest(p_actual_output_tokens, 0)
+  );
+  v_actual_credits := public.credits_for_php(v_actual_cap, v_rate.php_per_credit_micros);
+
+  perform 1 from public.credit_lots where id = v_usage.lot_id for update;
+
+  -- Ibinalik ang buong hold, tapos sinisingil ang totoong gastos.
+  insert into public.credit_entries (lot_id, kind, units, request_id, idempotency_key, reason)
+  values (v_usage.lot_id, 'release', v_usage.reserved_units, v_usage.id,
+          'release:' || v_usage.id, 'settle');
+
+  v_available := public.lot_available(v_usage.lot_id);
+  v_charged := least(v_actual_credits, v_available);
+
+  if v_charged < v_actual_credits then
+    v_variance := true;
+  end if;
+
+  insert into public.credit_entries (lot_id, kind, units, request_id, idempotency_key, reason)
+  values (v_usage.lot_id, 'consume', -v_charged, v_usage.id,
+          'consume:' || v_usage.id, case when v_variance then 'settle:variance' else 'settle' end);
+
+  v_period := public.ensure_budget_period('global');
+  insert into public.budget_entries (period_id, kind, php_micros, request_id)
+  values (v_period, 'release', -v_usage.cap_php_micros, v_usage.id)
+  on conflict (request_id, kind) do nothing;
+  insert into public.budget_entries (period_id, kind, php_micros, request_id)
+  values (v_period, 'spend', v_actual_cap, v_usage.id)
+  on conflict (request_id, kind) do nothing;
+
+  update public.usage_requests
+  set status = 'settled',
+      actual_units = v_charged,
+      actual_php_micros = v_actual_cap,
+      provider_request_id = coalesce(p_provider_request_id, provider_request_id),
+      updated_at = now()
+  where id = p_usage_id;
+
+  return jsonb_build_object(
+    'ok', true, 'replay', false, 'status', 'settled',
+    'reserved_units', v_usage.reserved_units, 'actual_units', v_charged,
+    'actual_php_micros', v_actual_cap, 'variance', v_variance
+  );
+end $$;
+
+-- 6. Release -------------------------------------------------------------
+create or replace function public.release_credits(
+  p_usage_id uuid,
+  p_reason text default 'provider_error'
+) returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_usage public.usage_requests%rowtype;
+  v_period uuid;
+begin
+  select * into v_usage from public.usage_requests where id = p_usage_id for update;
+  if not found then
+    return jsonb_build_object('ok', false, 'reason', 'unknown_request');
+  end if;
+
+  if v_usage.status in ('settled', 'released') then
+    return jsonb_build_object('ok', true, 'replay', true, 'status', v_usage.status);
+  end if;
+
+  perform 1 from public.credit_lots where id = v_usage.lot_id for update;
+
+  insert into public.credit_entries (lot_id, kind, units, request_id, idempotency_key, reason)
+  values (v_usage.lot_id, 'release', v_usage.reserved_units, v_usage.id,
+          'release:' || v_usage.id, left(coalesce(p_reason, 'release'), 120))
+  on conflict (idempotency_key) do nothing;
+
+  v_period := public.ensure_budget_period('global');
+  insert into public.budget_entries (period_id, kind, php_micros, request_id)
+  values (v_period, 'release', -v_usage.cap_php_micros, v_usage.id)
+  on conflict (request_id, kind) do nothing;
+
+  update public.usage_requests
+  set status = 'released', updated_at = now()
+  where id = p_usage_id;
+
+  return jsonb_build_object(
+    'ok', true, 'replay', false, 'status', 'released',
+    'released_units', v_usage.reserved_units
+  );
+end $$;
+
+-- 7. Trial claim ---------------------------------------------------------
+create or replace function public.claim_trial_credits()
+returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_user uuid := auth.uid();
+  v_campaign public.trial_campaigns%rowtype;
+  v_plan public.plan_versions%rowtype;
+  v_grant uuid;
+  v_lot uuid;
+  v_expires timestamptz;
+begin
+  if v_user is null then
+    return jsonb_build_object('ok', false, 'reason', 'unauthenticated');
+  end if;
+
+  if exists (select 1 from public.trial_grants where user_id = v_user) then
+    return jsonb_build_object('ok', false, 'reason', 'already_claimed');
+  end if;
+
+  select * into v_campaign
+  from public.trial_campaigns
+  where active
+  order by created_at
+  limit 1
+  for update;
+
+  if not found then
+    return jsonb_build_object('ok', false, 'reason', 'no_campaign');
+  end if;
+
+  if v_campaign.slots_used >= v_campaign.slots then
+    return jsonb_build_object('ok', false, 'reason', 'campaign_full');
+  end if;
+
+  select * into v_plan
+  from public.plan_versions
+  where plan_code = 'trial'
+  order by version desc
+  limit 1;
+
+  if not found then
+    return jsonb_build_object('ok', false, 'reason', 'no_trial_plan');
+  end if;
+
+  v_expires := now() + make_interval(days => v_plan.ttl_days);
+
+  insert into public.trial_grants (
+    user_id, campaign_id, plan_version_id, expires_at, budget_hold_php_micros
+  ) values (
+    v_user, v_campaign.id, v_plan.id, v_expires, 0
+  ) returning id into v_grant;
+
+  insert into public.credit_lots (user_id, trial_grant_id, granted, expires_at)
+  values (v_user, v_grant, v_plan.credits, v_expires)
+  returning id into v_lot;
+
+  insert into public.credit_entries (lot_id, kind, units, idempotency_key, reason)
+  values (v_lot, 'grant', v_plan.credits, 'trial-grant:' || v_user, 'trial');
+
+  update public.trial_campaigns
+  set slots_used = slots_used + 1
+  where id = v_campaign.id;
+
+  return jsonb_build_object(
+    'ok', true, 'credits', v_plan.credits, 'lot_id', v_lot, 'expires_at', v_expires
+  );
+end $$;
+
+-- 8. Access --------------------------------------------------------------
+revoke all on function public.reserve_credits(uuid, uuid, integer, integer, text) from public, anon;
+revoke all on function public.settle_credits(uuid, integer, integer, text) from public, anon;
+revoke all on function public.release_credits(uuid, text) from public, anon;
+revoke all on function public.ensure_budget_period(text) from public, anon, authenticated;
+revoke all on function public.cost_php_micros(uuid, integer, integer) from public, anon;
+revoke all on function public.credits_for_php(bigint, bigint) from public, anon;
+revoke all on function public.lot_available(uuid) from public, anon;
+
+grant execute on function public.reserve_credits(uuid, uuid, integer, integer, text) to authenticated, service_role;
+grant execute on function public.settle_credits(uuid, integer, integer, text) to authenticated, service_role;
+grant execute on function public.release_credits(uuid, text) to authenticated, service_role;
+grant execute on function public.cost_php_micros(uuid, integer, integer) to authenticated, service_role;
+grant execute on function public.credits_for_php(bigint, bigint) to authenticated, service_role;
+grant execute on function public.lot_available(uuid) to authenticated, service_role;
+
+revoke all on function public.claim_trial_credits() from public, anon;
+grant execute on function public.claim_trial_credits() to authenticated, service_role;
+
+-- ============================================================================
+-- 0028 — Student AI: credit_summary() para sa UI
+-- ============================================================================
+
+-- ---------------------------------------------------------------------------
+-- 0028 — Student AI: credit_summary() para sa UI
+--
+-- Isang tawag lang ang kailangan ng UI: magkano ang natitira, kailan
+-- mag-e-expire, at anong plan ang aktibo. Basahin lang — walang sinusulat.
+-- Idempotent: ligtas ulitin.
+-- ---------------------------------------------------------------------------
+
+create or replace function public.credit_summary()
+returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_user uuid := auth.uid();
+  v_available integer;
+  v_expires timestamptz;
+  v_plan_code text;
+  v_plan_credits integer;
+  v_is_trial boolean := false;
+  v_ends timestamptz;
+begin
+  if v_user is null then
+    return jsonb_build_object('ok', false, 'reason', 'unauthenticated');
+  end if;
+
+  select coalesce(sum(e.units), 0)::integer, min(l.expires_at)
+  into v_available, v_expires
+  from public.credit_lots l
+  left join public.credit_entries e on e.lot_id = l.id
+  where l.user_id = v_user and l.expires_at > now();
+
+  select pv.plan_code, pv.credits, s.ends_at
+  into v_plan_code, v_plan_credits, v_ends
+  from public.subscriptions s
+  join public.plan_versions pv on pv.id = s.plan_version_id
+  where s.user_id = v_user and s.status = 'active' and s.ends_at > now()
+  order by s.ends_at desc
+  limit 1;
+
+  if v_plan_code is null then
+    select pv.plan_code, pv.credits, t.expires_at
+    into v_plan_code, v_plan_credits, v_ends
+    from public.trial_grants t
+    join public.plan_versions pv on pv.id = t.plan_version_id
+    where t.user_id = v_user and t.expires_at > now()
+    order by t.expires_at desc
+    limit 1;
+
+    v_is_trial := v_plan_code is not null;
+  end if;
+
+  return jsonb_build_object(
+    'ok', true,
+    'available', coalesce(v_available, 0),
+    'expires_at', v_expires,
+    'plan_code', v_plan_code,
+    'plan_credits', v_plan_credits,
+    'plan_ends_at', v_ends,
+    'is_trial', v_is_trial
+  );
+end $$;
+
+revoke all on function public.credit_summary() from public, anon;
+grant execute on function public.credit_summary() to authenticated, service_role;
+
+-- ============================================================================
+-- 0029 — Student AI: GCash order, receipt, approval
+-- ============================================================================
+
+-- ---------------------------------------------------------------------------
+-- 0029 — Student AI: GCash order, receipt, at approval
+--
+-- Isang order, isang activation. Ang ebidensya ay hindi pa bayad: kailangan
+-- munang aprubahan ng admin, at ang approval ang gumagawa ng receipt,
+-- allocation, subscription at credit lot — lahat sa isang transaction.
+--
+-- Ang presyo ay kinukuha sa plan_versions oras ng order at nakatago sa order.
+-- Hindi ito kinukuwenta muli sa approval, kaya hindi kayang baguhin ng
+-- browser o ng admin ang halaga.
+-- Idempotent: ligtas ulitin.
+-- ---------------------------------------------------------------------------
+
+-- 1. Admin helper (kapareho ng 0008; siguraduhing nandiyan) --------------
+create or replace function public.is_admin()
+returns boolean
+language sql stable security definer set search_path = public, pg_temp as $$
+  select coalesce((select p.is_admin from public.profiles p where p.id = auth.uid()), false);
+$$;
+
+-- 2. Receiver ng GCash ---------------------------------------------------
+insert into public.platform_settings (key, value)
+values (
+  'gcash_receiver',
+  '{"name":"Student AI","number":"0917 000 0000","note":"Ilagay ang reference number sa notes."}'::jsonb
+)
+on conflict (key) do nothing;
+
+-- 3. Order ---------------------------------------------------------------
+create or replace function public.create_gcash_order(p_plan_code text)
+returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_user uuid := auth.uid();
+  v_plan public.plan_versions%rowtype;
+  v_receiver jsonb;
+  v_existing public.payment_orders%rowtype;
+  v_order public.payment_orders%rowtype;
+begin
+  if v_user is null then
+    return jsonb_build_object('ok', false, 'reason', 'unauthenticated');
+  end if;
+
+  select * into v_plan
+  from public.plan_versions
+  where plan_code = p_plan_code and plan_code <> 'trial'
+  order by version desc
+  limit 1;
+
+  if not found then
+    return jsonb_build_object('ok', false, 'reason', 'unknown_plan');
+  end if;
+
+  -- Isang bukas na order kada plan: huwag magduplicate ng singil.
+  select * into v_existing
+  from public.payment_orders
+  where user_id = v_user
+    and method = 'gcash'
+    and plan_version_id = v_plan.id
+    and status in ('created', 'pending_review')
+    and created_at > now() - interval '1 day'
+  order by created_at desc
+  limit 1;
+
+  if found then
+    return jsonb_build_object(
+      'ok', true, 'reused', true, 'order_id', v_existing.id,
+      'amount_php_centavos', v_existing.amount_php_centavos,
+      'receiver', v_existing.receiver_snapshot, 'expires_at', v_existing.expires_at,
+      'status', v_existing.status
+    );
+  end if;
+
+  select value into v_receiver from public.platform_settings where key = 'gcash_receiver';
+
+  insert into public.payment_orders (
+    user_id, plan_version_id, method, status, amount_php_centavos,
+    receiver_snapshot, expires_at
+  ) values (
+    v_user, v_plan.id, 'gcash', 'created', v_plan.price_php_centavos,
+    coalesce(v_receiver, '{}'::jsonb), now() + interval '2 days'
+  ) returning * into v_order;
+
+  return jsonb_build_object(
+    'ok', true, 'reused', false, 'order_id', v_order.id,
+    'amount_php_centavos', v_order.amount_php_centavos,
+    'receiver', v_order.receiver_snapshot, 'expires_at', v_order.expires_at,
+    'status', v_order.status, 'plan_code', v_plan.plan_code, 'credits', v_plan.credits
+  );
+end $$;
+
+-- 4. Receipt -------------------------------------------------------------
+create or replace function public.submit_gcash_receipt(
+  p_order_id uuid,
+  p_reference text,
+  p_object_key text,
+  p_sha256 text
+) returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_user uuid := auth.uid();
+  v_order public.payment_orders%rowtype;
+  v_ref text;
+begin
+  if v_user is null then
+    return jsonb_build_object('ok', false, 'reason', 'unauthenticated');
+  end if;
+
+  select * into v_order from public.payment_orders where id = p_order_id for update;
+
+  if not found or v_order.user_id <> v_user then
+    return jsonb_build_object('ok', false, 'reason', 'not_found');
+  end if;
+
+  if v_order.status not in ('created', 'pending_review') then
+    return jsonb_build_object('ok', false, 'reason', 'order_closed');
+  end if;
+
+  v_ref := upper(regexp_replace(coalesce(p_reference, ''), '[^A-Za-z0-9]', '', 'g'));
+
+  if length(v_ref) < 4 then
+    return jsonb_build_object('ok', false, 'reason', 'invalid_reference');
+  end if;
+
+  begin
+    insert into public.gcash_evidence (
+      order_id, reference_raw, normalized_reference, object_key, file_sha256
+    ) values (
+      p_order_id, coalesce(p_reference, ''), v_ref, p_object_key, p_sha256
+    );
+  exception when unique_violation then
+    return jsonb_build_object('ok', false, 'reason', 'duplicate_receipt');
+  end;
+
+  update public.payment_orders
+  set status = 'pending_review'
+  where id = p_order_id;
+
+  return jsonb_build_object('ok', true, 'status', 'pending_review', 'reference', v_ref);
+end $$;
+
+-- 5. Admin review --------------------------------------------------------
+create or replace function public.review_gcash_order(
+  p_order_id uuid,
+  p_decision text,
+  p_reference text default null,
+  p_reason text default null
+) returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_admin uuid := auth.uid();
+  v_order public.payment_orders%rowtype;
+  v_plan public.plan_versions%rowtype;
+  v_evidence public.gcash_evidence%rowtype;
+  v_receiver text;
+  v_ref text;
+  v_receipt uuid;
+  v_sub public.subscriptions%rowtype;
+  v_active public.subscriptions%rowtype;
+  v_lot uuid;
+  v_starts timestamptz;
+  v_ends timestamptz;
+begin
+  if not public.is_admin() then
+    raise exception 'review_gcash_order: admin only' using errcode = '42501';
+  end if;
+
+  select * into v_order from public.payment_orders where id = p_order_id for update;
+
+  if not found then
+    return jsonb_build_object('ok', false, 'reason', 'not_found');
+  end if;
+
+  if v_order.status = 'activated' then
+    select * into v_sub from public.subscriptions where payment_order_id = v_order.id;
+    return jsonb_build_object(
+      'ok', true, 'replay', true, 'status', 'activated',
+      'subscription_id', v_sub.id
+    );
+  end if;
+
+  if v_order.status <> 'pending_review' then
+    return jsonb_build_object('ok', false, 'reason', 'not_reviewable', 'status', v_order.status);
+  end if;
+
+  select * into v_evidence
+  from public.gcash_evidence
+  where order_id = v_order.id
+  order by submitted_at desc
+  limit 1;
+
+  if p_decision = 'decline' then
+    update public.payment_orders
+    set status = 'declined'
+    where id = v_order.id;
+
+    if found then
+      update public.gcash_evidence
+      set review_state = 'declined', reviewer_id = v_admin, reviewed_at = now(),
+          reason = left(coalesce(p_reason, 'declined'), 500)
+      where order_id = v_order.id;
+    end if;
+
+    return jsonb_build_object('ok', true, 'status', 'declined');
+  end if;
+
+  if p_decision <> 'approve' then
+    return jsonb_build_object('ok', false, 'reason', 'unknown_decision');
+  end if;
+
+  if v_evidence.id is null then
+    return jsonb_build_object('ok', false, 'reason', 'no_receipt');
+  end if;
+
+  if exists (select 1 from public.payment_allocations where order_id = v_order.id) then
+    return jsonb_build_object('ok', false, 'reason', 'already_allocated');
+  end if;
+
+  select * into v_plan from public.plan_versions where id = v_order.plan_version_id;
+
+  v_receiver := coalesce(
+    nullif(v_order.receiver_snapshot ->> 'number', ''),
+    'gcash-main'
+  );
+  v_ref := upper(regexp_replace(
+    coalesce(nullif(p_reference, ''), v_evidence.normalized_reference),
+    '[^A-Za-z0-9]', '', 'g'
+  ));
+
+  begin
+    insert into public.gcash_receipts (
+      receiver_id, normalized_reference, verified_amount_php_centavos, received_at
+    ) values (
+      v_receiver, v_ref, v_order.amount_php_centavos, coalesce(v_order.issued_at, now())
+    ) returning id into v_receipt;
+  exception when unique_violation then
+    return jsonb_build_object('ok', false, 'reason', 'duplicate_reference');
+  end;
+
+  insert into public.payment_allocations (
+    order_id, source_type, source_id, amount_php_centavos
+  ) values (
+    v_order.id, 'gcash_receipt', v_receipt, v_order.amount_php_centavos
+  );
+
+  select * into v_active
+  from public.subscriptions
+  where user_id = v_order.user_id and status = 'active' and ends_at > now()
+  order by ends_at desc
+  limit 1;
+
+  if found then
+    v_starts := v_active.ends_at;
+  else
+    v_starts := now();
+  end if;
+
+  v_ends := v_starts + make_interval(days => v_plan.ttl_days);
+
+  insert into public.subscriptions (
+    user_id, plan_version_id, payment_order_id, starts_at, ends_at, status
+  ) values (
+    v_order.user_id, v_plan.id, v_order.id, v_starts, v_ends,
+    case when v_active.id is null then 'active' else 'queued' end
+  ) returning * into v_sub;
+
+  insert into public.credit_lots (user_id, subscription_id, granted, expires_at)
+  values (v_order.user_id, v_sub.id, v_plan.credits, v_ends)
+  returning id into v_lot;
+
+  insert into public.credit_entries (lot_id, kind, units, idempotency_key, reason)
+  values (v_lot, 'grant', v_plan.credits, 'grant:' || v_lot, 'subscription');
+
+  update public.payment_orders
+  set status = 'activated'
+  where id = v_order.id;
+
+  update public.gcash_evidence
+  set review_state = 'approved', reviewer_id = v_admin, reviewed_at = now(),
+      normalized_reference = v_ref
+  where order_id = v_order.id;
+
+  insert into public.audit_events (actor, action, target, after_data)
+  values (
+    v_admin, 'gcash_order.activated', v_order.id::text,
+    jsonb_build_object(
+      'credits', v_plan.credits, 'subscription_id', v_sub.id,
+      'amount_php_centavos', v_order.amount_php_centavos, 'reference', v_ref
+    )
+  );
+
+  return jsonb_build_object(
+    'ok', true, 'replay', false, 'status', 'activated',
+    'subscription_id', v_sub.id, 'subscription_status', v_sub.status,
+    'credits', v_plan.credits, 'ends_at', v_ends
+  );
+end $$;
+
+-- 6. Access --------------------------------------------------------------
+-- Basahin lang ng admin ang pila; ang approval ay sa RPC pa rin.
+drop policy if exists payment_orders_select_admin on public.payment_orders;
+create policy payment_orders_select_admin on public.payment_orders
+  for select to authenticated using (public.is_admin());
+
+drop policy if exists gcash_evidence_select_admin on public.gcash_evidence;
+create policy gcash_evidence_select_admin on public.gcash_evidence
+  for select to authenticated using (public.is_admin());
+
+revoke all on function public.create_gcash_order(text) from public, anon;
+revoke all on function public.submit_gcash_receipt(uuid, text, text, text) from public, anon;
+revoke all on function public.review_gcash_order(uuid, text, text, text) from public, anon;
+
+grant execute on function public.create_gcash_order(text) to authenticated, service_role;
+grant execute on function public.submit_gcash_receipt(uuid, text, text, text) to authenticated, service_role;
+grant execute on function public.review_gcash_order(uuid, text, text, text) to authenticated, service_role;
+
+-- ============================================================================
+-- 0030 — Student AI: image generation sa parehong reservation
+-- ============================================================================
+
+-- ---------------------------------------------------------------------------
+-- 0030 — Student AI: image generation sa parehong reservation
+--
+-- Ang larawan ay may takdang halaga kada piraso, kaya iba ang kuwenta kaysa
+-- text (tokens). Isang hold pa rin, isang settle, isang release.
+-- Idempotent: ligtas ulitin.
+-- ---------------------------------------------------------------------------
+
+-- 1. Kind ----------------------------------------------------------------
+alter table public.model_rates
+  add column if not exists kind text not null default 'text';
+
+alter table public.model_rates
+  drop constraint if exists model_rates_kind_check;
+alter table public.model_rates
+  add constraint model_rates_kind_check check (kind in ('text', 'image'));
+
+alter table public.usage_requests
+  add column if not exists kind text not null default 'text';
+
+alter table public.usage_requests
+  drop constraint if exists usage_requests_kind_check;
+alter table public.usage_requests
+  add constraint usage_requests_kind_check check (kind in ('text', 'image'));
+
+-- Ang halaga kada larawan ay placeholder — i-verify sa invoice.
+insert into public.model_rates (
+  provider, model, version, kind,
+  input_usd_per_mtok, output_usd_per_mtok, image_usd_max,
+  max_output_tokens, usd_to_php, buffer_ratio, php_per_credit_micros
+) values
+  ('openai', 'gpt-image-1', 1, 'image', 0, 0, 0.04, 1, 60, 0.25, 100000)
+on conflict (provider, model, version) do nothing;
+
+-- 2. Isang hold na pinagsasaluhan ng text at image ------------------------
+create or replace function public.reserve_hold(
+  p_user_id uuid,
+  p_rate_id uuid,
+  p_cap_php_micros bigint,
+  p_kind text,
+  p_idempotency_key text
+) returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_caller uuid := auth.uid();
+  v_rate public.model_rates%rowtype;
+  v_credits integer;
+  v_lot uuid;
+  v_candidate uuid;
+  v_available integer;
+  v_usage public.usage_requests%rowtype;
+  v_period uuid;
+  v_limit bigint;
+  v_committed bigint;
+  v_in_flight integer;
+  v_max_in_flight integer;
+begin
+  if v_caller is not null and v_caller <> p_user_id then
+    raise exception 'reserve_hold: user mismatch' using errcode = '42501';
+  end if;
+
+  select * into v_usage
+  from public.usage_requests
+  where user_id = p_user_id and idempotency_key = p_idempotency_key;
+
+  if found then
+    return jsonb_build_object(
+      'ok', true, 'replay', true, 'usage_id', v_usage.id,
+      'status', v_usage.status, 'reserved_units', v_usage.reserved_units,
+      'cap_php_micros', v_usage.cap_php_micros
+    );
+  end if;
+
+  select * into v_rate from public.model_rates where id = p_rate_id;
+  if not found then
+    return jsonb_build_object('ok', false, 'reason', 'unknown_rate');
+  end if;
+
+  v_credits := public.credits_for_php(p_cap_php_micros, v_rate.php_per_credit_micros);
+
+  select coalesce((select (value #>> '{}')::integer
+                   from public.platform_settings
+                   where key = 'max_concurrent_requests'), 2)
+  into v_max_in_flight;
+
+  select count(*) into v_in_flight
+  from public.usage_requests
+  where user_id = p_user_id and status in ('reserved', 'in_flight');
+
+  if v_in_flight >= v_max_in_flight then
+    return jsonb_build_object('ok', false, 'reason', 'too_many_in_flight');
+  end if;
+
+  v_lot := null;
+  for v_candidate in
+    select id from public.credit_lots
+    where user_id = p_user_id and expires_at > now()
+    order by expires_at
+  loop
+    perform 1 from public.credit_lots where id = v_candidate for update;
+    v_available := public.lot_available(v_candidate);
+    if v_available >= v_credits then
+      v_lot := v_candidate;
+      exit;
+    end if;
+  end loop;
+
+  if v_lot is null then
+    return jsonb_build_object(
+      'ok', false, 'reason', 'insufficient_credits', 'required_units', v_credits
+    );
+  end if;
+
+  v_period := public.ensure_budget_period('global');
+  select limit_php_micros into v_limit
+  from public.budget_periods where id = v_period for update;
+
+  select coalesce(sum(php_micros), 0) into v_committed
+  from public.budget_entries where period_id = v_period;
+
+  if v_committed + p_cap_php_micros > v_limit then
+    return jsonb_build_object('ok', false, 'reason', 'budget_exhausted');
+  end if;
+
+  insert into public.usage_requests (
+    user_id, model_rate_id, lot_id, kind, status,
+    reserved_units, cap_php_micros, idempotency_key
+  ) values (
+    p_user_id, p_rate_id, v_lot, p_kind, 'reserved',
+    v_credits, p_cap_php_micros, p_idempotency_key
+  ) returning * into v_usage;
+
+  insert into public.credit_entries (lot_id, kind, units, request_id, idempotency_key, reason)
+  values (v_lot, 'hold', -v_credits, v_usage.id, 'hold:' || v_usage.id, 'reserve:' || p_kind);
+
+  insert into public.budget_entries (period_id, kind, php_micros, request_id)
+  values (v_period, 'reserve', p_cap_php_micros, v_usage.id);
+
+  return jsonb_build_object(
+    'ok', true, 'replay', false, 'usage_id', v_usage.id, 'status', v_usage.status,
+    'reserved_units', v_credits, 'cap_php_micros', p_cap_php_micros, 'lot_id', v_lot
+  );
+end $$;
+
+-- 3. Text at image na wrappers ------------------------------------------
+create or replace function public.reserve_credits(
+  p_user_id uuid,
+  p_rate_id uuid,
+  p_input_tokens integer,
+  p_max_output_tokens integer,
+  p_idempotency_key text
+) returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_cap bigint;
+begin
+  if not exists (select 1 from public.model_rates where id = p_rate_id) then
+    return jsonb_build_object('ok', false, 'reason', 'unknown_rate');
+  end if;
+
+  if p_input_tokens < 0 or p_max_output_tokens <= 0 then
+    return jsonb_build_object('ok', false, 'reason', 'invalid_request');
+  end if;
+
+  v_cap := public.cost_php_micros(p_rate_id, p_input_tokens, p_max_output_tokens);
+
+  return public.reserve_hold(p_user_id, p_rate_id, v_cap, 'text', p_idempotency_key);
+end $$;
+
+create or replace function public.reserve_image_credits(
+  p_user_id uuid,
+  p_rate_id uuid,
+  p_images integer,
+  p_idempotency_key text
+) returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_rate public.model_rates%rowtype;
+  v_cap bigint;
+begin
+  select * into v_rate from public.model_rates where id = p_rate_id;
+
+  if not found then
+    return jsonb_build_object('ok', false, 'reason', 'unknown_rate');
+  end if;
+
+  if v_rate.image_usd_max is null then
+    return jsonb_build_object('ok', false, 'reason', 'no_image_rate');
+  end if;
+
+  if p_images < 1 or p_images > 4 then
+    return jsonb_build_object('ok', false, 'reason', 'invalid_request');
+  end if;
+
+  v_cap := ceil(
+    v_rate.image_usd_max * v_rate.usd_to_php * 1000000 * (1 + v_rate.buffer_ratio)
+  )::bigint * p_images;
+
+  return public.reserve_hold(p_user_id, p_rate_id, v_cap, 'image', p_idempotency_key);
+end $$;
+
+-- 4. Settle: ang larawan ay may takdang halaga ---------------------------
+create or replace function public.settle_credits(
+  p_usage_id uuid,
+  p_actual_input_tokens integer,
+  p_actual_output_tokens integer,
+  p_provider_request_id text default null
+) returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_usage public.usage_requests%rowtype;
+  v_rate public.model_rates%rowtype;
+  v_actual_cap bigint;
+  v_actual_credits integer;
+  v_available integer;
+  v_charged integer;
+  v_period uuid;
+  v_variance boolean := false;
+begin
+  select * into v_usage from public.usage_requests where id = p_usage_id for update;
+  if not found then
+    return jsonb_build_object('ok', false, 'reason', 'unknown_request');
+  end if;
+
+  if v_usage.status in ('settled', 'released') then
+    return jsonb_build_object(
+      'ok', true, 'replay', true, 'status', v_usage.status,
+      'actual_units', v_usage.actual_units, 'actual_php_micros', v_usage.actual_php_micros
+    );
+  end if;
+
+  select * into v_rate from public.model_rates where id = v_usage.model_rate_id;
+
+  if v_usage.kind = 'image' then
+    -- Takda ang halaga kada larawan; walang token count na babasahin.
+    v_actual_cap := v_usage.cap_php_micros;
+  else
+    v_actual_cap := public.cost_php_micros(
+      v_usage.model_rate_id,
+      greatest(p_actual_input_tokens, 0),
+      greatest(p_actual_output_tokens, 0)
+    );
+  end if;
+
+  v_actual_credits := public.credits_for_php(v_actual_cap, v_rate.php_per_credit_micros);
+
+  perform 1 from public.credit_lots where id = v_usage.lot_id for update;
+
+  insert into public.credit_entries (lot_id, kind, units, request_id, idempotency_key, reason)
+  values (v_usage.lot_id, 'release', v_usage.reserved_units, v_usage.id,
+          'release:' || v_usage.id, 'settle');
+
+  v_available := public.lot_available(v_usage.lot_id);
+  v_charged := least(v_actual_credits, v_available);
+
+  if v_charged < v_actual_credits then
+    v_variance := true;
+  end if;
+
+  insert into public.credit_entries (lot_id, kind, units, request_id, idempotency_key, reason)
+  values (v_usage.lot_id, 'consume', -v_charged, v_usage.id,
+          'consume:' || v_usage.id, case when v_variance then 'settle:variance' else 'settle' end);
+
+  v_period := public.ensure_budget_period('global');
+  insert into public.budget_entries (period_id, kind, php_micros, request_id)
+  values (v_period, 'release', -v_usage.cap_php_micros, v_usage.id)
+  on conflict (request_id, kind) do nothing;
+  insert into public.budget_entries (period_id, kind, php_micros, request_id)
+  values (v_period, 'spend', v_actual_cap, v_usage.id)
+  on conflict (request_id, kind) do nothing;
+
+  update public.usage_requests
+  set status = 'settled',
+      actual_units = v_charged,
+      actual_php_micros = v_actual_cap,
+      provider_request_id = coalesce(p_provider_request_id, provider_request_id),
+      updated_at = now()
+  where id = p_usage_id;
+
+  return jsonb_build_object(
+    'ok', true, 'replay', false, 'status', 'settled',
+    'reserved_units', v_usage.reserved_units, 'actual_units', v_charged,
+    'actual_php_micros', v_actual_cap, 'variance', v_variance
+  );
+end $$;
+
+-- 5. Storage para sa mga nalikhang larawan -------------------------------
+do $$
+begin
+  if not exists (
+    select 1 from information_schema.schemata where schema_name = 'storage'
+  ) then
+    raise notice 'Walang storage schema — laktawan ang bucket ng 0030.';
+    return;
+  end if;
+
+  insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+  values ('generated-images', 'generated-images', false, 8000000, array['image/png', 'image/jpeg', 'image/webp'])
+  on conflict (id) do update
+    set public = false,
+        file_size_limit = 8000000,
+        allowed_mime_types = array['image/png', 'image/jpeg', 'image/webp'];
+
+  execute $sql$drop policy if exists "generated_images_read_own" on storage.objects$sql$;
+  execute $sql$
+    create policy "generated_images_read_own" on storage.objects
+      for select to authenticated
+      using (
+        bucket_id = 'generated-images'
+        and (storage.foldername(name))[1] = auth.uid()::text
+      )
+  $sql$;
+end;
+$$;
+
+-- 6. Access --------------------------------------------------------------
+revoke all on function public.reserve_hold(uuid, uuid, bigint, text, text) from public, anon, authenticated;
+revoke all on function public.reserve_image_credits(uuid, uuid, integer, text) from public, anon;
+
+grant execute on function public.reserve_image_credits(uuid, uuid, integer, text) to authenticated, service_role;
+
+-- ============================================================================
+-- 0031 — Student AI: finance_summary() para sa admin
+-- ============================================================================
+
+-- ---------------------------------------------------------------------------
+-- 0031 — Student AI: finance_summary() para sa admin
+--
+-- Isang tawag para sa dashboard: kita, gastos sa provider, margin, pending,
+-- credits na nakabitin, at ang mga senyales ng problema.
+--
+-- Ang kita ay centavos; ang gastos ay micro-PHP. 1 centavo = 10,000 micros.
+-- Admin lang.
+-- Idempotent: ligtas ulitin.
+-- ---------------------------------------------------------------------------
+
+create or replace function public.finance_summary(p_days integer default 30)
+returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_since timestamptz := now() - make_interval(days => greatest(least(coalesce(p_days, 30), 365), 1));
+  v_revenue_centavos bigint;
+  v_activated integer;
+  v_pending integer;
+  v_declined integer;
+  v_spend_micros bigint;
+  v_reserved_micros bigint;
+  v_credits_granted bigint;
+  v_credits_consumed bigint;
+  v_credits_outstanding bigint;
+  v_active_subs integer;
+  v_trials integer;
+  v_failed_jobs integer;
+  v_unknown integer;
+  v_budget_limit bigint;
+  v_budget_committed bigint;
+  v_revenue_series jsonb;
+  v_spend_series jsonb;
+begin
+  if not public.is_admin() then
+    raise exception 'finance_summary: admin only' using errcode = '42501';
+  end if;
+
+  select
+    coalesce(sum(amount_php_centavos) filter (where status = 'activated'), 0),
+    count(*) filter (where status = 'activated'),
+    count(*) filter (where status = 'pending_review'),
+    count(*) filter (where status = 'declined')
+  into v_revenue_centavos, v_activated, v_pending, v_declined
+  from public.payment_orders
+  where created_at >= v_since;
+
+  select
+    coalesce(sum(php_micros) filter (where kind = 'spend'), 0),
+    coalesce(sum(php_micros) filter (where kind in ('reserve', 'release')), 0)
+  into v_spend_micros, v_reserved_micros
+  from public.budget_entries
+  where created_at >= v_since;
+
+  select
+    coalesce(sum(units) filter (where kind = 'grant'), 0),
+    coalesce(-sum(units) filter (where kind = 'consume'), 0)
+  into v_credits_granted, v_credits_consumed
+  from public.credit_entries
+  where created_at >= v_since;
+
+  select coalesce(sum(e.units), 0)
+  into v_credits_outstanding
+  from public.credit_lots l
+  join public.credit_entries e on e.lot_id = l.id
+  where l.expires_at > now();
+
+  select count(*) into v_active_subs
+  from public.subscriptions where status = 'active' and ends_at > now();
+
+  select count(*) into v_trials
+  from public.trial_grants where expires_at > now();
+
+  select count(*) into v_failed_jobs
+  from public.jobs where state in ('failed', 'dead');
+
+  select count(*) into v_unknown
+  from public.usage_requests where status = 'unknown';
+
+  select p.limit_php_micros, coalesce(sum(e.php_micros), 0)
+  into v_budget_limit, v_budget_committed
+  from public.budget_periods p
+  left join public.budget_entries e on e.period_id = p.id
+  where p.scope = 'global'
+    and now() between p.period_start and p.period_end
+  group by p.id, p.limit_php_micros
+  order by p.period_start desc
+  limit 1;
+
+  select coalesce(jsonb_agg(jsonb_build_object('day', day, 'value', value) order by day), '[]'::jsonb)
+  into v_revenue_series
+  from (
+    select date_trunc('day', created_at) as day, sum(amount_php_centavos)::bigint as value
+    from public.payment_orders
+    where status = 'activated' and created_at >= v_since
+    group by 1
+  ) t;
+
+  select coalesce(jsonb_agg(jsonb_build_object('day', day, 'value', value) order by day), '[]'::jsonb)
+  into v_spend_series
+  from (
+    select date_trunc('day', created_at) as day, sum(php_micros)::bigint as value
+    from public.budget_entries
+    where kind = 'spend' and created_at >= v_since
+    group by 1
+  ) t;
+
+  return jsonb_build_object(
+    'ok', true,
+    'days', greatest(least(coalesce(p_days, 30), 365), 1),
+    'revenue_centavos', v_revenue_centavos,
+    'spend_micros', v_spend_micros,
+    'reserved_micros', v_reserved_micros,
+    'margin_micros', v_revenue_centavos * 10000 - v_spend_micros,
+    'orders_activated', v_activated,
+    'orders_pending', v_pending,
+    'orders_declined', v_declined,
+    'credits_granted', v_credits_granted,
+    'credits_consumed', v_credits_consumed,
+    'credits_outstanding', v_credits_outstanding,
+    'active_subscriptions', v_active_subs,
+    'active_trials', v_trials,
+    'failed_jobs', v_failed_jobs,
+    'unknown_usage', v_unknown,
+    'budget_limit_micros', v_budget_limit,
+    'budget_committed_micros', v_budget_committed,
+    'revenue_series', v_revenue_series,
+    'spend_series', v_spend_series
+  );
+end $$;
+
+revoke all on function public.finance_summary(integer) from public, anon;
+grant execute on function public.finance_summary(integer) to authenticated, service_role;
+
+-- ============================================================================
+-- 0032 — Ibalik ang chat_messages kung na-drop
+-- ============================================================================
+
+-- ---------------------------------------------------------------------------
+-- 0032 — Ibalik ang chat_messages
+--
+-- Ginawa ito ng 0001, at walang migration na gumagawa muli. Kapag na-drop
+-- nang manu-mano, babagsak ang /api/chat pagkatapos ng sagot — bayad na ang
+-- credits, wala namang naitalang usapan.
+--
+-- Kapareho ito ng 0001. Idempotent: kung nandiyan pa, wala itong gagawin.
+-- ---------------------------------------------------------------------------
+
+create table if not exists public.chat_messages (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  role text not null check (role in ('user', 'assistant', 'system')),
+  content text not null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists chat_messages_user_created_idx
+  on public.chat_messages (user_id, created_at desc);
+
+alter table public.chat_messages enable row level security;
+
+drop policy if exists "chat_select_own" on public.chat_messages;
+create policy "chat_select_own" on public.chat_messages
+  for select using (auth.uid() = user_id);
+
+drop policy if exists "chat_insert_own" on public.chat_messages;
+create policy "chat_insert_own" on public.chat_messages
+  for insert with check (auth.uid() = user_id);
+
+drop policy if exists "chat_delete_own" on public.chat_messages;
+create policy "chat_delete_own" on public.chat_messages
+  for delete using (auth.uid() = user_id);
+
+-- Sa Supabase, may default privileges ang authenticated. Dito hayagang
+-- ibinibigay para hindi umasa sa default ng project.
+grant select, insert, delete on public.chat_messages to authenticated;
+grant all on public.chat_messages to service_role;

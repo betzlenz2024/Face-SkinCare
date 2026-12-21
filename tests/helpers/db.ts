@@ -19,6 +19,9 @@ export async function makeDb() {
       if not exists (select 1 from pg_roles where rolname='anon') then
         create role anon;
       end if;
+      if not exists (select 1 from pg_roles where rolname='service_role') then
+        create role service_role;
+      end if;
     end $$;
 
     create table public.profiles (
@@ -29,7 +32,8 @@ export async function makeDb() {
       concerns text,
       allergies text,
       scan_credits integer not null default 0,
-      welcome_credits_claimed boolean not null default false
+      welcome_credits_claimed boolean not null default false,
+      is_admin boolean not null default false
     );
     alter table public.profiles enable row level security;
     create policy "profiles_select_own" on public.profiles
@@ -51,7 +55,9 @@ export async function asUser<T>(db: PGlite, userId: string, run: () => Promise<T
   try {
     return await run();
   } finally {
-    await db.exec("reset role");
+    // Ibalik din ang claim: kung hindi, mananatili ang huling user sa session
+    // at makakaapekto sa susunod na test na tumatakbo bilang postgres.
+    await db.exec(`reset role; select set_config('request.jwt.claim.sub', '', false);`);
   }
 }
 

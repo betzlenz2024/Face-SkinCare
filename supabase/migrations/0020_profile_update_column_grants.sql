@@ -10,5 +10,21 @@
 
 revoke update on table public.profiles from authenticated;
 
-grant update (full_name, skin_type, concerns, allergies)
-  on public.profiles to authenticated;
+-- Ang listahan ay dinamiko: pagkatapos ng 0024, wala na ang skin_type,
+-- concerns at allergies. Kaya ang natitira lang ang ibinibigay, at
+-- ligtas ulitin ang buong RUN_PENDING.
+do $$
+declare
+  cols text;
+begin
+  select string_agg(quote_ident(column_name), ', ')
+  into cols
+  from information_schema.columns
+  where table_schema = 'public'
+    and table_name = 'profiles'
+    and column_name in ('full_name', 'skin_type', 'concerns', 'allergies');
+
+  if cols is not null then
+    execute format('grant update (%s) on public.profiles to authenticated', cols);
+  end if;
+end $$;

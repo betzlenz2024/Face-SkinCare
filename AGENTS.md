@@ -188,3 +188,74 @@ The Supabase auth cookie itself already lasts 400 days (`@supabase/ssr` 0.12+
 default). So a logout sooner than 24 hours is *not* the cookie. Check
 Authentication → Sessions in the dashboard (Time-box user sessions, Inactivity
 timeout) and the `[auth] refresh_token_not_found` log line.
+
+## Student AI pivot (branch `student-ai/phase-1`)
+
+This repo was SkinSight Care (skincare face scan). It is being repurposed into
+**Student AI** — conversational AI plus image generation for Filipino students.
+The login, Supabase setup and GoodDollar checkout are reused as-is.
+
+Removed in the pivot (migration `0024_student_ai_reset.sql`):
+
+- Tables: `scans`, `reports`, `routine_logs`, `skin_scan_usage`, `scan_packs`,
+  `voucher_codes`, `ingredient_media`
+- Columns: `profiles.skin_type`, `profiles.allergies`, `profiles.concerns`
+- Routes: `/scan`, `/analysis`, `/routine`, `/progress`, `/buy`, `/redeem`,
+  `/dashboard`, `/admin/vouchers`, `/api/analyze`, `/api/products`,
+  `/api/push/remind*`
+- Libs: face landmarker/pose, PerfectCorp, skin scoring, scan quality, routine,
+  adherence, report digest, ingredient art
+
+Kept and still working: auth (`lib/supabase/*`), chat (`/assistant`,
+`/api/chat`), credit quota (`chat-limit.ts`, `chat-quota.ts`), GoodDollar
+(`lib/gooddollar.ts`), push, i18n, UI kit.
+
+Schema for the new product lives in `0025_student_ai_ledger.sql` (plans, trial
+campaign/grants, subscriptions, credit lots/entries, usage requests, provider
+budget) and `0026_student_ai_payments.sql` (payment orders, GCash evidence and
+verified receipts, G$ quotes, chain events, allocations, assets, jobs, audit,
+conversations/messages). Both are covered by PGlite tests.
+
+`0027_student_ai_reserve.sql` holds the admission engine:
+`reserve_credits()` (hold on a credit lot plus the global provider budget),
+`settle_credits()` (release the hold, charge the actual padded cost),
+`release_credits()` (give the hold back on provider failure) and
+`claim_trial_credits()` (one 30-credit, 7-day trial per account, capped by the
+pilot campaign). `/api/chat` calls all four: claim -> reserve -> model ->
+settle, with release on error. All are idempotent and lock the lot and budget
+rows, so concurrent requests cannot overspend.
+
+`0028_student_ai_credit_summary.sql` adds `credit_summary()`; `/assistant` and
+`/profile` now show the remaining credits, the plan and the expiry from it.
+The old daily-question cap (`dailyChatLimit`) is gone — credits are the only
+gate — and `chat-limit.ts` keeps just the search limit, the history cutoff and
+the Manila day helper.
+
+`0029_student_ai_gcash.sql` runs the money path: `create_gcash_order()` seals
+the price from `plan_versions` onto the order, `submit_gcash_receipt()` stores
+the evidence and moves the order to `pending_review`, and `review_gcash_order()`
+(admin only) creates the verified receipt, the allocation, the subscription and
+the credit lot in one transaction. Re-approving returns a replay instead of a
+second grant, and a reference can only be spent once. `/buy` drives it, and
+`/admin/orders` is the review queue.
+
+`0030_student_ai_images.sql` puts image generation behind the same reservation:
+`reserve_hold()` is now the single hold implementation, `reserve_credits()` and
+`reserve_image_credits()` are thin wrappers, and settle charges the fixed
+per-image cost instead of recomputing tokens. `/create` drives it through
+`/api/images`; output goes to the private `generated-images` bucket and an
+`assets` row.
+
+`0031_student_ai_finance.sql` adds `finance_summary(days)`: revenue, provider
+spend, held budget, margin, credits granted/consumed/outstanding, active plans
+and trials, pending and declined orders, failed jobs, unknown-cost requests and
+the daily series. `/admin/finance` renders it for admins.
+
+`supabase/PREFLIGHT.sql` is a read-only check to run before `RUN_PENDING.sql`.
+`0032_student_ai_restore_chat.sql` recreates `chat_messages` (0001 is the only
+other place it is defined) in case it was dropped by hand.
+
+Not built yet: reconciliation against the GCash statement. The blueprint is
+`Student_AI_Platform_Project_Blueprint.pdf` at the workspace root. The trial is
+7 days; plans are 30 days. Apply pending migrations by pasting
+`supabase/RUN_PENDING.sql` into the Supabase SQL editor.

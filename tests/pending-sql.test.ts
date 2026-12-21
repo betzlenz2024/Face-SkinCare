@@ -79,14 +79,14 @@ describe("RUN_PENDING.sql — tumatakbo sa bagong DB", () => {
     ).rejects.toThrow(/permission denied/i);
   });
 
-  it("0020: pero kayang i-edit ang apat na settings column", async () => {
+  it("0020: kayang i-edit ang full_name pagkatapos ng 0024", async () => {
     await asUser(db, USER_A, () =>
-      db.exec(`update public.profiles set full_name = 'Ana', skin_type = 'oily' where id = '${USER_A}'`),
+      db.exec(`update public.profiles set full_name = 'Ana' where id = '${USER_A}'`),
     );
     const row = (await db.query(
-      `select full_name, skin_type from public.profiles where id = '${USER_A}'`,
+      `select full_name from public.profiles where id = '${USER_A}'`,
     )).rows[0] as Record<string, string>;
-    expect(row).toEqual({ full_name: "Ana", skin_type: "oily" });
+    expect(row).toEqual({ full_name: "Ana" });
   });
 
   it("0022: 5 search tapos hinarang (dating 3 sa 0021)", async () => {

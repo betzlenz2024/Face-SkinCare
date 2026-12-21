@@ -33,7 +33,7 @@ export function AuthMethodPicker() {
         </Link>
 
         <div className="mt-7 text-center">
-          <h1 className="font-display text-2xl font-semibold">{t("Welcome to SkinSight AI", "Welcome sa SkinSight AI")}</h1>
+          <h1 className="font-display text-2xl font-semibold">{t("Welcome to Student AI", "Welcome sa Student AI")}</h1>
           <p className="mt-2 text-sm text-muted-foreground">{t("Choose how you want to continue.", "Paano ka gustong magpatuloy?")}</p>
         </div>
 

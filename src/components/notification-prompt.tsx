@@ -9,7 +9,7 @@ import { localized } from "@/lib/language";
 import { saveSubscriptionRow, urlBase64ToUint8Array } from "@/lib/push-client";
 
 const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
-const DISMISS_KEY = "skinsight-notification-prompt-dismissed-at";
+const DISMISS_KEY = "studentai-notification-prompt-dismissed-at";
 const ASK_AGAIN_MS = 7 * 24 * 60 * 60 * 1000;
 
 type State = "checking" | "hidden" | "ask" | "saving" | "error";

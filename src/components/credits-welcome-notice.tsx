@@ -85,7 +85,7 @@ export function CreditsWelcomeNotice({ canClaim }: Props) {
               </p>
               <p className="mt-1 text-sm text-muted-foreground">
                 {balance === null
-                  ? localized(language, "It's been added to your balance. You can use it for one face scan.", "Naidagdag na ito sa balance mo — pang-isang face scan.")
+                  ? localized(language, "It's been added to your balance. Each credit pays for one question.", "Naidagdag na ito sa balance mo — isang tanong ang bawat credit.")
                   : localized(language, `Your balance is now ${balance} credits.`, `Ang balance mo ngayon ay ${balance} credits.`)}
               </p>
               <Button type="button" size="sm" variant="outline" className="mt-3" onClick={() => {
@@ -107,8 +107,8 @@ export function CreditsWelcomeNotice({ canClaim }: Props) {
               <p className="mt-1 text-sm text-muted-foreground">
                 {localized(
                   language,
-                  "Claim it to add it to your balance. Each credit can be used for one face scan.",
-                  "I-claim ito para maidagdag sa balance mo. Isang face scan ang bawat credit.",
+                  "Claim it to add it to your balance. Each credit pays for one question.",
+                  "I-claim ito para maidagdag sa balance mo. Isang tanong ang bawat credit.",
                 )}
               </p>
               {error && <p role="alert" className="mt-2 text-sm text-destructive">{error}</p>}

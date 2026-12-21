@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { BadgeCheck, Settings, User } from "lucide-react";
+import { BadgeCheck, Settings } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/utils";
 import { getLanguage } from "@/lib/language-server";
 import { localized } from "@/lib/language";
+import { planLabel, readCreditSummary } from "@/lib/credits";
 
 export default async function ProfilePage() {
   const language = await getLanguage();
@@ -16,25 +17,18 @@ export default async function ProfilePage() {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("*")
+    .select("username, full_name, age_confirmed, created_at")
     .eq("id", user!.id)
     .maybeSingle();
 
-  const skinTypeLabels: Record<string, string> = {
-    Normal: "Normal",
-    Tuyo: "Dry",
-    Mamantika: "Oily",
-    "Halo-halo": "Combination",
-    Sensitibo: "Sensitive",
-    "Hindi sigurado": "Not sure",
-  };
+  const credits = await readCreditSummary(supabase);
 
   const initials = (profile?.full_name || profile?.username || user?.email || "?")
     .split(" ")
     .map((s: string) => s[0])
     .slice(0, 2)
     .join("")
-    .toItaasCase();
+    .toUpperCase();
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -53,9 +47,7 @@ export default async function ProfilePage() {
             {initials}
           </span>
           <div>
-            <p className="font-display text-xl font-semibold">
-              {profile?.full_name || "—"}
-            </p>
+            <p className="font-display text-xl font-semibold">{profile?.full_name || "—"}</p>
             <p className="text-sm text-muted-foreground">@{profile?.username}</p>
             {profile?.age_confirmed && (
               <span className="mt-1 inline-flex items-center gap-1 text-xs text-primary">
@@ -85,45 +77,43 @@ export default async function ProfilePage() {
       </Card>
 
       <Card>
-        <h2 className="flex items-center gap-2 font-display text-lg font-semibold">
-          <User className="h-4 w-4 text-primary" /> {localized(language, "Skin profile", "Skin profile")}
-        </h2>
-        <dl className="mt-4 grid gap-4 sm:grid-cols-2">
+        <h2 className="font-display text-lg font-semibold">{localized(language, "Credits and plan", "Credits at plan")}</h2>
+        <dl className="mt-4 grid gap-4 sm:grid-cols-3">
           <div>
             <dt className="text-xs uppercase tracking-wide text-muted-foreground">
-              {localized(language, "Skin type", "Skin type")}
+              {localized(language, "Plan", "Plan")}
             </dt>
-            <dd className="mt-1 text-sm">{profile?.skin_type ? (language === "en" ? skinTypeLabels[profile.skin_type] ?? profile.skin_type : profile.skin_type) : localized(language, "Not set", "Hindi naka-set")}</dd>
-          </div>
-          <div>
-            <dt className="text-xs uppercase tracking-wide text-muted-foreground">
-              {localized(language, "Allergies / avoid", "Allergies / dapat iwasan")}
-            </dt>
-            <dd className="mt-1 text-sm">{profile?.allergies || localized(language, "None provided", "Wala")}</dd>
-          </div>
-          <div className="sm:col-span-2">
-            <dt className="text-xs uppercase tracking-wide text-muted-foreground">
-              {localized(language, "Concerns", "Mga concern")}
-            </dt>
-            <dd className="mt-1 flex flex-wrap gap-1.5 text-sm">
-              {profile?.concerns?.length ? (
-                profile.concerns.map((c: string) => (
-                  <span
-                    key={c}
-                    className="rounded-full border border-border bg-muted px-2.5 py-0.5 text-xs capitalize"
-                  >
-                    {c}
-                  </span>
-                ))
-              ) : (
-                <span className="text-muted-foreground">{localized(language, "None provided", "Wala")}</span>
+            <dd className="mt-1 text-sm font-medium">
+              {planLabel(credits?.plan_code ?? null)}
+              {credits?.is_trial && (
+                <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                  {localized(language, "Trial", "Trial")}
+                </span>
               )}
             </dd>
           </div>
+          <div>
+            <dt className="text-xs uppercase tracking-wide text-muted-foreground">
+              {localized(language, "Credits left", "Natitirang credits")}
+            </dt>
+            <dd className="mt-1 text-sm font-medium">{credits?.available ?? 0}</dd>
+          </div>
+          <div>
+            <dt className="text-xs uppercase tracking-wide text-muted-foreground">
+              {localized(language, "Expires", "Mag-e-expire")}
+            </dt>
+            <dd className="mt-1 text-sm">{formatDate(credits?.expires_at, language)}</dd>
+          </div>
         </dl>
-        <p className="mt-4 text-xs text-muted-foreground">
-          {localized(language, "Add your skin type and concerns in Settings to personalize your recommendations.", "Idagdag ang skin type at mga concern sa Settings para mas akma ang suggestions.")}
-        </p>
+        {credits && credits.available === 0 && (
+          <p className="mt-4 text-sm text-muted-foreground">
+            {localized(
+              language,
+              "You are out of credits. Buy a plan to keep chatting.",
+              "Wala nang credits. Bumili ng plan para makapagpatuloy.",
+            )}
+          </p>
+        )}
       </Card>
     </div>
   );

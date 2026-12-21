@@ -10,7 +10,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           <span className="grid h-9 w-9 place-items-center overflow-hidden rounded-full bg-primary/10">
             <Image src="/branding/doctor-avatar.png" alt="" width={36} height={36} className="h-9 w-9 object-contain" />
           </span>
-          <span className="font-display text-xl font-semibold tracking-tight">SkinSight <span className="text-primary">AI by Bebet</span></span>
+          <span className="font-display text-xl font-semibold tracking-tight">Student AI <span className="text-primary">AI by Bebet</span></span>
         </Link>
         <LanguageSelector compact />
       </header>

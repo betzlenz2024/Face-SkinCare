@@ -210,7 +210,7 @@ export function getPaymentAuthorizationMessage(order: {
   expires_at: string;
 }) {
   return [
-    "SkinSight AI G$ payment authorization",
+    "Student AI G$ payment authorization",
     `Order: ${order.id}`,
     `Network: Celo Mainnet (${CELO_CHAIN_ID})`,
     `Token: ${GOODDOLLAR_TOKEN_ADDRESS}`,

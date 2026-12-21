@@ -54,8 +54,8 @@ export async function POST() {
       {
         title: filipino ? "Gumagana ang notification" : "Notifications are working",
         body: filipino
-          ? "Ito ang test push mula sa SkinSight AI by Bebet."
-          : "This is a test push from SkinSight AI by Bebet.",
+          ? "Ito ang test push mula sa Student AI."
+          : "This is a test push from Student AI.",
         url: "/dashboard",
         tag: "push-test",
       },

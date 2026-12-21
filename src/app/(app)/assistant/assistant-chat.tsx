@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useLanguage } from "@/components/language-provider";
 import { localized } from "@/lib/language";
+import { planLabel } from "@/lib/credits";
 import { MessageMarkdown } from "@/components/message-markdown";
 import {
   assistantGreeting,
@@ -61,13 +62,13 @@ export function AssistantChat({
       <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
         <div>
           <h1 className="font-display text-3xl font-semibold">
-            {localized(language, "AI skincare assistant", "AI assistant para sa balat")}
+            {localized(language, "AI study assistant", "AI study assistant")}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {localized(
               language,
-              "Ask about your skin or routine. This is general guidance, not medical advice.",
-              "Magtanong tungkol sa balat o routine mo. General guidance lang ito, hindi medical advice.",
+              "Ask about any subject. Each answer uses credits from your plan.",
+              "Magtanong sa kahit anong subject. Bawat sagot ay gumagamit ng credits mula sa plan mo.",
             )}
           </p>
         </div>
@@ -75,16 +76,17 @@ export function AssistantChat({
           <div className="flex flex-wrap items-center gap-2">
             <p
               className={`rounded-full px-3 py-1 text-xs font-medium ${
-                quota.remaining === 0
+                quota.available === 0
                   ? "bg-destructive/10 text-destructive"
                   : "bg-muted text-muted-foreground"
               }`}
             >
               {localized(
                 language,
-                `${quota.remaining} of ${quota.limit} questions left today`,
-                `${quota.remaining} sa ${quota.limit} tanong ang natitira ngayon`,
+                `${quota.available} credits left`,
+                `${quota.available} credits ang natitira`,
               )}
+              {quota.planCode ? ` · ${planLabel(quota.planCode)}` : ""}
             </p>
             {typeof quota.searchRemaining === "number" && typeof quota.searchLimit === "number" && (
               <p
@@ -96,8 +98,8 @@ export function AssistantChat({
               >
                 {localized(
                   language,
-                  `${quota.searchRemaining} of ${quota.searchLimit} product searches left`,
-                  `${quota.searchRemaining} sa ${quota.searchLimit} product search ang natitira`,
+                  `${quota.searchRemaining} of ${quota.searchLimit} web searches left`,
+                  `${quota.searchRemaining} sa ${quota.searchLimit} web search ang natitira`,
                 )}
               </p>
             )}

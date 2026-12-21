@@ -125,7 +125,7 @@ export function PwaBootstrap() {
         <Download className="h-4 w-4" />
         {isIOS
           ? isEnglish ? "Add to Home Screen" : "Idagdag sa Home Screen"
-          : isEnglish ? "Install SkinSight AI by Bebet" : "I-install ang SkinSight AI by Bebet"}
+          : isEnglish ? "Install Student AI" : "I-install ang Student AI"}
       </Button>
     </aside>
   );

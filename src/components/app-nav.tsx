@@ -3,10 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
-import {
-  ClipboardList, LayoutDashboard, LineChart, Loader2, Menu, MessageCircle, ScanFace, Settings,
-  Sparkles, Sun, Ticket, User, Wallet, X,
-} from "lucide-react";
+import { ClipboardList, ImageIcon, Loader2, Menu, MessageCircle, Settings, TrendingUp, User, Wallet, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/components/language-provider";
 import { LanguageSelector } from "@/components/language-selector";
@@ -17,19 +14,14 @@ type NavItem = {
   href: string;
   en: string;
   fil: string;
-  icon: typeof LayoutDashboard;
+  icon: typeof MessageCircle;
   badge?: number;
 };
 
 const items: NavItem[] = [
-  { href: "/dashboard", en: "Dashboard", fil: "Home", icon: LayoutDashboard },
-  { href: "/scan", en: "Face scan", fil: "I-scan ang mukha", icon: ScanFace },
-  { href: "/analysis", en: "Skin analysis", fil: "Analysis ng balat", icon: Sparkles },
-  { href: "/routine", en: "Skincare routine", fil: "Routine sa balat", icon: Sun },
-  { href: "/assistant", en: "AI assistant", fil: "AI assistant", icon: MessageCircle },
-  { href: "/progress", en: "Skin progress", fil: "Progress ng balat", icon: LineChart },
+  { href: "/assistant", en: "AI chat", fil: "AI chat", icon: MessageCircle },
+  { href: "/create", en: "Create image", fil: "Gumawa ng larawan", icon: ImageIcon },
   { href: "/buy", en: "Buy credits", fil: "Bumili ng credits", icon: Wallet },
-  { href: "/redeem", en: "Redeem code", fil: "I-redeem ang code", icon: Ticket },
   { href: "/profile", en: "My profile", fil: "Profile ko", icon: User },
   { href: "/settings", en: "Settings", fil: "Settings", icon: Settings },
 ];
@@ -91,9 +83,9 @@ export function AppNav({ variant = "sidebar" }: AppNavProps) {
       if (!profile?.is_admin) return;
 
       const { count } = await supabase
-        .from("orders")
+        .from("payment_orders")
         .select("id", { count: "exact", head: true })
-        .eq("status", "pending");
+        .eq("status", "pending_review");
       if (!cancelled) setPendingOrders(count ?? 0);
     })().catch(() => {});
     return () => {
@@ -106,8 +98,8 @@ export function AppNav({ variant = "sidebar" }: AppNavProps) {
       ? items
       : [
           ...items,
-          { href: "/admin/orders", en: "Orders", fil: "Mga order", icon: ClipboardList, badge: pendingOrders },
-          { href: "/admin/vouchers", en: "Vouchers", fil: "Mga voucher", icon: Ticket },
+          { href: "/admin/orders", en: "Payments", fil: "Mga bayad", icon: ClipboardList, badge: pendingOrders },
+          { href: "/admin/finance", en: "Finance", fil: "Panalapi", icon: TrendingUp },
         ];
 
   const links = visibleItems.map((item) => {

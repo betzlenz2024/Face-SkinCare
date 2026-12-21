@@ -10,11 +10,20 @@ const SECTIONS = [
   { file: "0021_web_search_usage.sql", title: "0021 — search_usage + claim_web_search(): 3 kada araw" },
   { file: "0022_web_search_limit_5.sql", title: "0022 — search limit: 3 -> 5 kada araw" },
   { file: "0023_openai_scan_images.sql", title: "0023 — private storage para sa OpenAI front photo" },
+  { file: "0024_student_ai_reset.sql", title: "0024 — Student AI: alisin ang skincare tables at columns" },
+  { file: "0025_student_ai_ledger.sql", title: "0025 — Student AI: plans, trial, subscriptions, credit ledger" },
+  { file: "0026_student_ai_payments.sql", title: "0026 — Student AI: payment orders, GCash, G$ quotes, chat data" },
+  { file: "0027_student_ai_reserve.sql", title: "0027 — Student AI: reserve, settle, release, trial claim" },
+  { file: "0028_student_ai_credit_summary.sql", title: "0028 — Student AI: credit_summary() para sa UI" },
+  { file: "0029_student_ai_gcash.sql", title: "0029 — Student AI: GCash order, receipt, approval" },
+  { file: "0030_student_ai_images.sql", title: "0030 — Student AI: image generation sa parehong reservation" },
+  { file: "0031_student_ai_finance.sql", title: "0031 — Student AI: finance_summary() para sa admin" },
+  { file: "0032_student_ai_restore_chat.sql", title: "0032 — Ibalik ang chat_messages kung na-drop" },
 ];
 
 const HEADER = `-- ============================================================================
 --  RUN_PENDING.sql
---  Limang migration na hindi pa naipapatakbo sa Supabase.
+--  Mga migration na hindi pa naipapatakbo sa Supabase.
 -- ============================================================================
 --
 --  PAANO GAMITIN
@@ -35,6 +44,21 @@ const HEADER = `-- =============================================================
 --    0022  Itinaas ang search limit: 3 -> 5 kada araw. Function lang ang
 --          pinapalitan; buhay pa rin ang table, policy, at grant ng 0021.
 --    0023  Private scan-images bucket at owner-only upload/read/delete policies.
+--    0024  Binubura ang skincare tables at profiles columns.
+--    0025  Plans, trial campaign, subscriptions, credit lots/entries, usage
+--          requests at provider budget. Ang ledger ay append-only.
+--    0026  Payment orders, GCash evidence/receipts, G$ quotes, chain events,
+--          allocations, assets, jobs, audit at conversations/messages.
+--    0027  reserve_credits / settle_credits / release_credits at
+--          claim_trial_credits. Bago magpadala ng AI request, may hold muna
+--          sa credits at provider budget.
+--    0028  credit_summary(): natitirang credits, plan at expiry para sa UI.
+--    0029  create_gcash_order, submit_gcash_receipt, review_gcash_order:
+--          order -> resibo -> review -> subscription + credits, isang txn.
+--    0030  reserve_image_credits + generated-images bucket. Ang larawan ay
+--          may takdang halaga kada piraso.
+--    0031  finance_summary(): kita, gastos, margin, pending at alerts.
+--    0032  ibalik ang chat_messages kung na-drop nang manu-mano.
 --
 --  HINDI ITO ANG MIGRATION SOURCE. Generated ito mula sa:
 --    supabase/migrations/0019_single_welcome_credit.sql
@@ -42,6 +66,15 @@ const HEADER = `-- =============================================================
 --    supabase/migrations/0021_web_search_usage.sql
 --    supabase/migrations/0022_web_search_limit_5.sql
 --    supabase/migrations/0023_openai_scan_images.sql
+--    supabase/migrations/0024_student_ai_reset.sql
+--    supabase/migrations/0025_student_ai_ledger.sql
+--    supabase/migrations/0026_student_ai_payments.sql
+--    supabase/migrations/0027_student_ai_reserve.sql
+--    supabase/migrations/0028_student_ai_credit_summary.sql
+--    supabase/migrations/0029_student_ai_gcash.sql
+--    supabase/migrations/0030_student_ai_images.sql
+--    supabase/migrations/0031_student_ai_finance.sql
+--    supabase/migrations/0032_student_ai_restore_chat.sql
 --  I-regenerate: npm run sql:pending
 -- ============================================================================
 `;

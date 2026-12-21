@@ -12,10 +12,37 @@ export type { ChatMsg } from "@/lib/assistant-messages";
 export { assistantGreeting } from "@/lib/assistant-messages";
 
 export interface ChatQuota {
-  limit: number;
-  remaining: number;
+  available: number;
+  planCode: string | null;
+  isTrial: boolean;
+  expiresAt: string | null;
   searchLimit?: number;
   searchRemaining?: number;
+}
+
+type CreditsPayload = {
+  credits?: {
+    available?: number | null;
+    plan_code?: string | null;
+    is_trial?: boolean;
+    expires_at?: string | null;
+  } | null;
+  searchLimit?: number;
+  searchRemaining?: number;
+};
+
+function parseQuota(json: CreditsPayload): ChatQuota | null {
+  const credits = json.credits;
+  if (!credits || typeof credits.available !== "number") return null;
+  return {
+    available: credits.available,
+    planCode: credits.plan_code ?? null,
+    isTrial: Boolean(credits.is_trial),
+    expiresAt: credits.expires_at ?? null,
+    searchLimit: typeof json.searchLimit === "number" ? json.searchLimit : undefined,
+    searchRemaining:
+      typeof json.searchRemaining === "number" ? json.searchRemaining : undefined,
+  };
 }
 
 export function useAssistantChat({
@@ -60,14 +87,8 @@ export function useAssistantChat({
           }),
         });
         const json = await res.json();
-        if (typeof json.limit === "number" && typeof json.remaining === "number") {
-          setQuota({
-            limit: json.limit,
-            remaining: json.remaining,
-            searchLimit: typeof json.searchLimit === "number" ? json.searchLimit : undefined,
-            searchRemaining: typeof json.searchRemaining === "number" ? json.searchRemaining : undefined,
-          });
-        }
+        const nextQuota = parseQuota(json);
+        if (nextQuota) setQuota(nextQuota);
         if (!res.ok) {
           throw new Error(
             json.error || localized(language, "Something went wrong", "May problema"),
@@ -97,14 +118,8 @@ export function useAssistantChat({
       const res = await fetch("/api/chat/quota", { cache: "no-store" });
       if (!res.ok) return;
       const json = await res.json();
-      if (typeof json.limit === "number" && typeof json.remaining === "number") {
-        setQuota({
-          limit: json.limit,
-          remaining: json.remaining,
-          searchLimit: typeof json.searchLimit === "number" ? json.searchLimit : undefined,
-          searchRemaining: typeof json.searchRemaining === "number" ? json.searchRemaining : undefined,
-        });
-      }
+      const nextQuota = parseQuota(json);
+      if (nextQuota) setQuota(nextQuota);
     } catch {
       // Counter lang ito — hindi dapat humarang sa pag-chat.
     }
