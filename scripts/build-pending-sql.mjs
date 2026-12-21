@@ -10,11 +10,14 @@ const SECTIONS = [
   { file: "0021_web_search_usage.sql", title: "0021 — search_usage + claim_web_search(): 3 kada araw" },
   { file: "0022_web_search_limit_5.sql", title: "0022 — search limit: 3 -> 5 kada araw" },
   { file: "0023_openai_scan_images.sql", title: "0023 — private storage para sa OpenAI front photo" },
+  { file: "0024_student_ai_reset.sql", title: "0024 — Student AI: alisin ang skincare tables at columns" },
+  { file: "0025_student_ai_ledger.sql", title: "0025 — Student AI: plans, trial, subscriptions, credit ledger" },
+  { file: "0026_student_ai_payments.sql", title: "0026 — Student AI: payment orders, GCash, G$ quotes, chat data" },
 ];
 
 const HEADER = `-- ============================================================================
 --  RUN_PENDING.sql
---  Limang migration na hindi pa naipapatakbo sa Supabase.
+--  Mga migration na hindi pa naipapatakbo sa Supabase.
 -- ============================================================================
 --
 --  PAANO GAMITIN
@@ -35,6 +38,11 @@ const HEADER = `-- =============================================================
 --    0022  Itinaas ang search limit: 3 -> 5 kada araw. Function lang ang
 --          pinapalitan; buhay pa rin ang table, policy, at grant ng 0021.
 --    0023  Private scan-images bucket at owner-only upload/read/delete policies.
+--    0024  Binubura ang skincare tables at profiles columns.
+--    0025  Plans, trial campaign, subscriptions, credit lots/entries, usage
+--          requests at provider budget. Ang ledger ay append-only.
+--    0026  Payment orders, GCash evidence/receipts, G$ quotes, chain events,
+--          allocations, assets, jobs, audit at conversations/messages.
 --
 --  HINDI ITO ANG MIGRATION SOURCE. Generated ito mula sa:
 --    supabase/migrations/0019_single_welcome_credit.sql
@@ -42,6 +50,9 @@ const HEADER = `-- =============================================================
 --    supabase/migrations/0021_web_search_usage.sql
 --    supabase/migrations/0022_web_search_limit_5.sql
 --    supabase/migrations/0023_openai_scan_images.sql
+--    supabase/migrations/0024_student_ai_reset.sql
+--    supabase/migrations/0025_student_ai_ledger.sql
+--    supabase/migrations/0026_student_ai_payments.sql
 --  I-regenerate: npm run sql:pending
 -- ============================================================================
 `;

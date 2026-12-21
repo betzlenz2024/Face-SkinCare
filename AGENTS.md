@@ -210,8 +210,15 @@ Kept and still working: auth (`lib/supabase/*`), chat (`/assistant`,
 `/api/chat`), credit quota (`chat-limit.ts`, `chat-quota.ts`), GoodDollar
 (`lib/gooddollar.ts`), push, i18n, UI kit.
 
-Not built yet: the credit reservation engine (holds/settle), `payment_orders`
-for GCash, image generation, admin finance dashboard. The blueprint is
-`Student_AI_Platform_Project_Blueprint.pdf` at the workspace root.
-`credit_ledger` is still the old delta/balance_after table — it has no holds and
-must be replaced, not extended.
+Schema for the new product lives in `0025_student_ai_ledger.sql` (plans, trial
+campaign/grants, subscriptions, credit lots/entries, usage requests, provider
+budget) and `0026_student_ai_payments.sql` (payment orders, GCash evidence and
+verified receipts, G$ quotes, chain events, allocations, assets, jobs, audit,
+conversations/messages). Both are covered by PGlite tests.
+
+Not built yet: the reserve/settle RPC functions (the app still uses
+`chat-limit.ts` + `chat-quota.ts` and the old `credit_ledger`, which has no
+holds), GCash checkout UI, image generation, admin finance dashboard. The
+blueprint is `Student_AI_Platform_Project_Blueprint.pdf` at the workspace root.
+The trial is 7 days; plans are 30 days. Apply pending migrations by pasting
+`supabase/RUN_PENDING.sql` into the Supabase SQL editor.

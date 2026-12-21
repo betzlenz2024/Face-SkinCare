@@ -1,6 +1,6 @@
 -- ============================================================================
 --  RUN_PENDING.sql
---  Limang migration na hindi pa naipapatakbo sa Supabase.
+--  Mga migration na hindi pa naipapatakbo sa Supabase.
 -- ============================================================================
 --
 --  PAANO GAMITIN
@@ -21,6 +21,11 @@
 --    0022  Itinaas ang search limit: 3 -> 5 kada araw. Function lang ang
 --          pinapalitan; buhay pa rin ang table, policy, at grant ng 0021.
 --    0023  Private scan-images bucket at owner-only upload/read/delete policies.
+--    0024  Binubura ang skincare tables at profiles columns.
+--    0025  Plans, trial campaign, subscriptions, credit lots/entries, usage
+--          requests at provider budget. Ang ledger ay append-only.
+--    0026  Payment orders, GCash evidence/receipts, G$ quotes, chain events,
+--          allocations, assets, jobs, audit at conversations/messages.
 --
 --  HINDI ITO ANG MIGRATION SOURCE. Generated ito mula sa:
 --    supabase/migrations/0019_single_welcome_credit.sql
@@ -28,6 +33,9 @@
 --    supabase/migrations/0021_web_search_usage.sql
 --    supabase/migrations/0022_web_search_limit_5.sql
 --    supabase/migrations/0023_openai_scan_images.sql
+--    supabase/migrations/0024_student_ai_reset.sql
+--    supabase/migrations/0025_student_ai_ledger.sql
+--    supabase/migrations/0026_student_ai_payments.sql
 --  I-regenerate: npm run sql:pending
 -- ============================================================================
 
@@ -113,8 +121,24 @@ grant execute on function public.claim_welcome_credits() to authenticated;
 
 revoke update on table public.profiles from authenticated;
 
-grant update (full_name, skin_type, concerns, allergies)
-  on public.profiles to authenticated;
+-- Ang listahan ay dinamiko: pagkatapos ng 0024, wala na ang skin_type,
+-- concerns at allergies. Kaya ang natitira lang ang ibinibigay, at
+-- ligtas ulitin ang buong RUN_PENDING.
+do $$
+declare
+  cols text;
+begin
+  select string_agg(quote_ident(column_name), ', ')
+  into cols
+  from information_schema.columns
+  where table_schema = 'public'
+    and table_name = 'profiles'
+    and column_name in ('full_name', 'skin_type', 'concerns', 'allergies');
+
+  if cols is not null then
+    execute format('grant update (%s) on public.profiles to authenticated', cols);
+  end if;
+end $$;
 
 -- ============================================================================
 -- 0021 — search_usage + claim_web_search(): 3 kada araw
@@ -314,3 +338,581 @@ begin
   $sql$;
 end;
 $$;
+
+-- ============================================================================
+-- 0024 — Student AI: alisin ang skincare tables at columns
+-- ============================================================================
+
+-- ---------------------------------------------------------------------------
+-- 0024 — Student AI: alisin ang skincare domain (0024)
+--
+-- Conversational AI + image generation na ang produkto. Wala nang face scan,
+-- routine, skin report, ingredient media, o voucher. Idempotent: ligtas ulitin.
+-- ---------------------------------------------------------------------------
+
+drop table if exists public.ingredient_media cascade;
+drop table if exists public.routine_logs cascade;
+drop table if exists public.reports cascade;
+drop table if exists public.scans cascade;
+drop table if exists public.skin_scan_usage cascade;
+drop table if exists public.scan_packs cascade;
+drop table if exists public.voucher_codes cascade;
+
+alter table public.profiles drop column if exists skin_type;
+alter table public.profiles drop column if exists allergies;
+alter table public.profiles drop column if exists concerns;
+
+-- Naka-pin dati ang orders sa scan_packs; wala nang pack ngayon.
+-- Sa bagong project, wala pang orders table — kaya sinusuri muna.
+do $$
+begin
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'orders' and column_name = 'pack_id'
+  ) then
+    alter table public.orders alter column pack_id drop not null;
+  end if;
+end $$;
+
+-- ============================================================================
+-- 0025 — Student AI: plans, trial, subscriptions, credit ledger
+-- ============================================================================
+
+-- ---------------------------------------------------------------------------
+-- 0025 — Student AI: plans, trial, subscriptions at ang credit ledger
+--
+-- Ang bawat credit ay may pinagmulan (trial o subscription). Ang ledger ay
+-- append-only: hold -> consume/release, hindi basta binabago ang balanse.
+-- Pera: integer centavos (bayad), bigint micro-PHP (gastos sa provider).
+-- Idempotent: ligtas ulitin.
+-- ---------------------------------------------------------------------------
+
+-- 1. Plans --------------------------------------------------------------
+create table if not exists public.plan_versions (
+  id uuid primary key default gen_random_uuid(),
+  plan_code text not null check (plan_code in ('trial', 'basic', 'plus', 'pro')),
+  version integer not null check (version > 0),
+  price_php_centavos integer not null check (price_php_centavos >= 0),
+  credits integer not null check (credits > 0),
+  ttl_days integer not null check (ttl_days > 0),
+  feature_flags jsonb not null default '{}'::jsonb,
+  effective_at timestamptz not null default now(),
+  created_at timestamptz not null default now(),
+  unique (plan_code, version)
+);
+
+insert into public.plan_versions (plan_code, version, price_php_centavos, credits, ttl_days, feature_flags)
+values
+  ('trial', 1,     0,  30,  7, '{"models":["basic"],"images":false,"pdf":false}'),
+  ('basic', 1,  4900, 150, 30, '{"models":["basic"],"images":"standard","pdf":false}'),
+  ('plus',  1,  9900, 300, 30, '{"models":["basic","advanced"],"images":"standard","pdf":true}'),
+  ('pro',   1, 19900, 600, 30, '{"models":["basic","advanced","reasoning"],"images":"high","pdf":true}')
+on conflict (plan_code, version) do nothing;
+
+-- Ang plan version ay hindi na binabago pagkatapos malikha; gumawa ng bago.
+create or replace function public.forbid_row_update()
+returns trigger language plpgsql as $$
+begin
+  raise exception 'immutable row: % cannot be updated, create a new version', tg_table_name;
+end $$;
+
+drop trigger if exists plan_versions_immutable on public.plan_versions;
+create trigger plan_versions_immutable
+  before update on public.plan_versions
+  for each row execute function public.forbid_row_update();
+
+-- 2. Trial campaign -----------------------------------------------------
+create table if not exists public.trial_campaigns (
+  id text primary key,
+  name text not null,
+  slots integer not null check (slots > 0),
+  slots_used integer not null default 0 check (slots_used >= 0),
+  budget_php_micros bigint not null check (budget_php_micros >= 0),
+  spent_php_micros bigint not null default 0 check (spent_php_micros >= 0),
+  active boolean not null default true,
+  created_at timestamptz not null default now(),
+  check (slots_used <= slots)
+);
+
+insert into public.trial_campaigns (id, name, slots, budget_php_micros)
+values ('pilot-2026', '100-student pilot', 100, 300000000)
+on conflict (id) do nothing;
+
+create table if not exists public.trial_grants (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null unique references auth.users (id) on delete cascade,
+  campaign_id text not null references public.trial_campaigns (id),
+  plan_version_id uuid not null references public.plan_versions (id),
+  granted_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  budget_hold_php_micros bigint not null default 0 check (budget_hold_php_micros >= 0),
+  check (expires_at > granted_at)
+);
+
+-- 3. Subscriptions ------------------------------------------------------
+create table if not exists public.subscriptions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  plan_version_id uuid not null references public.plan_versions (id),
+  payment_order_id uuid unique,
+  starts_at timestamptz not null default now(),
+  ends_at timestamptz not null,
+  status text not null default 'active'
+    check (status in ('queued', 'active', 'expired', 'cancelled')),
+  created_at timestamptz not null default now(),
+  check (ends_at > starts_at)
+);
+
+-- Isang active na subscription kada user; ang renewal ay 'queued'.
+create unique index if not exists subscriptions_one_active_idx
+  on public.subscriptions (user_id) where status = 'active';
+
+-- 4. Credit lots --------------------------------------------------------
+create table if not exists public.credit_lots (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  trial_grant_id uuid references public.trial_grants (id) on delete cascade,
+  subscription_id uuid references public.subscriptions (id) on delete cascade,
+  granted integer not null check (granted > 0),
+  expires_at timestamptz not null,
+  created_at timestamptz not null default now(),
+  check ((trial_grant_id is null) <> (subscription_id is null))
+);
+
+create index if not exists credit_lots_user_expiry_idx
+  on public.credit_lots (user_id, expires_at);
+
+-- 5. Ledger -------------------------------------------------------------
+create table if not exists public.credit_entries (
+  id bigint generated always as identity primary key,
+  lot_id uuid not null references public.credit_lots (id) on delete cascade,
+  kind text not null check (kind in ('grant', 'hold', 'consume', 'release', 'expire', 'adjust')),
+  units integer not null check (units <> 0),
+  request_id uuid,
+  idempotency_key text unique,
+  actor uuid references auth.users (id) on delete set null,
+  reason text,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists credit_entries_lot_idx
+  on public.credit_entries (lot_id, created_at);
+
+-- Append-only: hindi maaaring i-update ang history. Delete ay pinapayagan
+-- lamang para sa account erasure (cascade).
+drop trigger if exists credit_entries_append_only on public.credit_entries;
+create trigger credit_entries_append_only
+  before update on public.credit_entries
+  for each row execute function public.forbid_row_update();
+
+-- 6. Model rates --------------------------------------------------------
+create table if not exists public.model_rates (
+  id uuid primary key default gen_random_uuid(),
+  provider text not null,
+  model text not null,
+  version integer not null check (version > 0),
+  input_usd_per_mtok numeric(12, 6) not null check (input_usd_per_mtok >= 0),
+  output_usd_per_mtok numeric(12, 6) not null check (output_usd_per_mtok >= 0),
+  image_usd_max numeric(12, 6) check (image_usd_max is null or image_usd_max >= 0),
+  max_output_tokens integer not null check (max_output_tokens > 0),
+  usd_to_php numeric(10, 4) not null check (usd_to_php > 0),
+  buffer_ratio numeric(5, 4) not null default 0.25 check (buffer_ratio >= 0),
+  php_per_credit_micros bigint not null default 100000 check (php_per_credit_micros > 0),
+  effective_at timestamptz not null default now(),
+  unique (provider, model, version)
+);
+
+drop trigger if exists model_rates_immutable on public.model_rates;
+create trigger model_rates_immutable
+  before update on public.model_rates
+  for each row execute function public.forbid_row_update();
+
+-- 7. Usage requests -----------------------------------------------------
+create table if not exists public.usage_requests (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  model_rate_id uuid not null references public.model_rates (id),
+  lot_id uuid references public.credit_lots (id) on delete set null,
+  status text not null default 'reserved'
+    check (status in ('reserved', 'in_flight', 'settled', 'released', 'unknown')),
+  reserved_units integer not null check (reserved_units > 0),
+  actual_units integer check (actual_units is null or actual_units >= 0),
+  cap_php_micros bigint not null check (cap_php_micros >= 0),
+  actual_php_micros bigint check (actual_php_micros is null or actual_php_micros >= 0),
+  provider_request_id text,
+  idempotency_key text not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (user_id, idempotency_key)
+);
+
+create index if not exists usage_requests_status_idx
+  on public.usage_requests (status, created_at);
+
+-- 8. Provider budget ----------------------------------------------------
+create table if not exists public.budget_periods (
+  id uuid primary key default gen_random_uuid(),
+  scope text not null check (scope in ('global', 'trial', 'paid')),
+  period_start timestamptz not null,
+  period_end timestamptz not null,
+  limit_php_micros bigint not null check (limit_php_micros >= 0),
+  unique (scope, period_start),
+  check (period_end > period_start)
+);
+
+create table if not exists public.budget_entries (
+  id bigint generated always as identity primary key,
+  period_id uuid not null references public.budget_periods (id) on delete cascade,
+  kind text not null check (kind in ('reserve', 'spend', 'release')),
+  php_micros bigint not null check (php_micros <> 0),
+  request_id uuid references public.usage_requests (id) on delete set null,
+  created_at timestamptz not null default now(),
+  unique (request_id, kind)
+);
+
+drop trigger if exists budget_entries_append_only on public.budget_entries;
+create trigger budget_entries_append_only
+  before update on public.budget_entries
+  for each row execute function public.forbid_row_update();
+
+-- 9. Access -------------------------------------------------------------
+alter table public.plan_versions enable row level security;
+alter table public.trial_campaigns enable row level security;
+alter table public.trial_grants enable row level security;
+alter table public.subscriptions enable row level security;
+alter table public.credit_lots enable row level security;
+alter table public.credit_entries enable row level security;
+alter table public.model_rates enable row level security;
+alter table public.usage_requests enable row level security;
+alter table public.budget_periods enable row level security;
+alter table public.budget_entries enable row level security;
+
+drop policy if exists plan_versions_read on public.plan_versions;
+create policy plan_versions_read on public.plan_versions
+  for select to authenticated using (true);
+
+drop policy if exists model_rates_read on public.model_rates;
+create policy model_rates_read on public.model_rates
+  for select to authenticated using (true);
+
+drop policy if exists trial_grants_select_own on public.trial_grants;
+create policy trial_grants_select_own on public.trial_grants
+  for select to authenticated using (auth.uid() = user_id);
+
+drop policy if exists subscriptions_select_own on public.subscriptions;
+create policy subscriptions_select_own on public.subscriptions
+  for select to authenticated using (auth.uid() = user_id);
+
+drop policy if exists credit_lots_select_own on public.credit_lots;
+create policy credit_lots_select_own on public.credit_lots
+  for select to authenticated using (auth.uid() = user_id);
+
+drop policy if exists credit_entries_select_own on public.credit_entries;
+create policy credit_entries_select_own on public.credit_entries
+  for select to authenticated using (
+    exists (
+      select 1 from public.credit_lots l
+      where l.id = credit_entries.lot_id and l.user_id = auth.uid()
+    )
+  );
+
+drop policy if exists usage_requests_select_own on public.usage_requests;
+create policy usage_requests_select_own on public.usage_requests
+  for select to authenticated using (auth.uid() = user_id);
+
+-- Students can read; only the backend writes balances and payments.
+revoke all on public.plan_versions, public.trial_campaigns, public.trial_grants,
+  public.subscriptions, public.credit_lots, public.credit_entries,
+  public.model_rates, public.usage_requests, public.budget_periods,
+  public.budget_entries from anon, authenticated;
+
+grant select on public.plan_versions, public.model_rates to authenticated;
+grant select on public.trial_grants, public.subscriptions, public.credit_lots,
+  public.credit_entries, public.usage_requests to authenticated;
+grant all on public.plan_versions, public.trial_campaigns, public.trial_grants,
+  public.subscriptions, public.credit_lots, public.credit_entries,
+  public.model_rates, public.usage_requests, public.budget_periods,
+  public.budget_entries to service_role;
+grant usage, select on all sequences in schema public to service_role;
+
+-- ============================================================================
+-- 0026 — Student AI: payment orders, GCash, G$ quotes, chat data
+-- ============================================================================
+
+-- ---------------------------------------------------------------------------
+-- 0026 — Student AI: payment orders, GCash review, G$ quotes at audit
+--
+-- Isang order, isang activation. Ang ebidensya (receipt o chain event) ay
+-- hindi kapareho ng bayad: kailangan ng payment_allocation bago mag-grant.
+-- Idempotent: ligtas ulitin.
+-- ---------------------------------------------------------------------------
+
+-- 1. Payment orders -----------------------------------------------------
+create table if not exists public.payment_orders (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  plan_version_id uuid not null references public.plan_versions (id),
+  method text not null check (method in ('gcash', 'gooddollar')),
+  status text not null default 'created'
+    check (status in (
+      'created', 'pending_review', 'awaiting_transfer', 'detected', 'confirming',
+      'confirmed', 'activated', 'declined', 'expired', 'exception', 'cancelled'
+    )),
+  amount_php_centavos integer not null check (amount_php_centavos > 0),
+  receiver_snapshot jsonb not null default '{}'::jsonb,
+  quote_id uuid,
+  issued_at timestamptz not null default now(),
+  expires_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists payment_orders_user_idx
+  on public.payment_orders (user_id, created_at desc);
+create index if not exists payment_orders_status_idx
+  on public.payment_orders (status, created_at);
+
+-- 2. GCash evidence -----------------------------------------------------
+create table if not exists public.gcash_evidence (
+  id uuid primary key default gen_random_uuid(),
+  order_id uuid not null references public.payment_orders (id) on delete cascade,
+  reference_raw text not null,
+  normalized_reference text not null,
+  object_key text not null,
+  file_sha256 text not null,
+  submitted_at timestamptz not null default now(),
+  review_state text not null default 'pending'
+    check (review_state in ('pending', 'approved', 'declined')),
+  reviewer_id uuid references auth.users (id) on delete set null,
+  reviewed_at timestamptz,
+  reason text
+);
+
+create index if not exists gcash_evidence_order_idx
+  on public.gcash_evidence (order_id, submitted_at desc);
+create unique index if not exists gcash_evidence_hash_idx
+  on public.gcash_evidence (file_sha256);
+
+-- 3. Verified GCash receipts (admin-matched, source of truth) -----------
+create table if not exists public.gcash_receipts (
+  id uuid primary key default gen_random_uuid(),
+  receiver_id text not null,
+  normalized_reference text not null,
+  verified_amount_php_centavos integer not null check (verified_amount_php_centavos > 0),
+  received_at timestamptz not null,
+  created_at timestamptz not null default now(),
+  unique (receiver_id, normalized_reference)
+);
+
+-- 4. G$ quotes ----------------------------------------------------------
+create table if not exists public.crypto_quotes (
+  id uuid primary key default gen_random_uuid(),
+  chain_id integer not null check (chain_id > 0),
+  token_contract text not null,
+  token_decimals integer not null check (token_decimals >= 0 and token_decimals <= 36),
+  deposit_address text not null unique,
+  amount_atomic numeric(78, 0) not null check (amount_atomic > 0),
+  rate_snapshot jsonb not null default '{}'::jsonb,
+  source text not null,
+  start_block bigint not null check (start_block >= 0),
+  issued_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  check (expires_at > issued_at)
+);
+
+alter table public.payment_orders
+  drop constraint if exists payment_orders_quote_fk;
+alter table public.payment_orders
+  add constraint payment_orders_quote_fk
+  foreign key (quote_id) references public.crypto_quotes (id) on delete set null;
+
+-- 5. Chain events -------------------------------------------------------
+create table if not exists public.chain_events (
+  id uuid primary key default gen_random_uuid(),
+  chain_id integer not null check (chain_id > 0),
+  tx_hash text not null,
+  log_index integer not null check (log_index >= 0),
+  block_hash text,
+  block_height bigint,
+  block_time timestamptz,
+  token_contract text not null,
+  sender text not null,
+  receiver text not null,
+  amount_atomic numeric(78, 0) not null check (amount_atomic > 0),
+  finality text not null default 'detected'
+    check (finality in ('detected', 'confirming', 'confirmed', 'reorged')),
+  created_at timestamptz not null default now(),
+  unique (chain_id, tx_hash, log_index)
+);
+
+create index if not exists chain_events_receiver_idx
+  on public.chain_events (receiver, created_at);
+
+-- 6. Allocations --------------------------------------------------------
+create table if not exists public.payment_allocations (
+  id uuid primary key default gen_random_uuid(),
+  order_id uuid not null references public.payment_orders (id) on delete cascade,
+  source_type text not null check (source_type in ('gcash_receipt', 'chain_event')),
+  source_id uuid not null,
+  amount_php_centavos integer not null check (amount_php_centavos > 0),
+  status text not null default 'allocated'
+    check (status in ('allocated', 'reversed', 'refunded')),
+  created_at timestamptz not null default now(),
+  unique (source_type, source_id)
+);
+
+-- 7. Generated and uploaded assets --------------------------------------
+create table if not exists public.assets (
+  id uuid primary key default gen_random_uuid(),
+  owner_user_id uuid not null references auth.users (id) on delete cascade,
+  kind text not null check (kind in ('receipt', 'attachment', 'generated_image')),
+  bucket text not null,
+  object_path text not null,
+  checksum text,
+  expires_at timestamptz,
+  created_at timestamptz not null default now(),
+  unique (bucket, object_path)
+);
+
+-- 8. Durable jobs -------------------------------------------------------
+create table if not exists public.jobs (
+  id uuid primary key default gen_random_uuid(),
+  job_key text not null unique,
+  kind text not null,
+  state text not null default 'queued'
+    check (state in ('queued', 'running', 'done', 'failed', 'dead')),
+  attempts integer not null default 0 check (attempts >= 0),
+  lease_until timestamptz,
+  retry_at timestamptz,
+  payload jsonb not null default '{}'::jsonb,
+  last_error text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists jobs_due_idx
+  on public.jobs (state, retry_at);
+
+-- 9. Audit --------------------------------------------------------------
+create table if not exists public.audit_events (
+  id bigint generated always as identity primary key,
+  actor uuid references auth.users (id) on delete set null,
+  action text not null,
+  target text,
+  before_data jsonb,
+  after_data jsonb,
+  correlation_id text,
+  created_at timestamptz not null default now()
+);
+
+drop trigger if exists audit_events_append_only on public.audit_events;
+create trigger audit_events_append_only
+  before update on public.audit_events
+  for each row execute function public.forbid_row_update();
+
+-- 10. Conversations -----------------------------------------------------
+create table if not exists public.conversations (
+  id uuid primary key default gen_random_uuid(),
+  owner_user_id uuid not null references auth.users (id) on delete cascade,
+  name text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists conversations_owner_idx
+  on public.conversations (owner_user_id, updated_at desc);
+
+create table if not exists public.messages (
+  id uuid primary key default gen_random_uuid(),
+  conversation_id uuid not null references public.conversations (id) on delete cascade,
+  role text not null check (role in ('user', 'assistant', 'system')),
+  content text not null,
+  model text,
+  usage_id uuid references public.usage_requests (id) on delete set null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists messages_conversation_idx
+  on public.messages (conversation_id, created_at);
+
+-- 11. Link subscriptions to the order that paid for them ---------------
+alter table public.subscriptions
+  drop constraint if exists subscriptions_payment_order_fk;
+alter table public.subscriptions
+  add constraint subscriptions_payment_order_fk
+  foreign key (payment_order_id) references public.payment_orders (id) on delete set null;
+
+-- 12. Access ------------------------------------------------------------
+alter table public.payment_orders enable row level security;
+alter table public.gcash_evidence enable row level security;
+alter table public.gcash_receipts enable row level security;
+alter table public.crypto_quotes enable row level security;
+alter table public.chain_events enable row level security;
+alter table public.payment_allocations enable row level security;
+alter table public.assets enable row level security;
+alter table public.jobs enable row level security;
+alter table public.audit_events enable row level security;
+alter table public.conversations enable row level security;
+alter table public.messages enable row level security;
+
+drop policy if exists payment_orders_select_own on public.payment_orders;
+create policy payment_orders_select_own on public.payment_orders
+  for select to authenticated using (auth.uid() = user_id);
+
+drop policy if exists gcash_evidence_select_own on public.gcash_evidence;
+create policy gcash_evidence_select_own on public.gcash_evidence
+  for select to authenticated using (
+    exists (
+      select 1 from public.payment_orders o
+      where o.id = gcash_evidence.order_id and o.user_id = auth.uid()
+    )
+  );
+
+drop policy if exists crypto_quotes_select_own on public.crypto_quotes;
+create policy crypto_quotes_select_own on public.crypto_quotes
+  for select to authenticated using (
+    exists (
+      select 1 from public.payment_orders o
+      where o.quote_id = crypto_quotes.id and o.user_id = auth.uid()
+    )
+  );
+
+drop policy if exists assets_select_own on public.assets;
+create policy assets_select_own on public.assets
+  for select to authenticated using (auth.uid() = owner_user_id);
+
+drop policy if exists conversations_own on public.conversations;
+create policy conversations_own on public.conversations
+  for all to authenticated
+  using (auth.uid() = owner_user_id)
+  with check (auth.uid() = owner_user_id);
+
+drop policy if exists messages_own on public.messages;
+create policy messages_own on public.messages
+  for all to authenticated
+  using (
+    exists (
+      select 1 from public.conversations c
+      where c.id = messages.conversation_id and c.owner_user_id = auth.uid()
+    )
+  )
+  with check (
+    exists (
+      select 1 from public.conversations c
+      where c.id = messages.conversation_id and c.owner_user_id = auth.uid()
+    )
+  );
+
+revoke all on public.payment_orders, public.gcash_evidence, public.gcash_receipts,
+  public.crypto_quotes, public.chain_events, public.payment_allocations,
+  public.assets, public.jobs, public.audit_events, public.conversations,
+  public.messages from anon, authenticated;
+
+grant select on public.payment_orders, public.gcash_evidence, public.crypto_quotes,
+  public.assets to authenticated;
+grant select, insert, update, delete on public.conversations, public.messages to authenticated;
+
+grant all on public.payment_orders, public.gcash_evidence, public.gcash_receipts,
+  public.crypto_quotes, public.chain_events, public.payment_allocations,
+  public.assets, public.jobs, public.audit_events, public.conversations,
+  public.messages to service_role;
+grant usage, select on all sequences in schema public to service_role;
