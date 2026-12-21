@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
-import { ClipboardList, Loader2, Menu, MessageCircle, Settings, User, X } from "lucide-react";
+import { ClipboardList, Loader2, Menu, MessageCircle, Settings, User, Wallet, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/components/language-provider";
 import { LanguageSelector } from "@/components/language-selector";
@@ -20,6 +20,7 @@ type NavItem = {
 
 const items: NavItem[] = [
   { href: "/assistant", en: "AI chat", fil: "AI chat", icon: MessageCircle },
+  { href: "/buy", en: "Buy credits", fil: "Bumili ng credits", icon: Wallet },
   { href: "/profile", en: "My profile", fil: "Profile ko", icon: User },
   { href: "/settings", en: "Settings", fil: "Settings", icon: Settings },
 ];
@@ -81,9 +82,9 @@ export function AppNav({ variant = "sidebar" }: AppNavProps) {
       if (!profile?.is_admin) return;
 
       const { count } = await supabase
-        .from("orders")
+        .from("payment_orders")
         .select("id", { count: "exact", head: true })
-        .eq("status", "pending");
+        .eq("status", "pending_review");
       if (!cancelled) setPendingOrders(count ?? 0);
     })().catch(() => {});
     return () => {

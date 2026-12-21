@@ -231,8 +231,15 @@ The old daily-question cap (`dailyChatLimit`) is gone — credits are the only
 gate — and `chat-limit.ts` keeps just the search limit, the history cutoff and
 the Manila day helper.
 
-Not built yet: GCash checkout UI, image generation, the admin finance
-dashboard. The blueprint is
+`0029_student_ai_gcash.sql` runs the money path: `create_gcash_order()` seals
+the price from `plan_versions` onto the order, `submit_gcash_receipt()` stores
+the evidence and moves the order to `pending_review`, and `review_gcash_order()`
+(admin only) creates the verified receipt, the allocation, the subscription and
+the credit lot in one transaction. Re-approving returns a replay instead of a
+second grant, and a reference can only be spent once. `/buy` drives it, and
+`/admin/orders` is the review queue.
+
+Not built yet: image generation and the admin finance dashboard. The blueprint is
 `Student_AI_Platform_Project_Blueprint.pdf` at the workspace root. The trial is
 7 days; plans are 30 days. Apply pending migrations by pasting
 `supabase/RUN_PENDING.sql` into the Supabase SQL editor.

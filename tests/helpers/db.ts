@@ -32,7 +32,8 @@ export async function makeDb() {
       concerns text,
       allergies text,
       scan_credits integer not null default 0,
-      welcome_credits_claimed boolean not null default false
+      welcome_credits_claimed boolean not null default false,
+      is_admin boolean not null default false
     );
     alter table public.profiles enable row level security;
     create policy "profiles_select_own" on public.profiles
