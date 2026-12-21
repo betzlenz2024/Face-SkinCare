@@ -54,7 +54,9 @@ export async function asUser<T>(db: PGlite, userId: string, run: () => Promise<T
   try {
     return await run();
   } finally {
-    await db.exec("reset role");
+    // Ibalik din ang claim: kung hindi, mananatili ang huling user sa session
+    // at makakaapekto sa susunod na test na tumatakbo bilang postgres.
+    await db.exec(`reset role; select set_config('request.jwt.claim.sub', '', false);`);
   }
 }
 

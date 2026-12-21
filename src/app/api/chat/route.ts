@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
@@ -16,6 +17,22 @@ import type { ChatCompletionMessageParam } from "openai/resources/chat/completio
 import { purchasedCredits } from "@/lib/chat-quota";
 
 export const maxDuration = 60;
+
+/** Pinakamalaking output na binabayaran; ang sobra ay putol ng model. */
+const MAX_OUTPUT_TOKENS = 800;
+
+type ReserveResult = {
+  ok: boolean;
+  reason?: string;
+  usage_id?: string;
+  reserved_units?: number;
+  cap_php_micros?: number;
+};
+
+function estimateTokens(messages: { content: string }[]): number {
+  // Apat na character kada token ang sapat na tantya para sa admission.
+  return Math.ceil(messages.reduce((total, m) => total + m.content.length, 0) / 4);
+}
 
 const bodySchema = z.object({
   messages: z
@@ -204,6 +221,66 @@ export async function POST(request: Request) {
         : `\n\nNaubos na ng estudyante ang lahat ng ${CHAT_SEARCH_DAILY_LIMIT} web search ngayong araw. Kapag humingi siya ng bagay na kailangan ng current source, sabihin na naabot na niya ang search limit ngayong araw, pero makakapagpaliwanag ka pa rin sa alam mo. Huwag mangako ng search.`
       : "";
 
+  const { data: rate } = await supabase
+    .from("model_rates")
+    .select("id")
+    .eq("provider", "openai")
+    .eq("model", OPENAI_MODEL)
+    .order("version", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (!rate) {
+    return NextResponse.json(
+      { error: english ? "The assistant is not configured right now." : "Hindi pa naka-configure ang katulong sa ngayon." },
+      { status: 503 },
+    );
+  }
+
+  // Isang trial kada account; wala nang mangyayari pagkatapos ng una.
+  await supabase.rpc("claim_trial_credits");
+
+  const inputTokens = estimateTokens(parsed.messages) + 600;
+  const reservation = (
+    await supabase.rpc("reserve_credits", {
+      p_user_id: user.id,
+      p_rate_id: rate.id,
+      p_input_tokens: inputTokens,
+      p_max_output_tokens: MAX_OUTPUT_TOKENS,
+      p_idempotency_key: randomUUID(),
+    })
+  ).data as ReserveResult | null;
+
+  if (!reservation?.ok) {
+    const reason = reservation?.reason ?? "unavailable";
+    if (reason === "insufficient_credits") {
+      return NextResponse.json(
+        {
+          error: english
+            ? "You do not have enough credits for this request. Upgrade your plan to keep going."
+            : "Kulang ang credits mo para sa request na ito. Mag-upgrade ng plan para makapagpatuloy.",
+          code: "insufficient_credits",
+          required: reservation?.reserved_units ?? null,
+        },
+        { status: 402 },
+      );
+    }
+    if (reason === "too_many_in_flight") {
+      return NextResponse.json(
+        {
+          error: english ? "Wait for your other answer to finish first." : "Hintayin munang matapos ang isa pang sagot.",
+          code: "too_many_in_flight",
+        },
+        { status: 429 },
+      );
+    }
+    console.error("reservation refused:", reason);
+    return NextResponse.json(
+      { error: english ? "The assistant cannot accept requests right now." : "Hindi tumatanggap ng request ang katulong sa ngayon." },
+      { status: 503 },
+    );
+  }
+
   try {
     const messages: ChatCompletionMessageParam[] = [
       { role: "system", content: systemPrompt(language) + searchLimitNote },
@@ -264,6 +341,15 @@ export async function POST(request: Request) {
     const reply = assistantMessage?.content ??
       (english ? "Sorry, I couldn't generate a response. Please try again." : "Pasensya, hindi ako nakasagot. Subukan ulit.");
 
+    const billed = (
+      await supabase.rpc("settle_credits", {
+        p_usage_id: reservation.usage_id,
+        p_actual_input_tokens: completion.usage?.prompt_tokens ?? inputTokens,
+        p_actual_output_tokens: completion.usage?.completion_tokens ?? 0,
+        p_provider_request_id: completion.id ?? null,
+      })
+    ).data as { actual_units?: number } | null;
+
     const lastUser = [...parsed.messages].reverse().find((message) => message.role === "user");
     if (lastUser) {
       await supabase.from("chat_messages").insert([
@@ -283,6 +369,10 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       reply,
+      credits: {
+        reserved: reservation.reserved_units ?? null,
+        charged: billed?.actual_units ?? null,
+      },
       limit: dailyLimit,
       remaining: Math.max(0, dailyLimit - (sentToday ?? 0) - 1),
       searchLimit: CHAT_SEARCH_DAILY_LIMIT,
@@ -290,6 +380,10 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     console.error("chat route error:", error);
+    await supabase.rpc("release_credits", {
+      p_usage_id: reservation.usage_id,
+      p_reason: "provider_error",
+    });
     return NextResponse.json(
       { error: english ? "The assistant is unavailable right now. Please try again." : "Hindi available ang katulong sa ngayon. Pakisubukan muli." },
       { status: 500 },

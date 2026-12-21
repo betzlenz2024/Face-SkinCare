@@ -216,9 +216,18 @@ budget) and `0026_student_ai_payments.sql` (payment orders, GCash evidence and
 verified receipts, G$ quotes, chain events, allocations, assets, jobs, audit,
 conversations/messages). Both are covered by PGlite tests.
 
-Not built yet: the reserve/settle RPC functions (the app still uses
-`chat-limit.ts` + `chat-quota.ts` and the old `credit_ledger`, which has no
-holds), GCash checkout UI, image generation, admin finance dashboard. The
-blueprint is `Student_AI_Platform_Project_Blueprint.pdf` at the workspace root.
-The trial is 7 days; plans are 30 days. Apply pending migrations by pasting
+`0027_student_ai_reserve.sql` holds the admission engine:
+`reserve_credits()` (hold on a credit lot plus the global provider budget),
+`settle_credits()` (release the hold, charge the actual padded cost),
+`release_credits()` (give the hold back on provider failure) and
+`claim_trial_credits()` (one 30-credit, 7-day trial per account, capped by the
+pilot campaign). `/api/chat` calls all four: claim -> reserve -> model ->
+settle, with release on error. All are idempotent and lock the lot and budget
+rows, so concurrent requests cannot overspend.
+
+Not built yet: GCash checkout UI, image generation, the admin finance
+dashboard, and the credits display in `/assistant` (it still shows the old
+daily-question quota from `chat-limit.ts`). The blueprint is
+`Student_AI_Platform_Project_Blueprint.pdf` at the workspace root. The trial is
+7 days; plans are 30 days. Apply pending migrations by pasting
 `supabase/RUN_PENDING.sql` into the Supabase SQL editor.

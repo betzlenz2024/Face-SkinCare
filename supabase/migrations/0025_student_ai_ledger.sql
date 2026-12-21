@@ -185,7 +185,7 @@ create table if not exists public.budget_entries (
   period_id uuid not null references public.budget_periods (id) on delete cascade,
   kind text not null check (kind in ('reserve', 'spend', 'release')),
   php_micros bigint not null check (php_micros <> 0),
-  request_id uuid references public.usage_requests (id) on delete set null,
+  request_id uuid references public.usage_requests (id) on delete cascade,
   created_at timestamptz not null default now(),
   unique (request_id, kind)
 );
