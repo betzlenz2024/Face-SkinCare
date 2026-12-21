@@ -251,6 +251,13 @@ spend, held budget, margin, credits granted/consumed/outstanding, active plans
 and trials, pending and declined orders, failed jobs, unknown-cost requests and
 the daily series. `/admin/finance` renders it for admins.
 
+`supabase/README.md` holds the one rule: a **new** project runs `RUN_ALL.sql`
+(all 32 migrations, 0001→0032); an **existing** project runs `PREFLIGHT.sql`
+then `RUN_PENDING.sql` (0019→0032). Never hand-pick individual files.
+`tests/run-all-sql.test.ts` proves a blank database ends up with the right
+schema. `RUN_ALL.sql` is one-shot by design: 0008 reads `profiles.skin_type`,
+which 0024 drops, so a second run fails at 0008.
+
 `supabase/PREFLIGHT.sql` is a read-only check to run before `RUN_PENDING.sql`.
 `0032_student_ai_restore_chat.sql` recreates `chat_messages` (0001 is the only
 other place it is defined) in case it was dropped by hand.
