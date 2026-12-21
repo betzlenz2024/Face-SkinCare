@@ -79,6 +79,16 @@ const HEADER = `-- =============================================================
 -- ============================================================================
 `;
 
+/** Bawat migration mula 0019 pataas ay dapat nasa SECTIONS. */
+export function missingFromPending() {
+  const listed = new Set(SECTIONS.map((s) => s.file));
+  return fs
+    .readdirSync(MIGRATIONS)
+    .filter((name) => name.endsWith(".sql") && Number(name.slice(0, 4)) >= 19)
+    .filter((name) => !listed.has(name))
+    .sort();
+}
+
 export function buildPendingSql() {
   const parts = [HEADER];
   for (const section of SECTIONS) {
@@ -91,6 +101,16 @@ export function buildPendingSql() {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
+  const missing = missingFromPending();
+  if (missing.length > 0) {
+    console.error(
+      `❌ May migration na wala sa SECTIONS ng build-pending-sql.mjs:\n` +
+        missing.map((m) => `   - ${m}`).join("\n") +
+        `\n   Idagdag ito (may title) bago muling buuin ang RUN_PENDING.sql.`,
+    );
+    process.exit(1);
+  }
+
   const sql = buildPendingSql();
   fs.writeFileSync(OUTPUT, sql);
   console.log(`✅ ${path.relative(process.cwd(), OUTPUT)} — ${sql.split("\n").length} linya`);

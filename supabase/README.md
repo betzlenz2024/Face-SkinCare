@@ -40,11 +40,28 @@ Hindi ito re-runnable, at normal iyon. Halimbawa: binabasa ng `0008` ang `profil
 
 Kapag **nabitin** ang isang run sa gitna, tingnan ang error, ayusin, tapos i-run muli mula sa file na iyon pababa — o i-reset ang project at magsimula sa `RUN_ALL.sql`.
 
-## Kapag may bago kang migration
+## Kapag may bagong migration (hal. 0033)
+
+Isulat ang file, tapos:
 
 ```bash
 npm run sql:all       # muling buuin ang RUN_ALL.sql
 npm run sql:pending   # muling buuin ang RUN_PENDING.sql
 ```
+
+Pero **hindi** RUN_ALL ang i-run mo sa existing project. Ito ang pagkakaiba:
+
+| Saan | Ano ang i-run |
+|---|---|
+| **Existing** project, may bagong 0033 | Ang **0033 lang** (o ang bagong `RUN_PENDING.sql`) |
+| **Bagong** project, kahit kailan | `RUN_ALL.sql` — kasama na ang 0033 |
+
+Ang `RUN_ALL.sql` ay **build artifact**, hindi listahan na mina-manage mo.
+Binubuo ito mula sa `migrations/`, kaya awtomatikong kasama ang anumang
+bagong file.
+
+Kapag nakalimutan mong idagdag ang bagong migration sa `SECTIONS` ng
+`scripts/build-pending-sql.mjs`, **mag-e-error ang `npm run sql:pending`** at
+pangalanan ang file. Hindi ito makakalusot nang tahimik.
 
 Ang test na `tests/run-all-sql.test.ts` ay nagpapatakbo ng buong `RUN_ALL.sql` sa isang blangkong database at sinusuri ang dulo: wala nang skincare tables, nandiyan ang lahat ng RPC. Kapag may nakalimutan kang idagdag sa bundle, babagsak ito.
