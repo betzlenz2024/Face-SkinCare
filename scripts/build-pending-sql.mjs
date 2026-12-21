@@ -14,6 +14,7 @@ const SECTIONS = [
   { file: "0025_student_ai_ledger.sql", title: "0025 — Student AI: plans, trial, subscriptions, credit ledger" },
   { file: "0026_student_ai_payments.sql", title: "0026 — Student AI: payment orders, GCash, G$ quotes, chat data" },
   { file: "0027_student_ai_reserve.sql", title: "0027 — Student AI: reserve, settle, release, trial claim" },
+  { file: "0028_student_ai_credit_summary.sql", title: "0028 — Student AI: credit_summary() para sa UI" },
 ];
 
 const HEADER = `-- ============================================================================
@@ -47,6 +48,7 @@ const HEADER = `-- =============================================================
 --    0027  reserve_credits / settle_credits / release_credits at
 --          claim_trial_credits. Bago magpadala ng AI request, may hold muna
 --          sa credits at provider budget.
+--    0028  credit_summary(): natitirang credits, plan at expiry para sa UI.
 --
 --  HINDI ITO ANG MIGRATION SOURCE. Generated ito mula sa:
 --    supabase/migrations/0019_single_welcome_credit.sql
@@ -58,6 +60,7 @@ const HEADER = `-- =============================================================
 --    supabase/migrations/0025_student_ai_ledger.sql
 --    supabase/migrations/0026_student_ai_payments.sql
 --    supabase/migrations/0027_student_ai_reserve.sql
+--    supabase/migrations/0028_student_ai_credit_summary.sql
 --  I-regenerate: npm run sql:pending
 -- ============================================================================
 `;

@@ -225,9 +225,14 @@ pilot campaign). `/api/chat` calls all four: claim -> reserve -> model ->
 settle, with release on error. All are idempotent and lock the lot and budget
 rows, so concurrent requests cannot overspend.
 
+`0028_student_ai_credit_summary.sql` adds `credit_summary()`; `/assistant` and
+`/profile` now show the remaining credits, the plan and the expiry from it.
+The old daily-question cap (`dailyChatLimit`) is gone — credits are the only
+gate — and `chat-limit.ts` keeps just the search limit, the history cutoff and
+the Manila day helper.
+
 Not built yet: GCash checkout UI, image generation, the admin finance
-dashboard, and the credits display in `/assistant` (it still shows the old
-daily-question quota from `chat-limit.ts`). The blueprint is
+dashboard. The blueprint is
 `Student_AI_Platform_Project_Blueprint.pdf` at the workspace root. The trial is
 7 days; plans are 30 days. Apply pending migrations by pasting
 `supabase/RUN_PENDING.sql` into the Supabase SQL editor.

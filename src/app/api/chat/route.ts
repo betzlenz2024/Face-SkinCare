@@ -6,15 +6,13 @@ import { getOpenAI, OPENAI_MODEL } from "@/lib/openai";
 import { normalizeLanguage } from "@/lib/language";
 import { getLanguage } from "@/lib/language-server";
 import {
-  CHAT_MAX_DAILY_LIMIT,
   CHAT_SEARCH_DAILY_LIMIT,
   chatHistoryCutoff,
-  dailyChatLimit,
   startOfManilaDay,
 } from "@/lib/chat-limit";
 import { braveConfigured, braveSearch } from "@/lib/brave-search";
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
-import { purchasedCredits } from "@/lib/chat-quota";
+import { readCreditSummary } from "@/lib/credits";
 
 export const maxDuration = 60;
 
@@ -143,60 +141,6 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error("chat model configuration error:", error);
     return NextResponse.json({ error: english ? "The AI assistant is not configured right now." : "Hindi pa naka-configure ang katulong na AI sa ngayon." }, { status: 500 });
-  }
-
-  const [{ count: sentToday, error: quotaError }, purchased] = await Promise.all([
-    supabase
-      .from("chat_messages")
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", user.id)
-      .eq("role", "user")
-      .gte("created_at", startOfManilaDay()),
-    purchasedCredits(supabase),
-  ]);
-
-  const dailyLimit = dailyChatLimit(purchased);
-
-  if (quotaError) {
-    console.error("chat quota lookup error:", quotaError);
-
-    // Permission/schema ang problema, hindi transient — walang saysay ang "retry".
-    // Karaniwang dahilan: hindi pa naipatakbo ang 0018 migration.
-    const misconfigured = ["42501", "42P01", "PGRST205"].includes(quotaError.code ?? "");
-    if (misconfigured) {
-      return NextResponse.json(
-        {
-          error: english
-            ? "The assistant is not fully set up yet. Please contact support."
-            : "Hindi pa kumpleto ang setup ng katulong. Makipag-ugnayan sa support.",
-        },
-        { status: 503 },
-      );
-    }
-
-    return NextResponse.json(
-      { error: english ? "Your chat limit could not be checked. Please try again." : "Hindi mabasa ang chat limit mo. Pakisubukan muli." },
-      { status: 500 },
-    );
-  }
-
-  if ((sentToday ?? 0) >= dailyLimit) {
-    const canBuyMore = dailyLimit < CHAT_MAX_DAILY_LIMIT;
-    return NextResponse.json(
-      {
-        error: english
-          ? canBuyMore
-            ? `You have used all ${dailyLimit} questions for today. Upgrade your plan to raise your daily limit.`
-            : `You have used all ${dailyLimit} questions for today. Come back tomorrow.`
-          : canBuyMore
-            ? `Naubos mo na ang ${dailyLimit} tanong ngayong araw. Mag-upgrade ng plan para madagdagan ang daily limit mo.`
-            : `Naubos mo na ang ${dailyLimit} tanong ngayong araw. Bumalik bukas.`,
-        code: "chat_daily_limit",
-        limit: dailyLimit,
-        remaining: 0,
-      },
-      { status: 429 },
-    );
   }
 
   const { count: searchesUsed, error: searchQuotaError } = await supabase
@@ -350,6 +294,8 @@ export async function POST(request: Request) {
       })
     ).data as { actual_units?: number } | null;
 
+    const summary = await readCreditSummary(supabase);
+
     const lastUser = [...parsed.messages].reverse().find((message) => message.role === "user");
     if (lastUser) {
       await supabase.from("chat_messages").insert([
@@ -372,9 +318,10 @@ export async function POST(request: Request) {
       credits: {
         reserved: reservation.reserved_units ?? null,
         charged: billed?.actual_units ?? null,
+        available: summary?.available ?? null,
+        plan_code: summary?.plan_code ?? null,
+        is_trial: summary?.is_trial ?? false,
       },
-      limit: dailyLimit,
-      remaining: Math.max(0, dailyLimit - (sentToday ?? 0) - 1),
       searchLimit: CHAT_SEARCH_DAILY_LIMIT,
       searchRemaining: Math.max(0, searchesLeft - searchesDone),
     });

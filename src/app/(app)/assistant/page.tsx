@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
-import { chatHistoryCutoff, dailyChatLimit, startOfManilaDay } from "@/lib/chat-limit";
-import { purchasedCredits } from "@/lib/chat-quota";
+import { chatHistoryCutoff, CHAT_SEARCH_DAILY_LIMIT, startOfManilaDay } from "@/lib/chat-limit";
+import { readCreditSummary } from "@/lib/credits";
 import { AssistantChat } from "./assistant-chat";
 
 export default async function AssistantPage({
@@ -16,7 +16,14 @@ export default async function AssistantPage({
 
   let profile: { username: string | null; full_name: string | null } | null = null;
   let historyRows: { role: string; content: string }[] = [];
-  let quota: { limit: number; remaining: number } | null = null;
+  let quota: {
+    available: number;
+    planCode: string | null;
+    isTrial: boolean;
+    expiresAt: string | null;
+    searchLimit: number;
+    searchRemaining: number;
+  } | null = null;
 
   if (user) {
     const { data } = await supabase
@@ -34,17 +41,25 @@ export default async function AssistantPage({
       .limit(200);
     historyRows = rows ?? [];
 
-    const [purchased, { count: usedToday }] = await Promise.all([
-      purchasedCredits(supabase),
+    const [summary, { count: searchesToday }] = await Promise.all([
+      readCreditSummary(supabase),
       supabase
-        .from("chat_messages")
+        .from("search_usage")
         .select("id", { count: "exact", head: true })
         .eq("user_id", user.id)
-        .eq("role", "user")
         .gte("created_at", startOfManilaDay()),
     ]);
-    const limit = dailyChatLimit(purchased);
-    quota = { limit, remaining: Math.max(0, limit - (usedToday ?? 0)) };
+
+    if (summary) {
+      quota = {
+        available: summary.available,
+        planCode: summary.plan_code,
+        isTrial: summary.is_trial,
+        expiresAt: summary.expires_at,
+        searchLimit: CHAT_SEARCH_DAILY_LIMIT,
+        searchRemaining: Math.max(0, CHAT_SEARCH_DAILY_LIMIT - (searchesToday ?? 0)),
+      };
+    }
   }
 
   const initialMessages = historyRows

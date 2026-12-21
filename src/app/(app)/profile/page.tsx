@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/utils";
 import { getLanguage } from "@/lib/language-server";
 import { localized } from "@/lib/language";
+import { planLabel, readCreditSummary } from "@/lib/credits";
 
 export default async function ProfilePage() {
   const language = await getLanguage();
@@ -19,6 +20,8 @@ export default async function ProfilePage() {
     .select("username, full_name, age_confirmed, created_at")
     .eq("id", user!.id)
     .maybeSingle();
+
+  const credits = await readCreditSummary(supabase);
 
   const initials = (profile?.full_name || profile?.username || user?.email || "?")
     .split(" ")
@@ -75,13 +78,42 @@ export default async function ProfilePage() {
 
       <Card>
         <h2 className="font-display text-lg font-semibold">{localized(language, "Credits and plan", "Credits at plan")}</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {localized(
-            language,
-            "Your plan, remaining credits and renewal date will appear here once checkout is live.",
-            "Lalabas dito ang plan, natitirang credits at renewal date kapag buhay na ang checkout.",
-          )}
-        </p>
+        <dl className="mt-4 grid gap-4 sm:grid-cols-3">
+          <div>
+            <dt className="text-xs uppercase tracking-wide text-muted-foreground">
+              {localized(language, "Plan", "Plan")}
+            </dt>
+            <dd className="mt-1 text-sm font-medium">
+              {planLabel(credits?.plan_code ?? null)}
+              {credits?.is_trial && (
+                <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                  {localized(language, "Trial", "Trial")}
+                </span>
+              )}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-xs uppercase tracking-wide text-muted-foreground">
+              {localized(language, "Credits left", "Natitirang credits")}
+            </dt>
+            <dd className="mt-1 text-sm font-medium">{credits?.available ?? 0}</dd>
+          </div>
+          <div>
+            <dt className="text-xs uppercase tracking-wide text-muted-foreground">
+              {localized(language, "Expires", "Mag-e-expire")}
+            </dt>
+            <dd className="mt-1 text-sm">{formatDate(credits?.expires_at, language)}</dd>
+          </div>
+        </dl>
+        {credits && credits.available === 0 && (
+          <p className="mt-4 text-sm text-muted-foreground">
+            {localized(
+              language,
+              "You are out of credits. Buy a plan to keep chatting.",
+              "Wala nang credits. Bumili ng plan para makapagpatuloy.",
+            )}
+          </p>
+        )}
       </Card>
     </div>
   );
