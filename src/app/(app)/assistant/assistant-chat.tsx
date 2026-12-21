@@ -61,7 +61,7 @@ export function AssistantChat({
       <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
         <div>
           <h1 className="font-display text-3xl font-semibold">
-            {localized(language, "AI skincare assistant", "AI assistant para sa balat")}
+            {localized(language, "AI study assistant", "AI study assistant")}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {localized(

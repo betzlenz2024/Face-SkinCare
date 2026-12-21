@@ -110,8 +110,8 @@ export function GoodDollarCheckout({ packId, pricePhp, credits, onPaid }: Props)
         showQrModal: true,
         rpcMap: { [CELO_CHAIN_ID]: CELO_RPC_URL },
         metadata: {
-          name: "SkinSight AI",
-          description: "Pay for skincare credits with GoodDollar",
+          name: "Student AI",
+          description: "Pay for Student AI credits with GoodDollar",
           url: window.location.origin,
           icons: [`${window.location.origin}/icon.png`],
         },

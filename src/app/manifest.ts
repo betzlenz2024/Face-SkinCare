@@ -3,10 +3,9 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "SkinSight AI by Bebet — Pangangalaga sa Balat",
-    short_name: "SkinSight AI by Bebet",
-    description:
-      "Personal na pagsusuri at gabay sa pangangalaga ng balat, sa Filipino.",
+    name: "Student AI",
+    short_name: "Student AI",
+    description: "AI chat at image generation para sa estudyanteng Pinoy.",
     lang: "fil-PH",
     start_url: "/",
     scope: "/",
@@ -15,7 +14,7 @@ export default function manifest(): MetadataRoute.Manifest {
     orientation: "portrait-primary",
     background_color: "#f8f8f2",
     theme_color: "#315f4c",
-    categories: ["health", "lifestyle"],
+    categories: ["education", "productivity"],
     icons: [
       {
         src: "/icons/doctor-avatar-192.png",

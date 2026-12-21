@@ -3,14 +3,12 @@ import { chatHistoryCutoff, dailyChatLimit, startOfManilaDay } from "@/lib/chat-
 import { purchasedCredits } from "@/lib/chat-quota";
 import { AssistantChat } from "./assistant-chat";
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 export default async function AssistantPage({
   searchParams,
 }: {
-  searchParams: Promise<{ report?: string; q?: string }>;
+  searchParams: Promise<{ q?: string }>;
 }) {
-  const { report, q } = await searchParams;
+  const { q } = await searchParams;
   const supabase = await createClient();
   const {
     data: { user },
@@ -49,20 +47,13 @@ export default async function AssistantPage({
     quota = { limit, remaining: Math.max(0, limit - (usedToday ?? 0)) };
   }
 
-  const { data: latestReport } = await supabase
-    .from("reports")
-    .select("id")
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
   const initialMessages = historyRows
     .filter((m) => m.role === "user" || m.role === "assistant")
     .map((m) => ({ role: m.role as "user" | "assistant", content: m.content }));
 
   return (
     <AssistantChat
-      reportId={report && UUID.test(report) ? report : (latestReport?.id ?? null)}
+      reportId={null}
       initialQuestion={q?.trim() ? q.trim().slice(0, 500) : null}
       initialMessages={initialMessages}
       initialQuota={quota}

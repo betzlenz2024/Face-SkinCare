@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BadgeCheck, Settings, User } from "lucide-react";
+import { BadgeCheck, Settings } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -16,25 +16,16 @@ export default async function ProfilePage() {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("*")
+    .select("username, full_name, age_confirmed, created_at")
     .eq("id", user!.id)
     .maybeSingle();
-
-  const skinTypeLabels: Record<string, string> = {
-    Normal: "Normal",
-    Tuyo: "Dry",
-    Mamantika: "Oily",
-    "Halo-halo": "Combination",
-    Sensitibo: "Sensitive",
-    "Hindi sigurado": "Not sure",
-  };
 
   const initials = (profile?.full_name || profile?.username || user?.email || "?")
     .split(" ")
     .map((s: string) => s[0])
     .slice(0, 2)
     .join("")
-    .toItaasCase();
+    .toUpperCase();
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -53,9 +44,7 @@ export default async function ProfilePage() {
             {initials}
           </span>
           <div>
-            <p className="font-display text-xl font-semibold">
-              {profile?.full_name || "—"}
-            </p>
+            <p className="font-display text-xl font-semibold">{profile?.full_name || "—"}</p>
             <p className="text-sm text-muted-foreground">@{profile?.username}</p>
             {profile?.age_confirmed && (
               <span className="mt-1 inline-flex items-center gap-1 text-xs text-primary">
@@ -85,44 +74,13 @@ export default async function ProfilePage() {
       </Card>
 
       <Card>
-        <h2 className="flex items-center gap-2 font-display text-lg font-semibold">
-          <User className="h-4 w-4 text-primary" /> {localized(language, "Skin profile", "Skin profile")}
-        </h2>
-        <dl className="mt-4 grid gap-4 sm:grid-cols-2">
-          <div>
-            <dt className="text-xs uppercase tracking-wide text-muted-foreground">
-              {localized(language, "Skin type", "Skin type")}
-            </dt>
-            <dd className="mt-1 text-sm">{profile?.skin_type ? (language === "en" ? skinTypeLabels[profile.skin_type] ?? profile.skin_type : profile.skin_type) : localized(language, "Not set", "Hindi naka-set")}</dd>
-          </div>
-          <div>
-            <dt className="text-xs uppercase tracking-wide text-muted-foreground">
-              {localized(language, "Allergies / avoid", "Allergies / dapat iwasan")}
-            </dt>
-            <dd className="mt-1 text-sm">{profile?.allergies || localized(language, "None provided", "Wala")}</dd>
-          </div>
-          <div className="sm:col-span-2">
-            <dt className="text-xs uppercase tracking-wide text-muted-foreground">
-              {localized(language, "Concerns", "Mga concern")}
-            </dt>
-            <dd className="mt-1 flex flex-wrap gap-1.5 text-sm">
-              {profile?.concerns?.length ? (
-                profile.concerns.map((c: string) => (
-                  <span
-                    key={c}
-                    className="rounded-full border border-border bg-muted px-2.5 py-0.5 text-xs capitalize"
-                  >
-                    {c}
-                  </span>
-                ))
-              ) : (
-                <span className="text-muted-foreground">{localized(language, "None provided", "Wala")}</span>
-              )}
-            </dd>
-          </div>
-        </dl>
-        <p className="mt-4 text-xs text-muted-foreground">
-          {localized(language, "Add your skin type and concerns in Settings to personalize your recommendations.", "Idagdag ang skin type at mga concern sa Settings para mas akma ang suggestions.")}
+        <h2 className="font-display text-lg font-semibold">{localized(language, "Credits and plan", "Credits at plan")}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {localized(
+            language,
+            "Your plan, remaining credits and renewal date will appear here once checkout is live.",
+            "Lalabas dito ang plan, natitirang credits at renewal date kapag buhay na ang checkout.",
+          )}
         </p>
       </Card>
     </div>

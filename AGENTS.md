@@ -188,3 +188,30 @@ The Supabase auth cookie itself already lasts 400 days (`@supabase/ssr` 0.12+
 default). So a logout sooner than 24 hours is *not* the cookie. Check
 Authentication → Sessions in the dashboard (Time-box user sessions, Inactivity
 timeout) and the `[auth] refresh_token_not_found` log line.
+
+## Student AI pivot (branch `student-ai/phase-1`)
+
+This repo was SkinSight Care (skincare face scan). It is being repurposed into
+**Student AI** — conversational AI plus image generation for Filipino students.
+The login, Supabase setup and GoodDollar checkout are reused as-is.
+
+Removed in the pivot (migration `0024_student_ai_reset.sql`):
+
+- Tables: `scans`, `reports`, `routine_logs`, `skin_scan_usage`, `scan_packs`,
+  `voucher_codes`, `ingredient_media`
+- Columns: `profiles.skin_type`, `profiles.allergies`, `profiles.concerns`
+- Routes: `/scan`, `/analysis`, `/routine`, `/progress`, `/buy`, `/redeem`,
+  `/dashboard`, `/admin/vouchers`, `/api/analyze`, `/api/products`,
+  `/api/push/remind*`
+- Libs: face landmarker/pose, PerfectCorp, skin scoring, scan quality, routine,
+  adherence, report digest, ingredient art
+
+Kept and still working: auth (`lib/supabase/*`), chat (`/assistant`,
+`/api/chat`), credit quota (`chat-limit.ts`, `chat-quota.ts`), GoodDollar
+(`lib/gooddollar.ts`), push, i18n, UI kit.
+
+Not built yet: the credit reservation engine (holds/settle), `payment_orders`
+for GCash, image generation, admin finance dashboard. The blueprint is
+`Student_AI_Platform_Project_Blueprint.pdf` at the workspace root.
+`credit_ledger` is still the old delta/balance_after table — it has no holds and
+must be replaced, not extended.

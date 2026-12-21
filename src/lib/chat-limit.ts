@@ -1,4 +1,4 @@
-import { appDateString } from "./routine";
+import { appDateString } from "./dates";
 
 /** Libreng tanong kada araw, para sa lahat — may binili man o wala. */
 export const CHAT_FREE_DAILY_LIMIT = 10;

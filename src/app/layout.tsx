@@ -18,9 +18,9 @@ const fraunces = Fraunces({
 });
 
 export const metadata: Metadata = {
-  title: "SkinSight AI by Bebet",
+  title: "Student AI",
   description:
-    "SkinSight AI by Bebet helps you understand visible skin characteristics and build a gentle skincare routine.",
+    "Student AI helps you understand visible skin characteristics and build a gentle skincare routine.",
 };
 
 export const viewport: Viewport = {
