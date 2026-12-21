@@ -1,11 +1,12 @@
 -- ---------------------------------------------------------------------------
 -- PREFLIGHT — read-only. Patakbuhin ito BAGO ang RUN_PENDING.sql.
 --
--- Walang binabago kahit ano. Sinasagot lang nito ang apat na tanong:
---   1. Nasaang migration na ba ako?
---   2. May data bang mawawala?
---   3. Kumpleto ba ang mga function na aasaahan ng 0024-0031?
---   4. May bucket ba para sa receipts at images?
+-- Walang binabago sa public schema. Tolerante ito: kung na-drop na ang isang
+-- table, "wala na" ang isasagot sa halip na mag-error.
+--
+-- Dynamic SQL (EXECUTE) ang gamit sa mga table na maaaring wala na — kapag
+-- direktang isinulat ang `from public.scans`, binabagsak ng Postgres ang buong
+-- statement kahit hindi pa nito pinapatakbo.
 -- ---------------------------------------------------------------------------
 
 -- 1. Mga table na nasa public ngayon ---------------------------------------
@@ -21,21 +22,52 @@ select
   to_regclass('public.plan_versions')  is not null as may_plan_versions,
   to_regclass('public.scans')          is not null as may_scans_luma;
 
--- 3. Ilan ang mawawala kapag tumakbo ang 0024 ------------------------------
-select 'scans' as table_name, count(*) as rows from public.scans
-union all select 'reports', count(*) from public.reports
-union all select 'routine_logs', count(*) from public.routine_logs
-union all select 'skin_scan_usage', count(*) from public.skin_scan_usage
-union all select 'scan_packs', count(*) from public.scan_packs
-union all select 'voucher_codes', count(*) from public.voucher_codes
-union all select 'ingredient_media', count(*) from public.ingredient_media
-order by table_name;
+-- 3, 4, 7. Data na mawawala, bayad sa lumang orders, at storage -----------
+drop table if exists pg_temp.preflight_rows;
+create temp table preflight_rows (section text, label text, value text);
 
--- 4. May totoong bayad ba sa lumang orders? I-export ito kung meron --------
-select status, count(*) as orders, sum(price_php) as php_total
-from public.orders
-group by status
-order by status;
+do $$
+declare
+  t text;
+  n bigint;
+  r record;
+begin
+  foreach t in array array[
+    'scans', 'reports', 'routine_logs', 'skin_scan_usage',
+    'scan_packs', 'voucher_codes', 'ingredient_media'
+  ] loop
+    if to_regclass('public.' || t) is null then
+      insert into preflight_rows values ('3', t, 'wala na');
+    else
+      execute format('select count(*) from public.%I', t) into n;
+      insert into preflight_rows values ('3', t, n || ' row(s)');
+    end if;
+  end loop;
+
+  if to_regclass('public.orders') is null then
+    insert into preflight_rows values ('4', 'orders', 'wala na ang table');
+  else
+    for r in execute
+      'select status, count(*) as c, sum(price_php) as t from public.orders group by status'
+    loop
+      insert into preflight_rows
+      values ('4', r.status, r.c || ' order(s), PHP ' || coalesce(r.t, 0));
+    end loop;
+  end if;
+
+  if to_regclass('storage.buckets') is null then
+    insert into preflight_rows values ('7', 'storage', 'walang storage schema');
+  else
+    for r in execute 'select id, public, file_size_limit from storage.buckets order by id' loop
+      insert into preflight_rows
+      values ('7', r.id, 'public=' || r.public || ', limit=' || coalesce(r.file_size_limit::text, '-'));
+    end loop;
+  end if;
+end $$;
+
+select section, label, value
+from preflight_rows
+order by section, label;
 
 -- 5. Mga function na kailangan ng bagong migration ------------------------
 select p.proname, p.pronargs
@@ -48,13 +80,8 @@ where n.nspname = 'public'
   )
 order by p.proname;
 
--- 6. Mga column ng profiles (may skin_type pa ba?) ------------------------
+-- 6. Mga column ng profiles (may is_admin ba?) ---------------------------
 select column_name, data_type
 from information_schema.columns
 where table_schema = 'public' and table_name = 'profiles'
 order by ordinal_position;
-
--- 7. Storage buckets ------------------------------------------------------
-select id, public, file_size_limit
-from storage.buckets
-order by id;
