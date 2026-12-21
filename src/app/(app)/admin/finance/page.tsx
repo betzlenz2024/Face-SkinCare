@@ -28,6 +28,19 @@ type Summary = {
   budget_committed_micros: number;
   revenue_series: Series;
   spend_series: Series;
+  revenue_gcash_centavos?: number;
+  revenue_gooddollar_centavos?: number;
+  revenue_by_plan?: { plan_code: string; orders: number; centavos: number }[];
+  actual_php_micros?: number;
+  actual_usd_micros?: number;
+  margin_actual_micros?: number;
+  credits_released?: number;
+  calls?: number;
+  variance_units?: number;
+  variance_requests?: number;
+  ai_paused?: boolean;
+  trial_slots_used?: number;
+  trial_slots?: number;
 };
 
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
@@ -123,6 +136,73 @@ export default async function AdminFinancePage() {
           value={String(summary.orders_pending)}
           hint={`${summary.orders_declined} ${localized(language, "declined", "tinanggihan")}`}
         />
+      </div>
+
+      {summary.ai_paused && (
+        <div className="flex items-start gap-2 rounded-xl border border-destructive/40 bg-destructive/10 p-4 text-sm">
+          <AlertTriangle className="mt-0.5 h-4 w-4 text-destructive" />
+          <div>
+            <p className="font-medium">{localized(language, "AI is paused", "Naka-pause ang AI")}</p>
+            <p className="text-muted-foreground">
+              {localized(
+                language,
+                "A verified cost exceeded its reservation. Review the variance before resuming, then set platform_settings.ai_paused to false.",
+                "May totoong gastos na lumampas sa reserbang hold. Suriin ang variance bago magpatuloy, tapos gawing false ang platform_settings.ai_paused.",
+              )}
+            </p>
+          </div>
+        </div>
+      )}
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Stat
+          label={localized(language, "Actual provider spend", "Totoong gastos")}
+          value={phpFromMicros(summary.actual_php_micros ?? 0)}
+          hint={`$${(((summary.actual_usd_micros ?? 0) / 1_000_000)).toFixed(4)} USD`}
+        />
+        <Stat
+          label={localized(language, "Actual margin", "Totoong margin")}
+          value={phpFromMicros(summary.margin_actual_micros ?? summary.margin_micros)}
+          hint={`${summary.calls ?? 0} ${localized(language, "provider calls", "tawag sa provider")}`}
+        />
+        <Stat
+          label={localized(language, "Variance", "Variance")}
+          value={String(summary.variance_units ?? 0)}
+          hint={`${summary.variance_requests ?? 0} ${localized(language, "request(s)", "request")}`}
+        />
+        <Stat
+          label={localized(language, "Trial slots", "Trial slots")}
+          value={`${summary.trial_slots_used ?? 0} / ${summary.trial_slots ?? 0}`}
+          hint={`${summary.credits_released ?? 0} ${localized(language, "credits released", "credits na naibalik")}`}
+        />
+      </div>
+
+      <div className="rounded-xl border border-border bg-card p-4">
+        <p className="text-xs uppercase tracking-wide text-muted-foreground">
+          {localized(language, "Revenue by plan", "Kita kada plan")}
+        </p>
+        <div className="mt-2 space-y-1 text-sm">
+          {(summary.revenue_by_plan ?? []).length === 0 ? (
+            <p className="text-muted-foreground">—</p>
+          ) : (
+            (summary.revenue_by_plan ?? []).map((row) => (
+              <div key={row.plan_code} className="flex justify-between">
+                <span className="capitalize">{row.plan_code}</span>
+                <span>
+                  {phpFromCentavos(row.centavos)} · {row.orders} {localized(language, "orders", "order")}
+                </span>
+              </div>
+            ))
+          )}
+          <div className="mt-2 flex justify-between border-t border-border pt-2 text-xs text-muted-foreground">
+            <span>GCash</span>
+            <span>{phpFromCentavos(summary.revenue_gcash_centavos ?? 0)}</span>
+          </div>
+          <div className="flex justify-between text-xs text-muted-foreground">
+            <span>GoodDollar</span>
+            <span>{phpFromCentavos(summary.revenue_gooddollar_centavos ?? 0)}</span>
+          </div>
+        </div>
       </div>
 
       {(summary.orders_pending > 0 || summary.failed_jobs > 0 || summary.unknown_usage > 0) && (

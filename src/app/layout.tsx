@@ -20,7 +20,7 @@ const fraunces = Fraunces({
 export const metadata: Metadata = {
   title: "Student AI",
   description:
-    "Student AI helps you understand visible skin characteristics and build a gentle skincare routine.",
+    "Student AI is an affordable study assistant for Filipino students: chat, explanations, and image generation, paid in credits.",
 };
 
 export const viewport: Viewport = {

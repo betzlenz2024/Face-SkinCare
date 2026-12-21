@@ -1,34 +1,28 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Loader2, Send, Sparkles } from "lucide-react";
+import Link from "next/link";
+import { AlertTriangle, ArrowUpRight, Loader2, Lock, Send, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { useLanguage } from "@/components/language-provider";
 import { localized } from "@/lib/language";
 import { planLabel } from "@/lib/credits";
 import { MessageMarkdown } from "@/components/message-markdown";
+import { CHAT_SUGGESTIONS } from "@/lib/assistant-messages";
 import {
   assistantGreeting,
   useAssistantChat,
+  type ChatMode,
   type ChatMsg,
   type ChatQuota,
 } from "@/components/assistant/use-assistant-chat";
 
-const suggestions: [string, string][] = [
-  ["What does my result mean?", "Ano ang ibig sabihin ng resulta ko?"],
-  ["What should I focus on first?", "Ano ang dapat kong unahin?"],
-  ["How do I build a simple routine?", "Paano gumawa ng simpleng routine?"],
-];
-
 export function AssistantChat({
-  reportId,
   initialQuestion,
   initialMessages,
   initialQuota,
   userName,
 }: {
-  reportId: string | null;
   initialQuestion: string | null;
   initialMessages: ChatMsg[];
   initialQuota: ChatQuota | null;
@@ -36,16 +30,18 @@ export function AssistantChat({
 }) {
   const { language } = useLanguage();
   const [input, setInput] = useState("");
+  const [mode, setMode] = useState<ChatMode>("standard");
   const endRef = useRef<HTMLDivElement>(null);
-  const { messages, send, loading, error, quota } = useAssistantChat({
-    reportId,
+  const { messages, send, loading, error, notice, quota } = useAssistantChat({
     initialMessages,
     initialQuota,
   });
 
-  const greeting = assistantGreeting(language, userName, Boolean(reportId));
+  const greeting = assistantGreeting(language, userName);
+  const maxChars = quota?.plan?.maxChars ?? null;
+  const overLimit = maxChars !== null && input.length > maxChars;
+  const canReport = quota?.plan?.report === true;
 
-  // Tanong na galing sa analysis page — ipadala agad, isang beses lang.
   const askedInitial = useRef(false);
   useEffect(() => {
     if (askedInitial.current || !initialQuestion) return;
@@ -56,6 +52,12 @@ export function AssistantChat({
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, loading]);
+
+  const submit = () => {
+    if (!input.trim() || loading || overLimit) return;
+    void send(input, mode);
+    setInput("");
+  };
 
   return (
     <div className="mx-auto flex h-[calc(100vh-8rem)] max-w-3xl flex-col">
@@ -76,24 +78,16 @@ export function AssistantChat({
           <div className="flex flex-wrap items-center gap-2">
             <p
               className={`rounded-full px-3 py-1 text-xs font-medium ${
-                quota.available === 0
-                  ? "bg-destructive/10 text-destructive"
-                  : "bg-muted text-muted-foreground"
+                quota.available === 0 ? "bg-destructive/10 text-destructive" : "bg-muted text-muted-foreground"
               }`}
             >
-              {localized(
-                language,
-                `${quota.available} credits left`,
-                `${quota.available} credits ang natitira`,
-              )}
+              {localized(language, `${quota.available} credits left`, `${quota.available} credits ang natitira`)}
               {quota.planCode ? ` · ${planLabel(quota.planCode)}` : ""}
             </p>
             {typeof quota.searchRemaining === "number" && typeof quota.searchLimit === "number" && (
               <p
                 className={`rounded-full px-3 py-1 text-xs font-medium ${
-                  quota.searchRemaining === 0
-                    ? "bg-destructive/10 text-destructive"
-                    : "bg-muted text-muted-foreground"
+                  quota.searchRemaining === 0 ? "bg-destructive/10 text-destructive" : "bg-muted text-muted-foreground"
                 }`}
               >
                 {localized(
@@ -148,13 +142,13 @@ export function AssistantChat({
 
         {messages.length === 0 && !loading && (
           <div className="flex flex-wrap gap-2 px-5 pb-3">
-            {suggestions.map(([en, fil]) => {
+            {CHAT_SUGGESTIONS.map(([en, fil]) => {
               const label = localized(language, en, fil);
               return (
                 <button
                   key={en}
                   type="button"
-                  onClick={() => send(label)}
+                  onClick={() => send(label, mode)}
                   className="rounded-full border border-border bg-background px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted"
                 >
                   {label}
@@ -164,33 +158,108 @@ export function AssistantChat({
           </div>
         )}
 
+        {notice && (
+          <div
+            className={`mx-5 mb-2 flex items-start gap-2 rounded-lg px-3 py-2 text-xs ${
+              notice.kind === "upgrade"
+                ? "bg-primary/10 text-foreground"
+                : "bg-amber-500/10 text-amber-700 dark:text-amber-400"
+            }`}
+          >
+            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <div className="space-y-1">
+              <p>{notice.message}</p>
+              {notice.kind === "upgrade" && (
+                <Link href="/buy" className="inline-flex items-center gap-1 font-medium underline">
+                  {localized(language, "See plans", "Tingnan ang plans")}
+                  <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+                </Link>
+              )}
+            </div>
+          </div>
+        )}
+
         {error && <p className="px-5 pb-2 text-sm text-destructive">{error}</p>}
 
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            send(input);
-            setInput("");
-          }}
-          className="flex items-center gap-2 border-t border-border p-3"
-        >
-          <Input
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder={localized(language, "Ask a question about your skin…", "Magtanong tungkol sa balat mo…")}
-            disabled={loading}
-            aria-label={localized(language, "Your question", "Tanong mo")}
-          />
-          <Button
-            type="submit"
-            className="shrink-0"
-            loading={loading}
-            disabled={!input.trim()}
-            aria-label={localized(language, "Send", "I-send")}
+        <div className="border-t border-border p-3">
+          <div className="mb-2 flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setMode("standard")}
+              className={`rounded-full px-3 py-1 text-xs font-medium ${
+                mode === "standard" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
+              }`}
+            >
+              {localized(language, "Standard", "Standard")}
+            </button>
+            <button
+              type="button"
+              onClick={() => canReport && setMode("extended")}
+              disabled={!canReport}
+              title={
+                canReport
+                  ? undefined
+                  : localized(language, "Report mode is part of Student Pro", "Ang report mode ay para sa Student Pro")
+              }
+              className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-medium ${
+                mode === "extended" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
+              } ${canReport ? "" : "opacity-50"}`}
+            >
+              {!canReport && <Lock className="h-3 w-3" aria-hidden="true" />}
+              {localized(language, "Report", "Report")}
+            </button>
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              submit();
+            }}
+            className="flex items-end gap-2"
           >
-            <Send className="h-4 w-4" aria-hidden="true" />
-          </Button>
-        </form>
+            <div className="flex-1">
+              <textarea
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    submit();
+                  }
+                }}
+                rows={3}
+                disabled={loading}
+                placeholder={localized(
+                  language,
+                  "Paste your question, essay draft, or code…",
+                  "I-paste ang tanong, draft ng essay, o code mo…",
+                )}
+                aria-label={localized(language, "Your message", "Mensahe mo")}
+                className={`w-full resize-y rounded-lg border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                  overLimit ? "border-destructive" : "border-border"
+                }`}
+              />
+              {maxChars !== null && (
+                <p
+                  className={`mt-1 text-right text-xs ${
+                    overLimit ? "text-destructive" : "text-muted-foreground"
+                  }`}
+                >
+                  {input.length.toLocaleString()} / {maxChars.toLocaleString()}
+                </p>
+              )}
+            </div>
+            <Button
+              type="submit"
+              className="shrink-0"
+              loading={loading}
+              disabled={!input.trim() || overLimit}
+              aria-label={localized(language, "Send", "I-send")}
+            >
+              <Send className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          </form>
+        </div>
       </div>
     </div>
   );

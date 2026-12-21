@@ -1,91 +1,55 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { createAdminClient } from "@/lib/supabase/admin";
-import {
-  CELO_CHAIN_ID,
-  GOODDOLLAR_TOKEN_ADDRESS,
-  createGoodDollarQuote,
-  getPaymentAuthorizationMessage,
-  normalizeAddress,
-} from "@/lib/gooddollar";
 
 export const runtime = "nodejs";
 
+const bodySchema = z.object({
+  planCode: z.enum(["basic", "plus", "pro"]),
+});
+
+/**
+ * GoodDollar order. Naka-disable pa: kailangan ng natatanging deposit address
+ * kada order para masigurong tama ang pagkakatali ng bayad. Kapag wala iyon,
+ * hindi natin kayang sabihing "bayad na" — at ayaw nating magkunwari.
+ */
 export async function POST(request: Request) {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (!user) return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
 
-  let body: { packId?: unknown; payerAddress?: unknown };
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "invalid request" }, { status: 400 });
-  }
-  if (typeof body.packId !== "string" || body.packId.length > 64) {
-    return NextResponse.json({ error: "invalid pack" }, { status: 400 });
-  }
-  const payerAddress = normalizeAddress(body.payerAddress);
-  if (!payerAddress) return NextResponse.json({ error: "invalid wallet address" }, { status: 400 });
-
-  const admin = createAdminClient();
-  if (!admin) return NextResponse.json({ error: "payment service is not configured" }, { status: 503 });
-
-  const { data: pack, error: packError } = await admin
-    .from("scan_packs")
-    .select("id, price_php, credits")
-    .eq("id", body.packId)
-    .eq("active", true)
-    .maybeSingle();
-  if (packError || !pack) {
-    return NextResponse.json({ error: "credit pack not found" }, { status: 404 });
+  const parsed = bodySchema.safeParse(await request.json().catch(() => null));
+  if (!parsed.success) {
+    return NextResponse.json({ error: "invalid plan" }, { status: 400 });
   }
 
-  try {
-    const quote = await createGoodDollarQuote({
-      phpPrice: pack.price_php,
-      payerAddress,
-    });
-    const { data: order, error: insertError } = await admin
-      .from("gooddollar_payment_orders")
-      .insert({
-        user_id: user.id,
-        pack_id: pack.id,
-        price_php: pack.price_php,
-        credits: pack.credits,
-        chain_id: CELO_CHAIN_ID,
-        token_address: GOODDOLLAR_TOKEN_ADDRESS,
-        payer_address: payerAddress,
-        receiver_address: quote.receiverAddress,
-        rate_php: quote.phpPerG.toString(),
-        rate_updated_at: quote.rateUpdatedAt,
-        required_amount_wei: quote.requiredAmountWei,
-        send_amount_wei: quote.sendAmountWei,
-        estimated_fee_wei: quote.estimatedFeeWei,
-        sender_pays_fee: quote.senderPaysFee,
-        expires_at: quote.expiresAt,
-        status: "awaiting_signature",
-      })
-      .select("id, payer_address, receiver_address, send_amount_wei, expires_at")
-      .single();
+  const { data, error } = await supabase.rpc("create_gooddollar_order", {
+    p_plan_code: parsed.data.planCode,
+  });
 
-    if (insertError || !order) {
-      console.error("Could not create GoodDollar order", insertError);
-      return NextResponse.json({ error: "could not create payment order" }, { status: 500 });
-    }
+  if (error) {
+    console.error("gooddollar order error:", error);
+    return NextResponse.json({ error: "order failed" }, { status: 500 });
+  }
 
-    return NextResponse.json({
-      orderId: order.id,
-      authorizationMessage: getPaymentAuthorizationMessage(order),
-      quote,
-    });
-  } catch (error) {
-    console.error("GoodDollar quote creation failed", error);
+  const result = data as { ok?: boolean; reason?: string } | null;
+
+  if (result?.ok !== true) {
+    const reason = result?.reason ?? "unavailable";
+    const status = reason === "disabled" || reason === "no_deposit_address" || reason === "no_quote_source" ? 503 : 400;
     return NextResponse.json(
-      { error: "Could not get a fresh G$/PHP quote or fee estimate. Please try again shortly." },
-      { status: 503 },
+      {
+        error:
+          reason === "disabled"
+            ? "GoodDollar payments are not available yet. Please use GCash."
+            : "GoodDollar cannot be quoted right now. Please use GCash.",
+        code: reason,
+      },
+      { status },
     );
   }
+
+  return NextResponse.json(result);
 }

@@ -15,24 +15,19 @@ export function toRequestMessages(all: ChatMsg[]): ChatMsg[] {
   return recent;
 }
 
-export function assistantGreeting(
-  language: "en" | "fil",
-  name: string | null,
-  hasReport: boolean,
-): string {
+export function assistantGreeting(language: "en" | "fil", name: string | null): string {
   const who = name?.trim() || null;
-
-  if (!hasReport) {
-    return localized(
-      language,
-      "Hello! I'm your Student AI assistant. Ask me about your skin or routine. I can explain, but I'm not a dermatologist and can't diagnose.",
-      "Kumusta! Ako ang AI assistant mo sa Student AI. Magtanong ka lang tungkol sa balat o routine mo. Kaya kong magpaliwanag, pero hindi ako dermatologist at hindi ako makakapag-diagnose.",
-    );
-  }
 
   return localized(
     language,
-    `How can I help you with this result${who ? `, ${who}` : ""}? You can ask me anything — I'll explain it in simple terms. I'm not a dermatologist, so I can't diagnose.`,
-    `Paano kita matutulungan sa resultang ito${who ? `, ${who}` : ""}? Magtanong ka lang ng kahit ano — ipapaliwanag ko ito sa simpleng paraan. Hindi ako dermatologist, kaya hindi ako makapagbibigay ng diyagnosis.`,
+    `Hi${who ? `, ${who}` : ""}! I'm your Student AI assistant. Ask about homework, a subject you're stuck on, an essay, or code — I'll explain it step by step.`,
+    `Kumusta${who ? `, ${who}` : ""}! Ako ang Student AI assistant mo. Magtanong ka tungkol sa homework, subject na mahirap, essay, o code — ipapaliwanag ko nang step by step.`,
   );
 }
+
+/** Mga halimbawang tanong sa bagong chat. */
+export const CHAT_SUGGESTIONS: [string, string][] = [
+  ["Explain this like I'm reviewing for a quiz", "Ipaliwanag mo na parang nagre-review ako para sa quiz"],
+  ["Help me outline an essay", "Tulungan mo akong gumawa ng outline ng essay"],
+  ["Why is my code not working?", "Bakit hindi gumagana ang code ko?"],
+];

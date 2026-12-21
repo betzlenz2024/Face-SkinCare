@@ -2,6 +2,25 @@ import { createClient } from "@/lib/supabase/server";
 import { chatHistoryCutoff, CHAT_SEARCH_DAILY_LIMIT, startOfManilaDay } from "@/lib/chat-limit";
 import { readCreditSummary } from "@/lib/credits";
 import { AssistantChat } from "./assistant-chat";
+import type { ChatQuota } from "@/components/assistant/use-assistant-chat";
+
+/** Maliit na adaptor para sa plan flags mula sa my_plan(). */
+function toPlanInfo(raw: unknown) {
+  const data = (raw ?? {}) as { flags?: Record<string, unknown>; plan_code?: string };
+  const flags = (data.flags ?? {}) as Record<string, unknown>;
+  if (!data.plan_code) return null;
+  return {
+    code: data.plan_code,
+    maxChars: Number(flags.max_chars) || 2000,
+    maxInputTokens: Number(flags.max_input_tokens) || 4096,
+    maxOutputTokens: Number(flags.max_output_tokens) || 512,
+    report: flags.report === true,
+    pdf: flags.pdf === true,
+    imageQuality: flags.image_quality === "hd" ? ("hd" as const) : ("standard" as const),
+    dailyChatLimit: typeof flags.daily_chat_limit === "number" ? flags.daily_chat_limit : null,
+    imagesPerPeriod: typeof flags.images_per_period === "number" ? flags.images_per_period : null,
+  };
+}
 
 export default async function AssistantPage({
   searchParams,
@@ -16,14 +35,7 @@ export default async function AssistantPage({
 
   let profile: { username: string | null; full_name: string | null } | null = null;
   let historyRows: { role: string; content: string }[] = [];
-  let quota: {
-    available: number;
-    planCode: string | null;
-    isTrial: boolean;
-    expiresAt: string | null;
-    searchLimit: number;
-    searchRemaining: number;
-  } | null = null;
+  let quota: ChatQuota | null = null;
 
   if (user) {
     const { data } = await supabase
@@ -41,8 +53,9 @@ export default async function AssistantPage({
       .limit(200);
     historyRows = rows ?? [];
 
-    const [summary, { count: searchesToday }] = await Promise.all([
+    const [summary, planRow, { count: searchesToday }] = await Promise.all([
       readCreditSummary(supabase),
+      supabase.rpc("my_plan"),
       supabase
         .from("search_usage")
         .select("id", { count: "exact", head: true })
@@ -58,6 +71,7 @@ export default async function AssistantPage({
         expiresAt: summary.expires_at,
         searchLimit: CHAT_SEARCH_DAILY_LIMIT,
         searchRemaining: Math.max(0, CHAT_SEARCH_DAILY_LIMIT - (searchesToday ?? 0)),
+        plan: toPlanInfo(planRow?.data),
       };
     }
   }
@@ -68,7 +82,6 @@ export default async function AssistantPage({
 
   return (
     <AssistantChat
-      reportId={null}
       initialQuestion={q?.trim() ? q.trim().slice(0, 500) : null}
       initialMessages={initialMessages}
       initialQuota={quota}

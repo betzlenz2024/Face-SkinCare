@@ -58,7 +58,7 @@ export function LoginForm({ onSwitchToSignup }: { onSwitchToSignup?: () => void 
   return (
     <div className="card-surface w-full max-w-md p-8">
       <h1 className="font-display text-2xl font-semibold">{t("Welcome back", "Welcome back")}</h1>
-      <p className="mt-1 text-sm text-muted-foreground">{t("Log in to continue your skin journey.", "Mag-log in para magpatuloy sa skin journey mo.")}</p>
+      <p className="mt-1 text-sm text-muted-foreground">{t("Log in to continue studying.", "Mag-log in para magpatuloy sa pag-aaral.")}</p>
       {reason && (
         <p className="mt-4 rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground" role="status">
           {reason === "idle"

@@ -24,7 +24,7 @@ function ensureConfigured() {
   if (!isPushConfigured()) return false;
 
   setVapidDetails(
-    process.env.VAPID_SUBJECT || "mailto:hello@skinsight.local",
+    process.env.VAPID_SUBJECT || "mailto:hello@studentai.app",
     process.env.VAPID_PUBLIC_KEY!,
     process.env.VAPID_PRIVATE_KEY!,
   );

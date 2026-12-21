@@ -1,6 +1,6 @@
 export type Language = "en" | "fil";
 
-export const LANGUAGE_COOKIE = "skinsight-language";
+export const LANGUAGE_COOKIE = "student-ai-language";
 
 export function normalizeLanguage(value: unknown): Language {
   return value === "fil" ? "fil" : "en";
