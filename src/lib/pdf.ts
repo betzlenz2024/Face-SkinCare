@@ -1,7 +1,7 @@
 import { extractText, getDocumentProxy } from "unpdf";
 import { cutAtBreak } from "@/lib/text-cut";
 
-export const MAX_PDF_BYTES = 10 * 1024 * 1024;
+export { MAX_UPLOAD_BYTES as MAX_PDF_BYTES } from "@/lib/file-kind";
 export const MAX_PDF_PAGES = 200;
 /**
  * Hangganan sa storage, hindi sa pagbasa: hinahati na ang text sa chunks, kaya

@@ -7,6 +7,7 @@ import { SseParser, type ChatEvent } from "@/lib/sse";
 import { toRequestMessages, type ChatMsg } from "@/lib/assistant-messages";
 import { sanitizeTitle } from "@/lib/conversations";
 import { compressImage } from "@/lib/compress-image";
+import { MAX_UPLOAD_BYTES } from "@/lib/file-kind";
 
 export type { ChatMsg } from "@/lib/assistant-messages";
 export { assistantGreeting } from "@/lib/assistant-messages";
@@ -255,6 +256,19 @@ export function useAssistantChat({
       try {
         // Ang litrato ng phone ay 4–8 MB; paliitin muna bago umakyat sa server.
         const upload = file.type.startsWith("image/") ? await compressImage(file, 1600, 0.85) : file;
+        // Sinusuri dito para hindi na umakyat ang file na tatanggihan din lang
+        // ng platform bago pa umabot sa atin.
+        if (upload.size > MAX_UPLOAD_BYTES) {
+          setNotice({
+            kind: "limit",
+            message: localized(
+              language,
+              "That file is larger than 4 MB. Compress it, or send a smaller part.",
+              "Lampas 4 MB ang file na iyon. I-compress, o magpadala ng mas maliit na bahagi.",
+            ),
+          });
+          return;
+        }
         const body = new FormData();
         body.append("file", upload);
         const res = await fetch("/api/chat/documents", { method: "POST", body });
