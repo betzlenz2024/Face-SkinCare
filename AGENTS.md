@@ -332,6 +332,11 @@ Not built yet: reconciliation against the GCash statement. The blueprint is
   — without it, "New chat" looks like it did nothing. If the conversation query
   errors, the sidebar says so instead of showing an empty list: a missing
   migration must not look like "no chats yet".
+- **Prices live in `plan_versions`, never in a page.** Both `/` and `/buy` read
+  `readPlanCatalog()`. `FALLBACK_PLANS` is for a failed read only, and
+  `tests/plan-catalog.test.ts` fails if it drifts from the migrations. A
+  subscription keeps the price it bought, so `/buy` shows the current plan in
+  its own card; otherwise an old amount looks like the new price was not applied.
 - **PDF text is context, not a free extra.** `chat_documents` stores extracted
   text; the chat route re-sends it on every turn of the thread and includes it
   in `reservedInput`. Over budget, `fitDocuments` cuts the text instead of

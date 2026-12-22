@@ -1,16 +1,11 @@
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { readCreditSummary } from "@/lib/credits";
 import { getLanguage } from "@/lib/language-server";
 import { localized } from "@/lib/language";
-import { GcashCheckout, type Plan, type OrderRow } from "@/components/gcash-checkout";
-
-type PlanRow = {
-  plan_code: string;
-  version: number;
-  price_php_centavos: number;
-  credits: number;
-  ttl_days: number;
-};
+import { loadEntitlement } from "@/lib/plans";
+import { catalogDrift, readPlanCatalog } from "@/lib/plan-catalog";
+import { GcashCheckout, type OrderRow, type Plan } from "@/components/gcash-checkout";
 
 export default async function BuyPage() {
   const language = await getLanguage();
@@ -19,32 +14,28 @@ export default async function BuyPage() {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const [summary, planRows, orderRows] = await Promise.all([
+  const admin = createAdminClient();
+  const [summary, catalog, entitlement, orderRows, adminCheck] = await Promise.all([
     readCreditSummary(supabase),
-    supabase
-      .from("plan_versions")
-      .select("plan_code, version, price_php_centavos, credits, ttl_days")
-      .neq("plan_code", "trial")
-      .order("version", { ascending: false }),
+    // Parehong source ng homepage — hindi na pwedeng magkaiba ang presyo.
+    readPlanCatalog(),
+    loadEntitlement(admin, user!.id),
     supabase
       .from("payment_orders")
       .select("id, amount_php_centavos, status, created_at, plan_version_id")
       .eq("user_id", user!.id)
       .order("created_at", { ascending: false })
       .limit(5),
+    supabase.rpc("is_admin"),
   ]);
 
-  const latest = new Map<string, PlanRow>();
-  for (const row of (planRows.data ?? []) as PlanRow[]) {
-    if (!latest.has(row.plan_code)) latest.set(row.plan_code, row);
-  }
-
-  const plans: Plan[] = [...latest.values()]
-    .map((row) => ({
-      code: row.plan_code,
-      priceCentavos: row.price_php_centavos,
-      credits: row.credits,
-      days: row.ttl_days,
+  const plans: Plan[] = catalog.plans
+    .filter((plan) => plan.code !== "trial")
+    .map((plan) => ({
+      code: plan.code,
+      priceCentavos: plan.priceCentavos,
+      credits: plan.credits,
+      days: plan.ttlDays,
     }))
     .sort((a, b) => a.priceCentavos - b.priceCentavos);
 
@@ -74,7 +65,20 @@ export default async function BuyPage() {
         </p>
       </div>
 
-      <GcashCheckout plans={plans} orders={orders} />
+      <GcashCheckout
+        plans={plans}
+        orders={orders}
+        current={{
+          code: entitlement.planCode,
+          credits: entitlement.creditsTotal,
+          priceCentavos: entitlement.pricePhpCentavos,
+          expiresAt: entitlement.expiresAt,
+          isTrial: entitlement.isTrial,
+        }}
+        catalogSource={catalog.source}
+        drift={catalogDrift(catalog.plans).map((plan) => plan.code)}
+        isAdmin={adminCheck.data === true}
+      />
     </div>
   );
 }

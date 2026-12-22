@@ -103,6 +103,17 @@ thread titled "Mga dating usapan" so nothing disappears.
 and the insert policy on `chat_messages` refuses a `conversation_id` that
 belongs to someone else.
 
+### Prices
+
+One source: `plan_versions` (latest version per code). The homepage and
+`/buy` both read it through `readPlanCatalog()`, so they cannot disagree.
+`FALLBACK_PLANS` in `src/lib/plan-catalog.ts` is only used when the read fails,
+and a test asserts it matches the latest migration — a price in code without a
+migration would advertise an amount that `/api/orders` never charges.
+
+A subscription keeps the price and credits of the version it bought. `/buy`
+shows that plan in its own card so the older amount does not look like a bug.
+
 ### PDF analysis
 
 Attach a PDF in the composer (`POST /api/chat/documents`, multipart). The text
