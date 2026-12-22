@@ -56,4 +56,14 @@ select v.plan_code, nv.version, v.price_php_centavos, v.credits, v.ttl_days, v.f
      }'::jsonb)
   ) as v(plan_code, price_php_centavos, credits, ttl_days, feature_flags)
   join next_versions nv on nv.plan_code = v.plan_code
+ -- Kung may version nang eksaktong ganoon, huwag nang magdagdag. Kung wala
+ -- ito, bawat run ay nagdadagdag ng version at pumapalo sa 4, 5, 6, 7...
+ where not exists (
+   select 1 from public.plan_versions existing
+    where existing.plan_code = v.plan_code
+      and existing.price_php_centavos = v.price_php_centavos
+      and existing.credits = v.credits
+      and existing.ttl_days = v.ttl_days
+      and existing.feature_flags = v.feature_flags
+ )
 on conflict (plan_code, version) do nothing;
