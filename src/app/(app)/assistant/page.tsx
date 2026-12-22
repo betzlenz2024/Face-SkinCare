@@ -53,6 +53,11 @@ export default async function AssistantPage({
       .limit(200);
     historyRows = rows ?? [];
 
+    // Hinihingi ang trial dito, bago basahin ang balanse: kung sa unang
+    // mensahe lang ito, 0 ang bubungad sa bagong account. Idempotent — kapag
+    // may grant na, already_claimed lang ang sagot.
+    await supabase.rpc("claim_trial_credits");
+
     const [summary, planRow, { count: searchesToday }] = await Promise.all([
       readCreditSummary(supabase),
       supabase.rpc("my_plan"),
