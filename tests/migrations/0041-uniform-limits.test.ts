@@ -40,12 +40,13 @@ describe("0041 — parehong allowance sa lahat ng plan, credits ang hangganan", 
     await db.close();
   });
 
-  it("buong report na ang kaya ng trial: 32,000 chars, 4,096 output, tables", async () => {
+  it("buong report na ang kaya ng trial: 32,000 chars, 8,192 output, tables", async () => {
     const trial = await latest("trial");
+    // Itinaas ng 0048 ang input at output.
     expect(trial.feature_flags).toMatchObject({
       max_chars: 32_000,
-      max_input_tokens: 32_768,
-      max_output_tokens: 4_096,
+      max_input_tokens: 65_536,
+      max_output_tokens: 8_192,
       report: true,
       reasoning: false,
     });
@@ -58,13 +59,13 @@ describe("0041 — parehong allowance sa lahat ng plan, credits ang hangganan", 
     expect(await latest("pro")).toMatchObject({ price_php_centavos: 39_900, credits: 1_200 });
   });
 
-  it("Pro lang ang may 8,192 output at reasoning", async () => {
+  it("lahat may 8,192 output; Pro lang ang may reasoning", async () => {
     expect((await latest("pro")).feature_flags).toMatchObject({
       max_output_tokens: 8_192,
       reasoning: true,
       report: true,
     });
-    expect((await latest("plus")).feature_flags.max_output_tokens).toBe(4_096);
+    expect((await latest("plus")).feature_flags.max_output_tokens).toBe(8_192);
     expect((await latest("plus")).feature_flags.reasoning).toBe(false);
   });
 
@@ -77,16 +78,16 @@ describe("0041 — parehong allowance sa lahat ng plan, credits ang hangganan", 
     expect((await latest("basic")).feature_flags.images_per_period).toBeNull();
   });
 
-  it("hindi na-touch ang v1 at v2, kaya ganoon pa rin ang binili ng subscribers", async () => {
+  it("hindi na-touch ang mga lumang version, kaya ganoon pa rin ang binili ng subscribers", async () => {
     const versions = await db.query<{ version: number; price_php_centavos: number; credits: number }>(
       `select version, price_php_centavos, credits from public.plan_versions
         where plan_code = 'pro' order by version`,
     );
-    // Walang v3 ang Pro: kapareho na ng v2 ang limits nito, kaya hindi na
-    // nagdagdag ng doble ang 0041.
-    expect(versions.rows.map((r) => r.version)).toEqual([1, 2]);
+    // Ang v3 ay mula sa 0048 (mas malaking input/output), hindi sa 0041.
+    expect(versions.rows.map((r) => r.version)).toEqual([1, 2, 3]);
     expect(versions.rows[0]).toMatchObject({ price_php_centavos: 19_900, credits: 600 });
     expect(versions.rows[1]).toMatchObject({ price_php_centavos: 39_900, credits: 1_200 });
+    expect(versions.rows[2]).toMatchObject({ price_php_centavos: 39_900, credits: 1_200 });
   });
 
   it("ang effective_plan ay bagong limits sa lumang credits", async () => {

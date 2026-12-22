@@ -34,6 +34,7 @@ const SECTIONS = [
   { file: "0045_student_ai_trial_no_daily_limit.sql", title: "0045 — Trial: walang daily cap (30 credits kahit isang araw)" },
   { file: "0046_student_ai_files_for_all_plans.sql", title: "0046 — File analysis sa lahat ng plan (kasama ang trial)" },
   { file: "0047_student_ai_document_chunks.sql", title: "0047 — Chunks ng file para mabasa ang buo" },
+  { file: "0048_student_ai_bigger_context.sql", title: "0048 — 64,000 input at 8,192 output sa lahat ng plan" },
 ];
 
 const HEADER = `-- ============================================================================
