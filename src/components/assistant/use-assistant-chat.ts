@@ -6,6 +6,7 @@ import { localized } from "@/lib/language";
 import { SseParser, type ChatEvent } from "@/lib/sse";
 import { toRequestMessages, type ChatMsg } from "@/lib/assistant-messages";
 import { sanitizeTitle } from "@/lib/conversations";
+import { compressImage } from "@/lib/compress-image";
 
 export type { ChatMsg } from "@/lib/assistant-messages";
 export { assistantGreeting } from "@/lib/assistant-messages";
@@ -245,15 +246,17 @@ export function useAssistantChat({
     abortRef.current?.abort();
   }, []);
 
-  /** Nag-a-upload ng PDF at inihahanda ito para sa susunod na tanong. */
+  /** Nag-a-upload ng file (PDF o larawan) para sa susunod na tanong. */
   const attachDocument = useCallback(
     async (file: File) => {
       setAttaching(true);
       setError(null);
       setNotice(null);
       try {
+        // Ang litrato ng phone ay 4–8 MB; paliitin muna bago umakyat sa server.
+        const upload = file.type.startsWith("image/") ? await compressImage(file, 1600, 0.85) : file;
         const body = new FormData();
-        body.append("file", file);
+        body.append("file", upload);
         const res = await fetch("/api/chat/documents", { method: "POST", body });
         const json = (await res.json().catch(() => ({}))) as {
           document?: ChatDocument;
@@ -266,7 +269,7 @@ export function useAssistantChat({
         if (!res.ok || !json.document) {
           const message =
             localized(language, json.message ?? json.error ?? "", json.message ?? json.error ?? "") ||
-            localized(language, "Could not read that PDF.", "Hindi mabasa ang PDF na iyon.");
+            localized(language, "Could not read that file.", "Hindi mabasa ang file na iyon.");
           if (json.code === "upgrade_required") setNotice({ kind: "upgrade", message });
           else setNotice({ kind: "limit", message });
           return;
@@ -278,15 +281,15 @@ export function useAssistantChat({
             kind: "limit",
             message: localized(
               language,
-              "This PDF is long, so only its first part was read.",
-              "Mahaba ang PDF na ito, kaya ang unang bahagi lang ang nabasa.",
+              "This file is long, so only its first part was read.",
+              "Mahaba ang file na ito, kaya ang unang bahagi lang ang nabasa.",
             ),
           });
         }
       } catch {
         setNotice({
           kind: "limit",
-          message: localized(language, "Could not upload that PDF.", "Hindi ma-upload ang PDF na iyon."),
+          message: localized(language, "Could not upload that file.", "Hindi ma-upload ang file na iyon."),
         });
       } finally {
         setAttaching(false);

@@ -101,7 +101,7 @@ export function AssistantChat({
   const maxChars = quota?.plan?.maxChars ?? null;
   const overLimit = maxChars !== null && input.length > maxChars;
   const canReport = quota?.plan?.report === true;
-  const canPdf = quota?.plan?.pdf === true;
+  const canAttach = quota?.plan?.pdf === true;
   /** Walang naka-save na thread: ito ang draft na "Bagong chat". */
   const isNewChat = activeId === null;
   const credits = quota ? creditsLevel(quota.available, null) : "ok";
@@ -417,12 +417,14 @@ export function AssistantChat({
                 <FileText className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
                 <span className="min-w-0 flex-1 truncate">{document.filename}</span>
                 <span className="shrink-0 text-muted-foreground">
-                  {document.pages} {localized(language, "pages", "pahina")}
+                  {document.pages > 0
+                    ? `${document.pages} ${localized(language, "pages", "pahina")}`
+                    : localized(language, "image", "larawan")}
                 </span>
                 <button
                   type="button"
                   onClick={() => void removeDocument()}
-                  aria-label={localized(language, "Remove the PDF", "Alisin ang PDF")}
+                  aria-label={localized(language, "Remove the file", "Alisin ang file")}
                   className="shrink-0 rounded p-0.5 text-muted-foreground hover:text-destructive"
                 >
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -447,7 +449,7 @@ export function AssistantChat({
             <input
               ref={fileRef}
               type="file"
-              accept="application/pdf,.pdf"
+              accept="application/pdf,.pdf,image/png,image/jpeg,image/webp,image/gif,.png,.jpg,.jpeg,.webp"
               className="hidden"
               onChange={(event) => {
                 const file = event.target.files?.[0];
@@ -537,7 +539,7 @@ export function AssistantChat({
                         fileRef.current?.click();
                         setPlusMenu(false);
                       }}
-                      disabled={!canPdf || attaching}
+                      disabled={!canAttach || attaching}
                       className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-sm hover:bg-muted disabled:opacity-50"
                     >
                       {attaching ? (
@@ -546,7 +548,7 @@ export function AssistantChat({
                         <Paperclip className="h-4 w-4" aria-hidden="true" />
                       )}
                       <span className="flex-1">
-                        {localized(language, "Attach a PDF", "Maglakip ng PDF")}
+                        {localized(language, "Attach a file", "Maglakip ng file")}
                       </span>
                     </button>
                     <button

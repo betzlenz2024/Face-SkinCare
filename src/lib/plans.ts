@@ -34,7 +34,8 @@ export const TRIAL_FLAGS: PlanFlags = {
   images_per_period: 1,
   image_quality: "standard",
   models: ["basic"],
-  pdf: false,
+  // Kalakip na file sa lahat ng plan, kasama ang trial.
+  pdf: true,
   report: true,
   reasoning: false,
 };
