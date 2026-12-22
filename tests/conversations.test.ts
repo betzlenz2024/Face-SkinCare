@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_CONVERSATION_TITLE,
   conversationTitle,
+  displayTitle,
   isUntitled,
   sanitizeTitle,
 } from "@/lib/conversations";
@@ -9,6 +10,12 @@ import {
 describe("conversationTitle", () => {
   it("ginagawang isang linya ang tanong", () => {
     expect(conversationTitle("  Ano ang   GWA\nko?  ")).toBe("Ano ang GWA ko?");
+  });
+
+  it("hindi pinalalaki ang simpleng hi", () => {
+    expect(conversationTitle("hi")).toBe("hi");
+    expect(conversationTitle("Hi!")).toBe("Hi!");
+    expect(conversationTitle("  hello  ")).toBe("hello");
   });
 
   it("hinahayaang buo ang maikling tanong", () => {
@@ -65,5 +72,21 @@ describe("sanitizeTitle", () => {
     const title = sanitizeTitle("a".repeat(200));
     expect(title).not.toBeNull();
     expect(title!.length).toBeLessThanOrEqual(61);
+  });
+});
+
+describe("displayTitle", () => {
+  it("ang unang tanong ang pamagat habang wala pang naka-save", () => {
+    expect(displayTitle(null, "hi")).toBe("hi");
+    expect(displayTitle(DEFAULT_CONVERSATION_TITLE, "hi")).toBe("hi");
+  });
+
+  it("hindi ginagalaw ang pinangalanan ng user", () => {
+    expect(displayTitle("Physics reviewer", "hi")).toBe("Physics reviewer");
+  });
+
+  it("wala pang pamagat kapag wala pang tanong", () => {
+    expect(displayTitle(null, null)).toBeNull();
+    expect(displayTitle(DEFAULT_CONVERSATION_TITLE, "   ")).toBeNull();
   });
 });

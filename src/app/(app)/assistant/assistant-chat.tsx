@@ -27,6 +27,7 @@ import { CreditsBadge } from "@/components/credits-badge";
 import { useLanguage } from "@/components/language-provider";
 import { localized } from "@/lib/language";
 import { creditsLevel, shouldShowCharCounter, shouldShowSend } from "@/lib/assistant-ui";
+import { displayTitle } from "@/lib/conversations";
 import { MessageMarkdown } from "@/components/message-markdown";
 import {
   assistantGreeting,
@@ -104,6 +105,13 @@ export function AssistantChat({
   /** Walang naka-save na thread: ito ang draft na "Bagong chat". */
   const isNewChat = activeId === null;
   const credits = quota ? creditsLevel(quota.available, null) : "ok";
+
+  // Pamagat sa itaas ng chatbox. Habang wala pang usapan sa server (o lumang
+  // usapan na hindi pa napapangalanan), ang unang tanong ang pinapakita —
+  // kaya agad lumalabas ang "hi" sa halip na "Bagong chat".
+  const storedTitle = conversations.find((conversation) => conversation.id === activeId)?.title ?? null;
+  const firstQuestion = messages.find((message) => message.role === "user")?.content ?? null;
+  const headerTitle = displayTitle(storedTitle, firstQuestion);
 
   const startNewChat = () => {
     newChat();
@@ -325,6 +333,14 @@ export function AssistantChat({
         </div>
 
         <div className="card-surface flex flex-1 flex-col overflow-hidden p-0">
+          {headerTitle && (
+            <div className="flex items-center gap-2 border-b border-border px-5 py-2.5">
+              <h1 className="truncate font-display text-sm font-semibold" title={headerTitle}>
+                {headerTitle}
+              </h1>
+            </div>
+          )}
+
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
             {messages.length === 0 && (
               <div className="flex justify-start">

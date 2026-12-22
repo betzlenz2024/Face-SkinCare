@@ -30,3 +30,15 @@ export function sanitizeTitle(raw: string): string | null {
 export function isUntitled(title: string | null | undefined): boolean {
   return !title || title === DEFAULT_CONVERSATION_TITLE;
 }
+
+/**
+ * Pamagat na nakikita sa itaas ng chatbox: ang naka-save na pamagat, o ang
+ * unang tanong kapag wala pa (bagong usapan, o lumang usapang "Bagong chat").
+ */
+export function displayTitle(
+  storedTitle: string | null | undefined,
+  firstQuestion: string | null | undefined,
+): string | null {
+  if (!isUntitled(storedTitle)) return storedTitle as string;
+  return firstQuestion?.trim() ? conversationTitle(firstQuestion) : null;
+}
