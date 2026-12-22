@@ -2,9 +2,12 @@ import { extractText, getDocumentProxy } from "unpdf";
 import { cutAtBreak } from "@/lib/text-cut";
 
 export const MAX_PDF_BYTES = 10 * 1024 * 1024;
-export const MAX_PDF_PAGES = 60;
-/** Habang 120k characters ≈ 37k tokens — lampas sa 32k ng pinakamaliit na plan. */
-export const MAX_PDF_CHARS = 120_000;
+export const MAX_PDF_PAGES = 200;
+/**
+ * Hangganan sa storage, hindi sa pagbasa: hinahati na ang text sa chunks, kaya
+ * ang bawat tanong ay ang kaugnay na pahina lang ang ipinapadala.
+ */
+export const MAX_PDF_CHARS = 2_000_000;
 /** Kulang ito, malamang scanned na larawan ang PDF at walang makuhang text. */
 export const MIN_PDF_CHARS = 40;
 
@@ -19,6 +22,8 @@ export class PdfError extends Error {
 
 export type ExtractedPdf = {
   text: string;
+  /** Text ng bawat pahina, para may tandang pahina ang bawat chunk. */
+  pageTexts: string[];
   pages: number;
   chars: number;
   truncated: boolean;
@@ -36,23 +41,26 @@ function normalize(raw: string): string {
 
 export async function extractPdf(data: Uint8Array): Promise<ExtractedPdf> {
   let pages = 0;
-  let raw = "";
+  let raw: string[] = [];
 
   try {
     const doc = await getDocumentProxy(data);
     pages = doc.numPages;
     if (pages > MAX_PDF_PAGES) throw new PdfError("too_many_pages");
-    raw = (await extractText(doc, { mergePages: true })).text;
+    raw = (await extractText(doc, { mergePages: false })).text;
   } catch (error) {
     if (error instanceof PdfError) throw error;
     throw new PdfError("invalid");
   }
 
-  const text = normalize(raw);
+  const pageTexts = raw.map((page) => normalize(page));
+  const text = normalize(pageTexts.join("\n\n"));
   if (text.length < MIN_PDF_CHARS) throw new PdfError("no_text");
 
-  const truncated = text.length > MAX_PDF_CHARS;
-  const kept = truncated ? cutAtBreak(text, MAX_PDF_CHARS) : text;
+  if (text.length > MAX_PDF_CHARS) {
+    const kept = cutAtBreak(text, MAX_PDF_CHARS);
+    return { text: kept, pageTexts: [kept], pages, chars: kept.length, truncated: true };
+  }
 
-  return { text: kept, pages, chars: kept.length, truncated };
+  return { text, pageTexts, pages, chars: text.length, truncated: false };
 }
