@@ -43,13 +43,31 @@ Limits live in `plan_versions.feature_flags` and are enforced by the server, not
 by hidden UI. `plan_versions` is append-only: new prices are new versions, so
 existing subscribers keep the terms they bought.
 
+**Credits are the real limit.** Every request reserves credits before the
+provider is called and returns the unused part, so a plan's exposure is its
+credit balance — not the length of one answer. That is why every plan gets the
+same allowance (`0041`):
+
+| Allowance | Trial · Basic · Plus | Pro |
+|---|---:|---:|
+| Message characters | 32,000 | 32,000 |
+| Input tokens | 32,768 | 32,768 |
+| Output tokens | 4,096 (~3,000 words) | 8,192 |
+| Report mode (headings, tables) | ✅ | ✅ |
+| Deep reasoning | — | ✅ |
+| HD images | — | ✅ |
+| Credits | 30 / 150 / 300 | 1,200 |
+
+What still differs is anti-abuse pacing, not capability: the trial has a daily
+request cap (10) and one image per period.
+
 | Check | Where |
 |---|---|
 | Message characters | `checkUserMessage()` on the newest user message only |
 | Total input tokens | `planChat()` — system prompt + tool schema + history + messages |
 | Output tokens | `max_tokens` on every provider call |
 | Daily chat requests (trial) | `chat_requests_today()` before reserving |
-| Report mode, PDF, HD images, reasoning | `flags.report` / `flags.pdf` / `flags.image_quality` / `flags.reasoning` |
+| Report mode, HD images, reasoning | `flags.report` / `flags.image_quality` / `flags.reasoning` |
 | Images per period (trial) | `images_used()` in `/api/images` |
 
 Historical assistant replies are never checked against the character limit —
