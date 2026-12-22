@@ -74,6 +74,11 @@ export default async function AdminOrdersPage() {
     createdAt: row.created_at,
   }));
 
+  // Nasa unahan ang handa nang i-review, nasa dulo ang wala pang proof: ang
+  // huli ay hindi pa maaaring i-approve, at madaling mapindot kapag nauna.
+  const rank: Record<string, number> = { pending_review: 0, created: 1 };
+  reviewRows.sort((a, b) => (rank[a.status] ?? 2) - (rank[b.status] ?? 2));
+
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div>
