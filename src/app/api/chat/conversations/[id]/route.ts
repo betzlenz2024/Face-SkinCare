@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { sanitizeTitle } from "@/lib/conversations";
 
 export const maxDuration = 15;
 
 const patchSchema = z.object({
-  title: z.string().trim().min(1).max(60),
+  title: z.string().max(400),
 });
 
 type Params = { params: Promise<{ id: string }> };
@@ -35,20 +36,32 @@ export async function GET(_request: Request, { params }: Params) {
   }
   if (!conversation) return NextResponse.json({ error: "not_found" }, { status: 404 });
 
-  const { data, error } = await supabase
-    .from("chat_messages")
-    .select("role, content, created_at")
-    .eq("conversation_id", id)
-    .in("role", ["user", "assistant"])
-    .order("created_at", { ascending: true })
-    .limit(200);
+  const [{ data, error }, { data: documents }] = await Promise.all([
+    supabase
+      .from("chat_messages")
+      .select("role, content, created_at")
+      .eq("conversation_id", id)
+      .in("role", ["user", "assistant"])
+      .order("created_at", { ascending: true })
+      .limit(200),
+    supabase
+      .from("chat_documents")
+      .select("id, filename, pages, chars")
+      .eq("conversation_id", id)
+      .order("created_at", { ascending: false })
+      .limit(1),
+  ]);
 
   if (error) {
     console.error("conversation messages error:", error);
     return NextResponse.json({ error: "unavailable" }, { status: 503 });
   }
 
-  return NextResponse.json({ conversation, messages: data ?? [] });
+  return NextResponse.json({
+    conversation,
+    messages: data ?? [],
+    document: documents?.[0] ?? null,
+  });
 }
 
 /** Palitan ang pamagat. */
@@ -64,7 +77,10 @@ export async function PATCH(request: Request, { params }: Params) {
 
   let title: string;
   try {
-    title = patchSchema.parse(await request.json()).title;
+    const parsed = patchSchema.parse(await request.json());
+    const cleaned = sanitizeTitle(parsed.title);
+    if (!cleaned) return NextResponse.json({ error: "invalid" }, { status: 400 });
+    title = cleaned;
   } catch {
     return NextResponse.json({ error: "invalid" }, { status: 400 });
   }

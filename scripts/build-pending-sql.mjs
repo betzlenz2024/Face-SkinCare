@@ -30,6 +30,7 @@ const SECTIONS = [
   { file: "0041_student_ai_uniform_limits.sql", title: "0041 — Student AI: parehong allowance sa lahat ng plan" },
   { file: "0042_student_ai_stale_reservations.sql", title: "0042 — Student AI: reaper para sa naiwang reservation" },
   { file: "0043_student_ai_conversations.sql", title: "0043 — Student AI: listahan ng usapan" },
+  { file: "0044_student_ai_documents.sql", title: "0044 — Student AI: PDF na kalakip" },
 ];
 
 const HEADER = `-- ============================================================================

@@ -328,6 +328,11 @@ Not built yet: reconciliation against the GCash statement. The blueprint is
   event; it deletes the empty thread again if the answer never gets saved.
   Title comes from the first question only while the title is still the default
   — a rename by the user is never overwritten.
+- **PDF text is context, not a free extra.** `chat_documents` stores extracted
+  text; the chat route re-sends it on every turn of the thread and includes it
+  in `reservedInput`. Over budget, `fitDocuments` cuts the text instead of
+  rejecting the request, and a notice tells the user. `pdf-fit.ts` is separate
+  from `pdf.ts` on purpose: the chat route must not pull pdfjs into its bundle.
 - **`/api/chat` streams.** Errors (credits, plan, limits) are still JSON with a
   status code; only a successful answer is `text/event-stream`. The client
   decides which path it is on from the content type, so adding a new rejection

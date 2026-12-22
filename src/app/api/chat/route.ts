@@ -27,6 +27,7 @@ import { braveConfigured, braveSearch } from "@/lib/brave-search";
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
 import { readCreditSummary } from "@/lib/credits";
 import { DEFAULT_CONVERSATION_TITLE, conversationTitle, isUntitled } from "@/lib/conversations";
+import { fitDocuments } from "@/lib/pdf-fit";
 
 export const maxDuration = 60;
 
@@ -60,6 +61,8 @@ const bodySchema = z.object({
   requestId: z.string().uuid().optional(),
   /** Kung wala, gumagawa ng bagong usapan ang server. */
   conversationId: z.string().uuid().optional(),
+  /** PDF na nakalakip sa tanong; hanggang dalawa kada send. */
+  documentIds: z.array(z.string().uuid()).max(2).optional(),
 });
 
 type Db = Awaited<ReturnType<typeof createClient>>;
@@ -296,11 +299,66 @@ export async function POST(request: Request) {
     canSearch,
   });
 
-  const { messages: history } = trimHistory(parsed.messages, budget.historyBudget);
-  const messages: ChatCompletionMessageParam[] = [{ role: "system", content: system }, ...history];
+  // Ang PDF ay kasama sa bawat tanong ng usapan, kaya kasama rin ito sa
+  // budget at sa reservation — hindi libre ang muling pagbasa nito.
+  const documentIds = parsed.documentIds ?? [];
+  if (documentIds.length > 0 && !flags.pdf) {
+    return NextResponse.json(
+      {
+        error: english
+          ? "PDF analysis is not part of your plan."
+          : "Ang PDF analysis ay hindi kasama sa plan mo.",
+        code: "upgrade_required",
+      },
+      { status: 403 },
+    );
+  }
+
+  const { data: documentRows } = documentIds.length
+    ? await supabase
+        .from("chat_documents")
+        .select("id, filename, pages, content")
+        .in("id", documentIds)
+    : { data: [] };
+
+  const loadedDocuments = (documentRows ?? []).map((document) => ({
+    id: document.id as string,
+    filename: document.filename as string,
+    pages: document.pages as number,
+    content: document.content as string,
+  }));
+
+  // Kapag malaki ang PDF, bahagi lang ang ipapasa — pero sinasabi natin ito
+  // sa user sa halip na magbigay ng sagot na parang buo ang nabasa.
+  const documentAllowance = Math.max(
+    0,
+    budget.historyBudget - estimateChars(lastUser.content) - 400,
+  );
+  const fitted = fitDocuments(loadedDocuments, documentAllowance);
+  const documentTokens = fitted.tokens;
+
+  const { messages: history } = trimHistory(
+    parsed.messages,
+    Math.max(0, budget.historyBudget - documentTokens),
+  );
+
+  const documentMessages: ChatCompletionMessageParam[] = fitted.documents.map((document) => ({
+    role: "user" as const,
+    content: `[Attached PDF: ${document.filename} (${document.pages} pages)]\n\n${document.content}`,
+  }));
+
+  const messages: ChatCompletionMessageParam[] = [
+    { role: "system", content: system },
+    ...documentMessages,
+    ...history,
+  ];
 
   const reservedInput =
     systemTokens +
+    documentMessages.reduce(
+      (total, message) => total + estimateChars(message.content as string) + 4,
+      0,
+    ) +
     history.reduce((total, message) => total + estimateChars(message.content) + 4, 0) +
     (canSearch ? TOOL_DEFINITION_TOKENS : 0);
 
@@ -384,6 +442,20 @@ export async function POST(request: Request) {
     }
   }
 
+  // Ikabit ang PDF sa usapan para makita pa rin ito kapag binuksan muli ang
+  // thread. Kung may sariling usapan na ang PDF, hindi ito inililipat.
+  if (conversationId && loadedDocuments.length > 0) {
+    const { error: attachError } = await supabase
+      .from("chat_documents")
+      .update({ conversation_id: conversationId })
+      .in(
+        "id",
+        loadedDocuments.map((document) => document.id),
+      )
+      .is("conversation_id", null);
+    if (attachError) console.error("document attach error:", attachError);
+  }
+
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
@@ -411,6 +483,16 @@ export async function POST(request: Request) {
       request.signal.addEventListener("abort", () => {
         aborted = true;
       });
+
+      if (fitted.truncated) {
+        send({
+          type: "notice",
+          kind: "limit",
+          message: english
+            ? "This PDF is long, so only its first part was read. Ask about a specific section for more detail."
+            : "Mahaba ang PDF na ito, kaya ang unang bahagi lang ang nabasa. Magtanong tungkol sa isang partikular na seksyon para sa mas detalyadong sagot.",
+        });
+      }
 
       let callsStarted = 0;
       let totals: TokenTotals = emptyTotals();
