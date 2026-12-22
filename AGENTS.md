@@ -322,6 +322,13 @@ Not built yet: reconciliation against the GCash statement. The blueprint is
 - **Uncertain usage is not free.** A failure after the provider was called goes
   to `mark_usage_unknown`, which keeps the hold and books the full cap; only a
   failure before the call (or a 4xx) releases the hold.
+- **`/api/chat` streams.** Errors (credits, plan, limits) are still JSON with a
+  status code; only a successful answer is `text/event-stream`. The client
+  decides which path it is on from the content type, so adding a new rejection
+  before the stream is safe — but never return JSON *after* the stream starts.
+  Settle happens after the stream ends, including when the client aborts;
+  `ReplyAccumulator` (`src/lib/chat-stream.ts`) merges tool-call deltas, and its
+  `arguments` must be concatenated, not replaced.
 - **A killed request leaks its reservation.** Vercel stops the function at 60s
   (or on client disconnect) before the `catch` runs, so `release_credits` never
   fires and the row stays `reserved`. `reserve_hold` counts those rows, and the
