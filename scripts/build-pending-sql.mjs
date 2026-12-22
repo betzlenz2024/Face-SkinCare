@@ -29,6 +29,7 @@ const SECTIONS = [
   { file: "0040_student_ai_verified_rates.sql", title: "0040 — Student AI: verified na OpenRouter rate card" },
   { file: "0041_student_ai_uniform_limits.sql", title: "0041 — Student AI: parehong allowance sa lahat ng plan" },
   { file: "0042_student_ai_stale_reservations.sql", title: "0042 — Student AI: reaper para sa naiwang reservation" },
+  { file: "0043_student_ai_conversations.sql", title: "0043 — Student AI: listahan ng usapan" },
 ];
 
 const HEADER = `-- ============================================================================

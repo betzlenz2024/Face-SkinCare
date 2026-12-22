@@ -36,6 +36,8 @@ export default async function AssistantPage({
   let profile: { username: string | null; full_name: string | null } | null = null;
   let historyRows: { role: string; content: string }[] = [];
   let quota: ChatQuota | null = null;
+  let conversations: { id: string; title: string; updated_at: string }[] = [];
+  let activeConversationId: string | null = null;
 
   if (user) {
     const { data } = await supabase
@@ -45,13 +47,27 @@ export default async function AssistantPage({
       .maybeSingle();
     profile = data;
 
-    const { data: rows } = await supabase
-      .from("chat_messages")
-      .select("role, content")
-      .gte("created_at", chatHistoryCutoff())
-      .order("created_at", { ascending: true })
-      .limit(200);
-    historyRows = rows ?? [];
+    const { data: conversationRows } = await supabase
+      .from("chat_conversations")
+      .select("id, title, updated_at")
+      .order("updated_at", { ascending: false })
+      .limit(50);
+    conversations = conversationRows ?? [];
+
+    // Galing sa landing page ang tanong: bagong usapan ito, hindi dagdag sa
+    // lumang thread.
+    if (!q?.trim()) activeConversationId = conversations[0]?.id ?? null;
+
+    if (activeConversationId) {
+      const { data: rows } = await supabase
+        .from("chat_messages")
+        .select("role, content")
+        .eq("conversation_id", activeConversationId)
+        .gte("created_at", chatHistoryCutoff())
+        .order("created_at", { ascending: true })
+        .limit(200);
+      historyRows = rows ?? [];
+    }
 
     // Hinihingi ang trial dito, bago basahin ang balanse: kung sa unang
     // mensahe lang ito, 0 ang bubungad sa bagong account. Idempotent — kapag
@@ -90,6 +106,8 @@ export default async function AssistantPage({
       initialQuestion={q?.trim() ? q.trim().slice(0, 500) : null}
       initialMessages={initialMessages}
       initialQuota={quota}
+      initialConversations={conversations}
+      initialConversationId={activeConversationId}
       userName={profile?.full_name || profile?.username || null}
     />
   );

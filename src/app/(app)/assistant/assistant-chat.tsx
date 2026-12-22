@@ -2,7 +2,18 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ArrowUpRight, Loader2, Lock, Send, Sparkles } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowUpRight,
+  Loader2,
+  Lock,
+  MessageSquare,
+  MessageSquarePlus,
+  PanelLeft,
+  Send,
+  Sparkles,
+  Trash2,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/components/language-provider";
 import { localized } from "@/lib/language";
@@ -14,27 +25,50 @@ import {
   type ChatMode,
   type ChatMsg,
   type ChatQuota,
+  type Conversation,
 } from "@/components/assistant/use-assistant-chat";
 
 export function AssistantChat({
   initialQuestion,
   initialMessages,
   initialQuota,
+  initialConversations,
+  initialConversationId,
   userName,
 }: {
   initialQuestion: string | null;
   initialMessages: ChatMsg[];
   initialQuota: ChatQuota | null;
+  initialConversations: Conversation[];
+  initialConversationId: string | null;
   userName: string | null;
 }) {
   const { language } = useLanguage();
   const [input, setInput] = useState("");
   const [mode, setMode] = useState<ChatMode>("standard");
   const endRef = useRef<HTMLDivElement>(null);
-  const { messages, send, loading, streaming, error, notice, quota, lastCharge } = useAssistantChat({
+  const {
+    messages,
+    send,
+    loading,
+    streaming,
+    error,
+    notice,
+    quota,
+    lastCharge,
+    conversations,
+    activeId,
+    switching,
+    newChat,
+    openConversation,
+    deleteConversation,
+  } = useAssistantChat({
     initialMessages,
     initialQuota,
+    initialConversations,
+    initialConversationId,
   });
+  const [showList, setShowList] = useState(false);
 
   const greeting = assistantGreeting(language, userName);
   const maxChars = quota?.plan?.maxChars ?? null;
@@ -59,12 +93,92 @@ export function AssistantChat({
   };
 
   return (
-    <div className="mx-auto flex h-[calc(100vh-8rem)] max-w-3xl flex-col">
+    <div className="mx-auto flex h-[calc(100vh-8rem)] max-w-5xl gap-4">
+      <aside
+        className={`${showList ? "flex" : "hidden"} w-full shrink-0 flex-col lg:flex lg:w-64`}
+        aria-label={localized(language, "Conversations", "Mga usapan")}
+      >
+        <Button variant="outline" className="justify-start gap-2" onClick={newChat} disabled={loading}>
+          <MessageSquarePlus className="h-4 w-4" aria-hidden="true" />
+          {localized(language, "New chat", "Bagong chat")}
+        </Button>
+
+        <nav className="card-surface mt-3 min-h-0 flex-1 overflow-y-auto p-2">
+          {conversations.length === 0 ? (
+            <p className="px-2 py-3 text-xs text-muted-foreground">
+              {localized(
+                language,
+                "No conversations yet. Ask something to start one.",
+                "Wala pang usapan. Magtanong para makapagsimula.",
+              )}
+            </p>
+          ) : (
+            <ul className="space-y-1">
+              {conversations.map((conversation) => {
+                const active = conversation.id === activeId;
+                return (
+                  <li key={conversation.id} className="group flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void openConversation(conversation.id);
+                        setShowList(false);
+                      }}
+                      disabled={loading || switching}
+                      className={`flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-2 text-left text-sm ${
+                        active ? "bg-primary/10 font-medium text-foreground" : "text-muted-foreground hover:bg-muted"
+                      }`}
+                      title={conversation.title}
+                    >
+                      <MessageSquare className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span className="truncate">{conversation.title}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (
+                          window.confirm(
+                            localized(
+                              language,
+                              "Delete this conversation and its messages?",
+                              "Burahin ang usapan na ito at ang mga mensahe?",
+                            ),
+                          )
+                        ) {
+                          void deleteConversation(conversation.id);
+                        }
+                      }}
+                      disabled={loading}
+                      aria-label={localized(language, "Delete conversation", "Burahin ang usapan")}
+                      className="shrink-0 rounded-md p-1.5 text-muted-foreground opacity-0 transition group-hover:opacity-100 hover:bg-destructive/10 hover:text-destructive focus-visible:opacity-100"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </nav>
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h1 className="font-display text-3xl font-semibold">
-            {localized(language, "AI assistant", "AI assistant")}
-          </h1>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowList((open) => !open)}
+              className="rounded-md p-1.5 text-muted-foreground hover:bg-muted lg:hidden"
+              aria-label={localized(language, "Show conversations", "Ipakita ang mga usapan")}
+              aria-expanded={showList}
+            >
+              <PanelLeft className="h-5 w-5" aria-hidden="true" />
+            </button>
+            <h1 className="font-display text-3xl font-semibold">
+              {localized(language, "AI assistant", "AI assistant")}
+            </h1>
+          </div>
           <p className="mt-1 text-sm text-muted-foreground">
             {localized(
               language,
@@ -255,6 +369,7 @@ export function AssistantChat({
             </Button>
           </form>
         </div>
+      </div>
       </div>
     </div>
   );

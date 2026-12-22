@@ -69,6 +69,9 @@ export default function SettingsPage() {
     setMessage(null);
     try {
       const { error: chatError } = await supabase.from("chat_messages").delete().eq("user_id", userId);
+      // Ang mga usapan mismo ay hiwalay na table; burahin din para wala nang
+      // bakanteng thread sa listahan.
+      await supabase.from("chat_conversations").delete().eq("user_id", userId);
       if (chatError) throw chatError;
       setMessage(localized(language, "Your chat history has been deleted.", "Nabura na ang chat history mo."));
     } catch {

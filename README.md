@@ -90,6 +90,19 @@ credits      = max(1, ceil(budgeted PHP / ₱0.10))
 - If usage cannot be determined, the request stays `unknown` and is **not**
   treated as free.
 
+### Conversations
+
+Each chat is its own thread (`chat_conversations`, `0043`). A new chat is only
+written to the database when the first answer is saved, and the first question
+becomes the title (60 characters, cut at a word boundary). Deleting a thread
+cascades to its messages. Messages from before `0043` were folded into one
+thread titled "Mga dating usapan" so nothing disappears.
+
+`GET/POST /api/chat/conversations` list and create; `GET/PATCH/DELETE
+/api/chat/conversations/:id` load, rename and delete. All of it runs under RLS,
+and the insert policy on `chat_messages` refuses a `conversation_id` that
+belongs to someone else.
+
 ### Streaming
 
 `/api/chat` answers over SSE: `{"type":"delta"}` frames carry text as the
