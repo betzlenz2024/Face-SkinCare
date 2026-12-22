@@ -260,24 +260,6 @@ export function AssistantChat({
 
   return (
     <div className="mx-auto flex h-[calc(100dvh-5rem)] max-w-5xl gap-4 lg:h-[calc(100vh-8rem)]">
-      <aside
-        className="hidden w-64 shrink-0 flex-col lg:flex"
-        aria-label={localized(language, "Conversations", "Mga usapan")}
-      >
-        <CreditsBadge />
-        <Button
-          variant="outline"
-          className="mt-1 justify-start gap-2"
-          onClick={startNewChat}
-          disabled={loading}
-        >
-          <MessageSquarePlus className="h-4 w-4" aria-hidden="true" />
-          {localized(language, "New chat", "Bagong chat")}
-        </Button>
-
-        <nav className="card-surface mt-3 min-h-0 flex-1 overflow-y-auto p-2">{conversationList}</nav>
-      </aside>
-
       {showList && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <button
