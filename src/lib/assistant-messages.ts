@@ -5,8 +5,8 @@ export interface ChatMsg {
   content: string;
 }
 
-/** Ang schema ng /api/chat ay tumatanggap ng 20 lang. */
-export const MAX_REQUEST_MESSAGES = 16;
+/** Ang schema ng /api/chat ay tumatanggap ng 40; ang Pro ang pinakanakinabang. */
+export const MAX_REQUEST_MESSAGES = 40;
 
 /** Pinakabagong messages lang ang ipapadala, at dapat user ang una. */
 export function toRequestMessages(all: ChatMsg[]): ChatMsg[] {

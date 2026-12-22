@@ -2,25 +2,29 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { getChatProvider } from "@/lib/providers";
-import { reportedUsdMicros } from "@/lib/openrouter";
+import { OPENROUTER_ROUTING, reportedUsdMicros } from "@/lib/openrouter";
 import { normalizeLanguage } from "@/lib/language";
 import { getLanguage } from "@/lib/language-server";
 import { trimHistory } from "@/lib/tokens";
 import { buildSystemPrompt } from "@/lib/chat-prompt";
+import { loadEntitlement } from "@/lib/plans";
 import {
-  CHAT_SEARCH_DAILY_LIMIT,
-  chatHistoryCutoff,
-  startOfManilaDay,
-} from "@/lib/chat-limit";
+  TOOL_DEFINITION_TOKENS,
+  addUsage,
+  billableOutput,
+  checkUserMessage,
+  emptyTotals,
+  planChat,
+  type TokenTotals,
+} from "@/lib/chat-budget";
+import { CHAT_SEARCH_DAILY_LIMIT, chatHistoryCutoff, startOfManilaDay } from "@/lib/chat-limit";
 import { braveConfigured, braveSearch } from "@/lib/brave-search";
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
 import { readCreditSummary } from "@/lib/credits";
 
 export const maxDuration = 60;
-
-/** Pinakamalaking output na binabayaran; ang sobra ay putol ng model. */
-const MAX_OUTPUT_TOKENS = 800;
 
 type ReserveResult = {
   ok: boolean;
@@ -28,11 +32,12 @@ type ReserveResult = {
   usage_id?: string;
   reserved_units?: number;
   cap_php_micros?: number;
+  required_units?: number;
 };
 
-function estimateTokens(messages: { content: string }[]): number {
-  // Apat na character kada token ang sapat na tantya para sa admission.
-  return Math.ceil(messages.reduce((total, m) => total + m.content.length, 0) / 4);
+/** Apat na character kada token ang sapat na tantya para sa admission. */
+function estimateChars(content: string): number {
+  return Math.ceil(content.length / 4);
 }
 
 const bodySchema = z.object({
@@ -40,12 +45,15 @@ const bodySchema = z.object({
     .array(
       z.object({
         role: z.enum(["user", "assistant"]),
-        content: z.string().min(1).max(4000),
+        content: z.string().min(1).max(40_000),
       }),
     )
     .min(1)
-    .max(20),
+    .max(40),
   language: z.enum(["en", "fil"]).optional(),
+  mode: z.enum(["standard", "extended"]).optional(),
+  /** Stable para sa retry: parehong id, parehong reservation. */
+  requestId: z.string().uuid().optional(),
 });
 
 type Db = Awaited<ReturnType<typeof createClient>>;
@@ -99,6 +107,12 @@ async function runWebSearch(supabase: Db, rawQuery: string): Promise<SearchOutco
   }
 }
 
+/** 4xx na sagot ng provider bago ito mag-bill; 5xx at timeout ay hindi tiyak. */
+function failedBeforeCharge(error: unknown): boolean {
+  const status = (error as { status?: unknown } | null)?.status;
+  return typeof status === "number" && status >= 400 && status < 500 && status !== 408 && status !== 429;
+}
+
 export async function POST(request: Request) {
   const savedLanguage = await getLanguage();
   const savedEnglish = savedLanguage === "en";
@@ -108,25 +122,117 @@ export async function POST(request: Request) {
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return NextResponse.json({ error: savedEnglish ? "You are not authorized to access this." : "Hindi awtorisado ang pag-access" }, { status: 401 });
+    return NextResponse.json(
+      { error: savedEnglish ? "You are not authorized to access this." : "Hindi awtorisado ang pag-access" },
+      { status: 401 },
+    );
   }
 
   let parsed;
   try {
     parsed = bodySchema.parse(await request.json());
   } catch {
-    return NextResponse.json({ error: savedEnglish ? "The request is invalid." : "Hindi wastong laman ng kahilingan" }, { status: 400 });
+    return NextResponse.json(
+      { error: savedEnglish ? "The request is invalid." : "Hindi wastong laman ng kahilingan" },
+      { status: 400 },
+    );
   }
 
   const language = normalizeLanguage(parsed.language ?? savedLanguage);
   const english = language === "en";
+  const admin = createAdminClient();
+  if (!admin) {
+    return NextResponse.json(
+      { error: english ? "The assistant is not configured right now." : "Hindi pa naka-configure ang katulong sa ngayon." },
+      { status: 503 },
+    );
+  }
 
   let provider;
   try {
     provider = getChatProvider();
   } catch (error) {
     console.error("chat model configuration error:", error);
-    return NextResponse.json({ error: english ? "The AI assistant is not configured right now." : "Hindi pa naka-configure ang katulong na AI sa ngayon." }, { status: 500 });
+    return NextResponse.json(
+      { error: english ? "The AI assistant is not configured right now." : "Hindi pa naka-configure ang katulong na AI sa ngayon." },
+      { status: 500 },
+    );
+  }
+
+  const entitlement = await loadEntitlement(admin, user.id);
+  const flags = entitlement.flags;
+
+  const { data: paused } = await admin
+    .from("platform_settings")
+    .select("value")
+    .eq("key", "ai_paused")
+    .maybeSingle();
+  if (paused?.value === true) {
+    return NextResponse.json(
+      {
+        error: english
+          ? "The assistant is paused while an admin reviews usage. Please try again later."
+          : "Naka-pause ang katulong habang nire-review ng admin ang usage. Subukan ulit mamaya.",
+        code: "ai_paused",
+      },
+      { status: 503 },
+    );
+  }
+
+  // Ang extended (report) mode ay Pro lang, at sinusuri sa server.
+  const mode = parsed.mode ?? "standard";
+  if (mode === "extended" && !flags.report) {
+    return NextResponse.json(
+      {
+        error: english
+          ? "Long-form report mode is part of Student Pro. Upgrade to use it."
+          : "Ang long-form report mode ay para sa Student Pro. Mag-upgrade para magamit.",
+        code: "upgrade_required",
+      },
+      { status: 403 },
+    );
+  }
+
+  // Ang character limit ay para sa bagong mensahe ng user lang — hindi sa
+  // lumang sagot ng assistant.
+  const lastUser = [...parsed.messages].reverse().find((message) => message.role === "user");
+  if (!lastUser) {
+    return NextResponse.json(
+      { error: english ? "The request is invalid." : "Hindi wastong laman ng kahilingan" },
+      { status: 400 },
+    );
+  }
+  const messageCheck = checkUserMessage(lastUser.content, flags.max_chars);
+  if (!messageCheck.ok) {
+    return NextResponse.json(
+      {
+        error: english
+          ? `Your message is ${messageCheck.length.toLocaleString()} characters. The limit for your plan is ${messageCheck.maxChars.toLocaleString()}.`
+          : `${messageCheck.length.toLocaleString()} characters ang mensahe mo. Ang limit para sa plan mo ay ${messageCheck.maxChars.toLocaleString()}.`,
+        code: "message_too_long",
+        maxChars: messageCheck.maxChars,
+      },
+      { status: 413 },
+    );
+  }
+
+  if (flags.daily_chat_limit !== null) {
+    const { data: usedToday, error: usedError } = await admin.rpc("chat_requests_today", {
+      p_user_id: user.id,
+    });
+    if (usedError) console.error("chat_requests_today error:", usedError);
+    if (typeof usedToday === "number" && usedToday >= flags.daily_chat_limit) {
+      return NextResponse.json(
+        {
+          error: english
+            ? `Your plan allows ${flags.daily_chat_limit} chat requests per day. Upgrade for more, or continue tomorrow.`
+            : `${flags.daily_chat_limit} chat request kada araw ang plan mo. Mag-upgrade para sa mas marami, o magpatuloy bukas.`,
+          code: "daily_limit_reached",
+          limit: flags.daily_chat_limit,
+        },
+        { status: 429 },
+      );
+    }
   }
 
   const { count: searchesUsed, error: searchQuotaError } = await supabase
@@ -137,8 +243,7 @@ export async function POST(request: Request) {
 
   if (searchQuotaError) console.error("search quota lookup error:", searchQuotaError);
 
-  // Fail closed: kung hindi mabasa ang quota (hal. hindi pa naipatakbo ang
-  // 0021), huwag hayaang mag-search.
+  // Fail closed: kung hindi mabasa ang quota, huwag hayaang mag-search.
   const searchesLeft = searchQuotaError
     ? 0
     : Math.max(0, CHAT_SEARCH_DAILY_LIMIT - (searchesUsed ?? 0));
@@ -149,7 +254,7 @@ export async function POST(request: Request) {
       ? `\n\nNote for you: the user has used all ${CHAT_SEARCH_DAILY_LIMIT} web searches for today. If they ask for something that needs a current source, tell them in their own language that they reached today's search limit, but that you can still explain from what you know. Do not promise a search.`
       : "";
 
-  const { data: rate } = await supabase
+  const { data: rate } = await admin
     .from("model_rates")
     .select("id")
     .eq("provider", provider.name)
@@ -166,16 +271,41 @@ export async function POST(request: Request) {
   }
 
   // Isang trial kada account; wala nang mangyayari pagkatapos ng una.
-  await supabase.rpc("claim_trial_credits");
+  await admin.rpc("grant_trial_for", { p_user_id: user.id });
 
-  const inputTokens = estimateTokens(parsed.messages) + 600;
+  // Sa extended mode lang pinapayagan ang mahabang report na may tables.
+  const modeNote =
+    mode === "extended"
+      ? "\n\nLong-form mode: the user asked for a full report. Use a short heading, numbered sections, bullet lists and tables where they make the answer easier to read. These override the brevity and no-table rules above. Write as much as the output limit allows, and finish cleanly at the end of a section."
+      : "";
+
+  const system = buildSystemPrompt(language) + modeNote + searchLimitNote;
+  const systemTokens = estimateChars(system);
+  const budget = planChat({
+    flags,
+    systemTokens,
+    providerContextWindow: provider.contextWindow,
+    providerInputBudget: provider.inputBudgetTokens,
+    providerMaxOutput: provider.maxOutputTokens,
+    canSearch,
+  });
+
+  const { messages: history } = trimHistory(parsed.messages, budget.historyBudget);
+  const messages: ChatCompletionMessageParam[] = [{ role: "system", content: system }, ...history];
+
+  const reservedInput =
+    systemTokens +
+    history.reduce((total, message) => total + estimateChars(message.content) + 4, 0) +
+    (canSearch ? TOOL_DEFINITION_TOKENS : 0);
+
+  const idempotencyKey = parsed.requestId ?? randomUUID();
   const reservation = (
-    await supabase.rpc("reserve_credits", {
+    await admin.rpc("reserve_credits", {
       p_user_id: user.id,
       p_rate_id: rate.id,
-      p_input_tokens: inputTokens,
-      p_max_output_tokens: MAX_OUTPUT_TOKENS,
-      p_idempotency_key: randomUUID(),
+      p_input_tokens: reservedInput,
+      p_max_output_tokens: budget.maxOutputTokens,
+      p_idempotency_key: idempotencyKey,
     })
   ).data as ReserveResult | null;
 
@@ -188,7 +318,7 @@ export async function POST(request: Request) {
             ? "You do not have enough credits for this request. Upgrade your plan to keep going."
             : "Kulang ang credits mo para sa request na ito. Mag-upgrade ng plan para makapagpatuloy.",
           code: "insufficient_credits",
-          required: reservation?.reserved_units ?? null,
+          required: reservation?.required_units ?? null,
         },
         { status: 402 },
       );
@@ -209,36 +339,38 @@ export async function POST(request: Request) {
     );
   }
 
-  try {
-    const system = buildSystemPrompt(language) + searchLimitNote;
-    // Ang Groq free tier ay 8K tokens kada minuto lang, kaya pinuputol ang
-    // history sa budget ng provider — kung hindi, 413 ang isasagot.
-    const promptTokens = Math.ceil(system.length / 4);
-    const { messages: history } = trimHistory(
-      parsed.messages,
-      Math.max(1_000, provider.inputBudgetTokens - promptTokens),
-    );
-    const messages: ChatCompletionMessageParam[] = [
-      { role: "system", content: system },
-      ...history,
-    ];
+  let callsStarted = 0;
+  let totals: TokenTotals = emptyTotals();
+  let lastRequestId: string | null = null;
 
-    let modelCalls = 0;
-    const askModel = () => {
-      modelCalls += 1;
-      return provider.client.chat.completions.create({
+  try {
+    const askModel = async (withTools: boolean) => {
+      callsStarted += 1;
+      // Walang auto-fallback sa mas mahal na modelo sa OpenRouter.
+      const body = {
         model: provider.model,
         temperature: 0.4,
         messages,
-        ...(canSearch ? { tools: [SEARCH_TOOL], tool_choice: "auto" as const } : {}),
-      });
+        max_tokens: budget.maxOutputTokens,
+        ...(withTools ? { tools: [SEARCH_TOOL], tool_choice: "auto" as const } : {}),
+        ...(provider.name === "openrouter" ? { provider: OPENROUTER_ROUTING } : {}),
+        // Deep reasoning: Pro lang, at sa extended mode lang.
+        ...(provider.name === "openrouter" && flags.reasoning && mode === "extended"
+          ? { reasoning: { enabled: true } }
+          : {}),
+      };
+      const completion = await provider.client.chat.completions.create(body);
+      totals = addUsage(totals, completion.usage as never, reservedInput);
+      lastRequestId = completion.id ?? lastRequestId;
+      return completion;
     };
 
-    let completion = await askModel();
+    let completion = await askModel(canSearch);
     let assistantMessage = completion.choices[0]?.message;
     let searchesDone = 0;
 
-    // Hanggang 2 round lang para hindi mag-loop ang tool calls.
+    // Hanggang 2 round lang para hindi mag-loop ang tool calls. Bawat round
+    // ay isang billable request, at kasama sa totals.
     for (let round = 0; round < 2; round++) {
       const calls = assistantMessage?.tool_calls ?? [];
       if (!calls.length) break;
@@ -255,94 +387,106 @@ export async function POST(request: Request) {
         }
         const outcome = await runWebSearch(supabase, query);
         if (outcome.ok) searchesDone += 1;
-        messages.push({
-          role: "tool",
-          tool_call_id: call.id,
-          content: JSON.stringify(outcome),
-        });
+        messages.push({ role: "tool", tool_call_id: call.id, content: JSON.stringify(outcome) });
       }
 
-      completion = await askModel();
+      completion = await askModel(true);
       assistantMessage = completion.choices[0]?.message;
     }
 
     // Kung tool_calls pa rin ang huling sagot, hilingin ang final answer
     // nang walang tools para may laman ang reply.
     if (!assistantMessage?.content) {
-      modelCalls += 1;
-      completion = await provider.client.chat.completions.create({
-        model: provider.model,
-        temperature: 0.4,
-        messages,
-      });
+      completion = await askModel(false);
       assistantMessage = completion.choices[0]?.message;
     }
 
-    const reply = assistantMessage?.content ??
+    const truncated = completion.choices[0]?.finish_reason === "length";
+    const reply =
+      assistantMessage?.content ??
       (english ? "Sorry, I couldn't generate a response. Please try again." : "Pasensya, hindi ako nakasagot. Subukan ulit.");
 
-    const actualInput = completion.usage?.prompt_tokens ?? inputTokens;
-    const actualOutput = completion.usage?.completion_tokens ?? 0;
+    const outputTokens = billableOutput(totals);
     // Kapag iniulat ng provider ang totoong gastos (OpenRouter), iyon ang
-    // sinisingil; kung wala, token estimate ang gamit.
-    const reportedMicros = provider.reportsCost ? reportedUsdMicros(completion.usage) : null;
+    // sinisingil. Kasama ang lahat ng model call sa request na ito.
+    const reportedMicros =
+      totals.usdMicros ?? (provider.reportsCost ? reportedUsdMicros(completion.usage) : null);
 
     const billed = (
       reportedMicros === null
-        ? await supabase.rpc("settle_credits", {
+        ? await admin.rpc("settle_credits", {
             p_usage_id: reservation.usage_id,
-            p_actual_input_tokens: actualInput,
-            p_actual_output_tokens: actualOutput,
-            p_provider_request_id: completion.id ?? null,
+            p_actual_input_tokens: totals.input,
+            p_actual_output_tokens: totals.output,
+            p_provider_request_id: lastRequestId,
+            p_reasoning_tokens: totals.reasoning,
           })
-        : await supabase.rpc("settle_credits_usd", {
+        : await admin.rpc("settle_credits_usd", {
             p_usage_id: reservation.usage_id,
             p_usd_micros: reportedMicros,
-            p_input_tokens: actualInput,
-            p_output_tokens: actualOutput,
-            p_calls: Math.max(1, modelCalls),
-            p_provider_request_id: completion.id ?? null,
+            p_input_tokens: totals.input,
+            p_output_tokens: outputTokens,
+            p_calls: Math.max(1, totals.calls),
+            p_provider_request_id: lastRequestId,
             p_source: "provider_reported",
+            p_reasoning_tokens: totals.reasoning,
           })
-    ).data as { actual_units?: number } | null;
+    ).data as { actual_units?: number; variance_units?: number } | null;
 
     const summary = await readCreditSummary(supabase);
 
-    const lastUser = [...parsed.messages].reverse().find((message) => message.role === "user");
-    if (lastUser) {
-      await supabase.from("chat_messages").insert([
-        { user_id: user.id, role: "user", content: lastUser.content },
-        { user_id: user.id, role: "assistant", content: reply },
-      ]);
+    await supabase.from("chat_messages").insert([
+      { user_id: user.id, role: "user", content: lastUser.content },
+      { user_id: user.id, role: "assistant", content: reply },
+    ]);
 
-      // 30 araw lang ang itinatago. Isinasabay sa aktibong user para hindi
-      // kailangan ng cron job.
-      const { error: pruneError } = await supabase
-        .from("chat_messages")
-        .delete()
-        .eq("user_id", user.id)
-        .lt("created_at", chatHistoryCutoff());
-      if (pruneError) console.error("chat history prune error:", pruneError);
-    }
+    // 30 araw lang ang itinatago. Isinasabay sa aktibong user para hindi
+    // kailangan ng cron job.
+    const { error: pruneError } = await supabase
+      .from("chat_messages")
+      .delete()
+      .eq("user_id", user.id)
+      .lt("created_at", chatHistoryCutoff());
+    if (pruneError) console.error("chat history prune error:", pruneError);
 
     return NextResponse.json({
       reply,
+      truncated,
+      outputLimit: budget.maxOutputTokens,
       credits: {
         reserved: reservation.reserved_units ?? null,
         charged: billed?.actual_units ?? null,
+        variance: billed?.variance_units ?? 0,
         available: summary?.available ?? null,
         plan_code: summary?.plan_code ?? null,
         is_trial: summary?.is_trial ?? false,
+      },
+      usage: {
+        input_tokens: totals.input,
+        output_tokens: totals.output,
+        reasoning_tokens: totals.reasoning,
+        calls: totals.calls,
       },
       searchLimit: CHAT_SEARCH_DAILY_LIMIT,
       searchRemaining: Math.max(0, searchesLeft - searchesDone),
     });
   } catch (error) {
     console.error("chat route error:", error);
-    await supabase.rpc("release_credits", {
-      p_usage_id: reservation.usage_id,
-      p_reason: "provider_error",
-    });
+
+    // Kung hindi pa nakarating sa provider, walang gastos: ibalik ang hold.
+    // Kung nakarating na at hindi tiyak ang usage, huwag ipagpalagay na libre.
+    if (callsStarted === 0 || failedBeforeCharge(error)) {
+      await admin.rpc("release_credits", {
+        p_usage_id: reservation.usage_id,
+        p_reason: "provider_error",
+      });
+    } else {
+      await admin.rpc("mark_usage_unknown", {
+        p_usage_id: reservation.usage_id,
+        p_reason: "provider_error_after_call",
+      });
+    }
+
     return NextResponse.json(
       { error: english ? "The assistant is unavailable right now. Please try again." : "Hindi available ang katulong sa ngayon. Pakisubukan muli." },
       { status: 500 },

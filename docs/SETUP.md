@@ -1,4 +1,4 @@
-# SkinSight AI — Setup
+# Student AI — Setup
 
 > **Status (Student AI).** This app was SkinSight AI (facial skin analysis) and
 > has been repurposed as Student AI, a study assistant for Filipino students.
