@@ -442,6 +442,18 @@ export async function POST(request: Request) {
     }
   }
 
+  // Ang unang tanong ang nagiging pamagat — agad, bago pa ang sagot. Kapag
+  // itinigil ng user ang sagot, may pangalan pa rin ang usapan. Kapag
+  // pinangalanan na ng user, hindi na ito ginagalaw.
+  if (conversationId && isUntitled(savedTitle)) {
+    savedTitle = conversationTitle(lastUser.content);
+    const { error: titleError } = await supabase
+      .from("chat_conversations")
+      .update({ title: savedTitle })
+      .eq("id", conversationId);
+    if (titleError) console.error("conversation title error:", titleError);
+  }
+
   // Ikabit ang PDF sa usapan para makita pa rin ito kapag binuksan muli ang
   // thread. Kung may sariling usapan na ang PDF, hindi ito inililipat.
   if (conversationId && loadedDocuments.length > 0) {
@@ -606,17 +618,6 @@ export async function POST(request: Request) {
         ).data as { actual_units?: number; variance_units?: number } | null;
 
         const summary = await readCreditSummary(supabase);
-
-        // Ang unang tanong ang nagiging pamagat, para may makilala ang user
-        // sa listahan. Kapag pinalitan na ng user, hindi na ito ginagalaw.
-        if (conversationId && isUntitled(savedTitle)) {
-          savedTitle = conversationTitle(lastUser.content);
-          const { error: titleError } = await supabase
-            .from("chat_conversations")
-            .update({ title: savedTitle })
-            .eq("id", conversationId);
-          if (titleError) console.error("conversation title error:", titleError);
-        }
 
         if (!aborted) {
           await supabase.from("chat_messages").insert([
