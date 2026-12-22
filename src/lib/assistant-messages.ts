@@ -20,14 +20,7 @@ export function assistantGreeting(language: "en" | "fil", name: string | null): 
 
   return localized(
     language,
-    `Hi${who ? `, ${who}` : ""}! I'm your Student AI assistant. Ask about homework, a subject you're stuck on, an essay, or code — I'll explain it step by step.`,
-    `Kumusta${who ? `, ${who}` : ""}! Ako ang Student AI assistant mo. Magtanong ka tungkol sa homework, subject na mahirap, essay, o code — ipapaliwanag ko nang step by step.`,
+    `Hi${who ? `, ${who}` : ""}! I'm your AI assistant. Ask me anything — something to explain, write, plan, or fix.`,
+    `Kumusta${who ? `, ${who}` : ""}! Ako ang AI assistant mo. Magtanong ka ng kahit ano — ipapaliwanag, isusulat, o aayusin natin.`,
   );
 }
-
-/** Mga halimbawang tanong sa bagong chat. */
-export const CHAT_SUGGESTIONS: [string, string][] = [
-  ["Explain this like I'm reviewing for a quiz", "Ipaliwanag mo na parang nagre-review ako para sa quiz"],
-  ["Help me outline an essay", "Tulungan mo akong gumawa ng outline ng essay"],
-  ["Why is my code not working?", "Bakit hindi gumagana ang code ko?"],
-];

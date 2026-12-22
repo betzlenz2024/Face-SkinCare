@@ -8,7 +8,6 @@ import { useLanguage } from "@/components/language-provider";
 import { localized } from "@/lib/language";
 import { planLabel } from "@/lib/credits";
 import { MessageMarkdown } from "@/components/message-markdown";
-import { CHAT_SUGGESTIONS } from "@/lib/assistant-messages";
 import {
   assistantGreeting,
   useAssistantChat,
@@ -64,13 +63,13 @@ export function AssistantChat({
       <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
         <div>
           <h1 className="font-display text-3xl font-semibold">
-            {localized(language, "AI study assistant", "AI study assistant")}
+            {localized(language, "AI assistant", "AI assistant")}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             {localized(
               language,
-              "Ask about any subject. Each answer uses credits from your plan.",
-              "Magtanong sa kahit anong subject. Bawat sagot ay gumagamit ng credits mula sa plan mo.",
+              "Ask anything. Each answer uses credits from your plan.",
+              "Magtanong ng kahit ano. Bawat sagot ay gumagamit ng credits mula sa plan mo.",
             )}
           </p>
         </div>
@@ -139,24 +138,6 @@ export function AssistantChat({
 
           <div ref={endRef} />
         </div>
-
-        {messages.length === 0 && !loading && (
-          <div className="flex flex-wrap gap-2 px-5 pb-3">
-            {CHAT_SUGGESTIONS.map(([en, fil]) => {
-              const label = localized(language, en, fil);
-              return (
-                <button
-                  key={en}
-                  type="button"
-                  onClick={() => send(label, mode)}
-                  className="rounded-full border border-border bg-background px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted"
-                >
-                  {label}
-                </button>
-              );
-            })}
-          </div>
-        )}
 
         {notice && (
           <div
