@@ -7,12 +7,16 @@ import {
   ArrowUpRight,
   Loader2,
   Lock,
+  FileText,
   MessageSquare,
   MessageSquarePlus,
   PanelLeft,
+  Paperclip,
+  Pencil,
   Send,
   Sparkles,
   Trash2,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/components/language-provider";
@@ -25,6 +29,7 @@ import {
   type ChatMode,
   type ChatMsg,
   type ChatQuota,
+  type ChatDocument,
   type Conversation,
 } from "@/components/assistant/use-assistant-chat";
 
@@ -34,6 +39,7 @@ export function AssistantChat({
   initialQuota,
   initialConversations,
   initialConversationId,
+  initialDocument,
   userName,
 }: {
   initialQuestion: string | null;
@@ -41,6 +47,7 @@ export function AssistantChat({
   initialQuota: ChatQuota | null;
   initialConversations: Conversation[];
   initialConversationId: string | null;
+  initialDocument: ChatDocument | null;
   userName: string | null;
 }) {
   const { language } = useLanguage();
@@ -62,13 +69,23 @@ export function AssistantChat({
     newChat,
     openConversation,
     deleteConversation,
+    renameConversation,
+    document,
+    attaching,
+    attachDocument,
+    removeDocument,
   } = useAssistantChat({
     initialMessages,
     initialQuota,
     initialConversations,
     initialConversationId,
+    initialDocument,
   });
   const [showList, setShowList] = useState(false);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameValue, setRenameValue] = useState("");
+  const fileRef = useRef<HTMLInputElement>(null);
+  const canPdf = quota?.plan?.pdf === true;
 
   const greeting = assistantGreeting(language, userName);
   const maxChars = quota?.plan?.maxChars ?? null;
@@ -131,7 +148,44 @@ export function AssistantChat({
                       title={conversation.title}
                     >
                       <MessageSquare className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      <span className="truncate">{conversation.title}</span>
+                      {renamingId === conversation.id ? (
+                        <input
+                          autoFocus
+                          value={renameValue}
+                          onChange={(event) => setRenameValue(event.target.value)}
+                          onClick={(event) => event.stopPropagation()}
+                          onKeyDown={(event) => {
+                            if (event.key === "Enter") {
+                              event.preventDefault();
+                              void renameConversation(conversation.id, renameValue);
+                              setRenamingId(null);
+                            } else if (event.key === "Escape") {
+                              event.preventDefault();
+                              setRenamingId(null);
+                            }
+                          }}
+                          onBlur={() => {
+                            void renameConversation(conversation.id, renameValue);
+                            setRenamingId(null);
+                          }}
+                          aria-label={localized(language, "Chat title", "Pamagat ng usapan")}
+                          className="min-w-0 flex-1 rounded border border-border bg-background px-1.5 py-0.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        />
+                      ) : (
+                        <span className="truncate">{conversation.title}</span>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRenamingId(conversation.id);
+                        setRenameValue(conversation.title);
+                      }}
+                      disabled={loading}
+                      aria-label={localized(language, "Rename chat", "Palitan ang pamagat")}
+                      className="shrink-0 rounded-md p-1.5 text-muted-foreground opacity-0 transition group-hover:opacity-100 hover:bg-muted focus-visible:opacity-100"
+                    >
+                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
                     <button
                       type="button"
@@ -308,6 +362,36 @@ export function AssistantChat({
             </button>
           </div>
 
+          {document && (
+            <div className="mb-2 flex items-center gap-2 rounded-lg bg-muted px-2 py-1.5 text-xs">
+              <FileText className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+              <span className="min-w-0 flex-1 truncate">{document.filename}</span>
+              <span className="shrink-0 text-muted-foreground">
+                {document.pages} {localized(language, "pages", "pahina")}
+              </span>
+              <button
+                type="button"
+                onClick={() => void removeDocument()}
+                aria-label={localized(language, "Remove the PDF", "Alisin ang PDF")}
+                className="shrink-0 rounded p-0.5 text-muted-foreground hover:text-destructive"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+
+          <input
+            ref={fileRef}
+            type="file"
+            accept="application/pdf,.pdf"
+            className="hidden"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              if (file) void attachDocument(file);
+              event.target.value = "";
+            }}
+          />
+
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -358,6 +442,29 @@ export function AssistantChat({
                 </p>
               )}
             </div>
+            <Button
+              type="button"
+              variant="outline"
+              className="shrink-0"
+              onClick={() => fileRef.current?.click()}
+              disabled={loading || attaching || !canPdf}
+              title={
+                canPdf
+                  ? localized(language, "Attach a PDF", "Maglakip ng PDF")
+                  : localized(
+                      language,
+                      "PDF analysis is not part of your plan",
+                      "Ang PDF analysis ay hindi kasama sa plan mo",
+                    )
+              }
+              aria-label={localized(language, "Attach a PDF", "Maglakip ng PDF")}
+            >
+              {attaching ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Paperclip className="h-4 w-4" aria-hidden="true" />
+              )}
+            </Button>
             <Button
               type="submit"
               className="shrink-0"

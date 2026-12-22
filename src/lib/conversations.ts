@@ -17,6 +17,15 @@ export function conversationTitle(text: string, maxLength = MAX_TITLE_LENGTH): s
   return `${trimmed}…`;
 }
 
+/** Nililinis ang pamagat na itina-type ng user; null kapag blangko. */
+export function sanitizeTitle(raw: string): string | null {
+  const flat = raw.replace(/\s+/g, " ").trim();
+  if (!flat) return null;
+  return flat.length > MAX_TITLE_LENGTH
+    ? conversationTitle(flat)
+    : flat;
+}
+
 /** True kapag hindi pa pinangalanan ng user ang usapan. */
 export function isUntitled(title: string | null | undefined): boolean {
   return !title || title === DEFAULT_CONVERSATION_TITLE;

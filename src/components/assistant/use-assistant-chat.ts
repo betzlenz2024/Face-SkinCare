@@ -5,6 +5,7 @@ import { useLanguage } from "@/components/language-provider";
 import { localized } from "@/lib/language";
 import { SseParser, type ChatEvent } from "@/lib/sse";
 import { toRequestMessages, type ChatMsg } from "@/lib/assistant-messages";
+import { sanitizeTitle } from "@/lib/conversations";
 
 export type { ChatMsg } from "@/lib/assistant-messages";
 export { assistantGreeting } from "@/lib/assistant-messages";
@@ -15,6 +16,12 @@ export interface Conversation {
   id: string;
   title: string;
   updated_at: string;
+}
+
+export interface ChatDocument {
+  id: string;
+  filename: string;
+  pages: number;
 }
 
 export interface PlanInfo {
@@ -102,11 +109,13 @@ export function useAssistantChat({
   initialQuota = null,
   initialConversations = [],
   initialConversationId = null,
+  initialDocument = null,
 }: {
   initialMessages?: ChatMsg[];
   initialQuota?: ChatQuota | null;
   initialConversations?: Conversation[];
   initialConversationId?: string | null;
+  initialDocument?: ChatDocument | null;
 }) {
   const { language } = useLanguage();
   const [messages, setMessages] = useState<ChatMsg[]>(initialMessages);
@@ -120,6 +129,9 @@ export function useAssistantChat({
   const [lastCharge, setLastCharge] = useState<number | null>(null);
 
   const [conversations, setConversations] = useState<Conversation[]>(initialConversations);
+  /** PDF na ipapadala kasama ng bawat tanong sa usapang ito. */
+  const [document, setDocument] = useState<ChatDocument | null>(initialDocument);
+  const [attaching, setAttaching] = useState(false);
   /** Null kapag bagong chat na wala pang naka-save na mensahe. */
   const [activeId, setActiveId] = useState<string | null>(initialConversationId);
   const [switching, setSwitching] = useState(false);
@@ -160,6 +172,7 @@ export function useAssistantChat({
   const newChat = useCallback(() => {
     messagesRef.current = [];
     setMessages([]);
+    setDocument(null);
     setActive(null);
     setError(null);
     setNotice(null);
@@ -185,13 +198,17 @@ export function useAssistantChat({
           );
           return;
         }
-        const json = (await res.json()) as { messages?: { role: string; content: string }[] };
+        const json = (await res.json()) as {
+          messages?: { role: string; content: string }[];
+          document?: ChatDocument | null;
+        };
         const loaded: ChatMsg[] = (json.messages ?? [])
           .filter((m) => m.role === "user" || m.role === "assistant")
           .map((m) => ({ role: m.role as "user" | "assistant", content: m.content }));
 
         messagesRef.current = loaded;
         setMessages(loaded);
+        setDocument(json.document ?? null);
         setActive(id);
       } catch {
         setError(
@@ -217,6 +234,88 @@ export function useAssistantChat({
       if (activeIdRef.current === id) newChat();
     },
     [language, newChat],
+  );
+
+  /** Nag-a-upload ng PDF at inihahanda ito para sa susunod na tanong. */
+  const attachDocument = useCallback(
+    async (file: File) => {
+      setAttaching(true);
+      setError(null);
+      setNotice(null);
+      try {
+        const body = new FormData();
+        body.append("file", file);
+        const res = await fetch("/api/chat/documents", { method: "POST", body });
+        const json = (await res.json().catch(() => ({}))) as {
+          document?: ChatDocument;
+          truncated?: boolean;
+          error?: string;
+          message?: string;
+          code?: string;
+        };
+
+        if (!res.ok || !json.document) {
+          const message =
+            localized(language, json.message ?? json.error ?? "", json.message ?? json.error ?? "") ||
+            localized(language, "Could not read that PDF.", "Hindi mabasa ang PDF na iyon.");
+          if (json.code === "upgrade_required") setNotice({ kind: "upgrade", message });
+          else setNotice({ kind: "limit", message });
+          return;
+        }
+
+        setDocument(json.document);
+        if (json.truncated) {
+          setNotice({
+            kind: "limit",
+            message: localized(
+              language,
+              "This PDF is long, so only its first part was read.",
+              "Mahaba ang PDF na ito, kaya ang unang bahagi lang ang nabasa.",
+            ),
+          });
+        }
+      } catch {
+        setNotice({
+          kind: "limit",
+          message: localized(language, "Could not upload that PDF.", "Hindi ma-upload ang PDF na iyon."),
+        });
+      } finally {
+        setAttaching(false);
+      }
+    },
+    [language],
+  );
+
+  const removeDocument = useCallback(async () => {
+    const current = document;
+    setDocument(null);
+    if (!current) return;
+    await fetch(`/api/chat/documents/${current.id}`, { method: "DELETE" }).catch(() => {});
+  }, [document]);
+
+  /** Palitan ang pamagat; agad na lumalabas sa listahan bago pa sumagot ang server. */
+  const renameConversation = useCallback(
+    async (id: string, title: string) => {
+      const cleaned = sanitizeTitle(title);
+      if (!cleaned) return;
+
+      setConversations((previous) =>
+        previous.map((conversation) =>
+          conversation.id === id ? { ...conversation, title: cleaned } : conversation,
+        ),
+      );
+
+      const res = await fetch(`/api/chat/conversations/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: cleaned }),
+      });
+      if (!res.ok) {
+        setError(localized(language, "Could not rename that chat.", "Hindi mapalitan ang pamagat."));
+        void refreshConversations();
+      }
+    },
+    [language, refreshConversations],
   );
 
   const send = useCallback(
@@ -270,6 +369,7 @@ export function useAssistantChat({
             mode,
             requestId: crypto.randomUUID(),
             ...(activeIdRef.current ? { conversationId: activeIdRef.current } : {}),
+            ...(document ? { documentIds: [document.id] } : {}),
           }),
         });
 
@@ -388,7 +488,7 @@ export function useAssistantChat({
         setStreaming(false);
       }
     },
-    [language, quota?.plan?.maxChars, refreshQuota, setActive],
+    [language, quota?.plan?.maxChars, refreshQuota, setActive, document],
   );
 
   return {
@@ -408,5 +508,10 @@ export function useAssistantChat({
     openConversation,
     deleteConversation,
     refreshConversations,
+    renameConversation,
+    document,
+    attaching,
+    attachDocument,
+    removeDocument,
   };
 }

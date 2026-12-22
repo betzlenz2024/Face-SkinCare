@@ -103,6 +103,24 @@ thread titled "Mga dating usapan" so nothing disappears.
 and the insert policy on `chat_messages` refuses a `conversation_id` that
 belongs to someone else.
 
+### PDF analysis
+
+Attach a PDF in the composer (`POST /api/chat/documents`, multipart). The text
+is extracted server-side with `unpdf` and stored in `chat_documents` — the file
+itself is not kept. Every later turn of that conversation re-sends the text, so
+follow-up questions work, and deleting the chat or the account deletes it too.
+
+| Limit | Value | Why |
+|---|---|---|
+| File size | 10 MB | Request body and memory |
+| Pages | 60 | Extraction time inside the 60s function limit |
+| Extracted text | 120,000 chars | ~37k tokens; the rest is cut at a word boundary |
+| Scanned PDFs | Rejected | No text layer; needs OCR first |
+
+A PDF that does not fit the plan's input budget is **truncated, not rejected**,
+and the user is told only part of it was read. Its tokens are part of the
+reservation, so a long attachment costs more credits — it is not free context.
+
 ### Streaming
 
 `/api/chat` answers over SSE: `{"type":"delta"}` frames carry text as the

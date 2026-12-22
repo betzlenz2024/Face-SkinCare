@@ -38,6 +38,7 @@ export default async function AssistantPage({
   let quota: ChatQuota | null = null;
   let conversations: { id: string; title: string; updated_at: string }[] = [];
   let activeConversationId: string | null = null;
+  let activeDocument: { id: string; filename: string; pages: number } | null = null;
 
   if (user) {
     const { data } = await supabase
@@ -67,6 +68,14 @@ export default async function AssistantPage({
         .order("created_at", { ascending: true })
         .limit(200);
       historyRows = rows ?? [];
+
+      const { data: documents } = await supabase
+        .from("chat_documents")
+        .select("id, filename, pages")
+        .eq("conversation_id", activeConversationId)
+        .order("created_at", { ascending: false })
+        .limit(1);
+      activeDocument = documents?.[0] ?? null;
     }
 
     // Hinihingi ang trial dito, bago basahin ang balanse: kung sa unang
@@ -108,6 +117,7 @@ export default async function AssistantPage({
       initialQuota={quota}
       initialConversations={conversations}
       initialConversationId={activeConversationId}
+      initialDocument={activeDocument}
       userName={profile?.full_name || profile?.username || null}
     />
   );

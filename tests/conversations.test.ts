@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_CONVERSATION_TITLE, conversationTitle, isUntitled } from "@/lib/conversations";
+import {
+  DEFAULT_CONVERSATION_TITLE,
+  conversationTitle,
+  isUntitled,
+  sanitizeTitle,
+} from "@/lib/conversations";
 
 describe("conversationTitle", () => {
   it("ginagawang isang linya ang tanong", () => {
@@ -44,5 +49,21 @@ describe("isUntitled", () => {
 
   it("hindi na gagalawin ang pinangalanan ng user", () => {
     expect(isUntitled("Thesis outline")).toBe(false);
+  });
+});
+
+describe("sanitizeTitle", () => {
+  it("nililinis ang pamagat na itina-type ng user", () => {
+    expect(sanitizeTitle("  Thesis   outline\n")).toBe("Thesis outline");
+  });
+
+  it("null kapag blangko — walang usapang walang pangalan", () => {
+    expect(sanitizeTitle("   ")).toBeNull();
+  });
+
+  it("pinapaikli ang sobrang haba", () => {
+    const title = sanitizeTitle("a".repeat(200));
+    expect(title).not.toBeNull();
+    expect(title!.length).toBeLessThanOrEqual(61);
   });
 });
