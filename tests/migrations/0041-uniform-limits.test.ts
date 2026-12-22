@@ -82,7 +82,9 @@ describe("0041 — parehong allowance sa lahat ng plan, credits ang hangganan", 
       `select version, price_php_centavos, credits from public.plan_versions
         where plan_code = 'pro' order by version`,
     );
-    expect(versions.rows.map((r) => r.version)).toEqual([1, 2, 3]);
+    // Walang v3 ang Pro: kapareho na ng v2 ang limits nito, kaya hindi na
+    // nagdagdag ng doble ang 0041.
+    expect(versions.rows.map((r) => r.version)).toEqual([1, 2]);
     expect(versions.rows[0]).toMatchObject({ price_php_centavos: 19_900, credits: 600 });
     expect(versions.rows[1]).toMatchObject({ price_php_centavos: 39_900, credits: 1_200 });
   });

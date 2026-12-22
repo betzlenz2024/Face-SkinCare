@@ -25,4 +25,14 @@ where pv.plan_code = 'trial'
   and pv.version = (
     select max(version) from public.plan_versions where plan_code = 'trial'
   )
+  -- Kung may version nang walang daily cap, tapos na ito. Kung wala ang
+  -- check na ito, bawat run ay nagdadagdag ng bagong version.
+  and not exists (
+    select 1 from public.plan_versions existing
+     where existing.plan_code = pv.plan_code
+       and existing.price_php_centavos = pv.price_php_centavos
+       and existing.credits = pv.credits
+       and existing.ttl_days = pv.ttl_days
+       and existing.feature_flags = pv.feature_flags - 'daily_chat_limit'
+  )
 on conflict (plan_code, version) do nothing;
