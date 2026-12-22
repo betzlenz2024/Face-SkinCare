@@ -25,9 +25,9 @@ function toPlanInfo(raw: unknown) {
 export default async function AssistantPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; c?: string; new?: string }>;
 }) {
-  const { q } = await searchParams;
+  const { q, c, new: wantsNew } = await searchParams;
   const supabase = await createClient();
   const {
     data: { user },
@@ -63,8 +63,11 @@ export default async function AssistantPage({
     }
 
     // Galing sa landing page ang tanong: bagong usapan ito, hindi dagdag sa
-    // lumang thread.
-    if (!q?.trim()) activeConversationId = conversations[0]?.id ?? null;
+    // lumang thread. `c` ang piniling usapan sa menu; `new=1` ay blangkong chat.
+    if (!q?.trim() && wantsNew !== "1") {
+      const chosen = c && conversations.some((row) => row.id === c) ? c : null;
+      activeConversationId = chosen ?? conversations[0]?.id ?? null;
+    }
 
     if (activeConversationId) {
       const { data: rows } = await supabase
@@ -119,6 +122,7 @@ export default async function AssistantPage({
 
   return (
     <AssistantChat
+      key={activeConversationId ?? "new"}
       initialQuestion={q?.trim() ? q.trim().slice(0, 500) : null}
       initialMessages={initialMessages}
       initialQuota={quota}

@@ -234,6 +234,7 @@ export function useAssistantChat({
         return;
       }
       setConversations((previous) => previous.filter((conversation) => conversation.id !== id));
+      window.dispatchEvent(new Event("conversations:changed"));
       if (activeIdRef.current === id) newChat();
     },
     [language, newChat],
@@ -457,6 +458,7 @@ export function useAssistantChat({
                     ...rest,
                   ];
                 });
+                window.dispatchEvent(new Event("conversations:changed"));
               }
             } else if (event.type === "error") {
               streamError = event.message;
