@@ -32,6 +32,7 @@ const SECTIONS = [
   { file: "0043_student_ai_conversations.sql", title: "0043 — Student AI: listahan ng usapan" },
   { file: "0044_student_ai_documents.sql", title: "0044 — Student AI: PDF na kalakip" },
   { file: "0045_student_ai_trial_no_daily_limit.sql", title: "0045 — Trial: walang daily cap (30 credits kahit isang araw)" },
+  { file: "0046_student_ai_files_for_all_plans.sql", title: "0046 — File analysis sa lahat ng plan (kasama ang trial)" },
 ];
 
 const HEADER = `-- ============================================================================

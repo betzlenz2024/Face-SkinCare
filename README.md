@@ -38,7 +38,8 @@ has been removed; historical data and payment records were preserved.
 
 Trial is 30 credits with no daily cap — they can all be spent in one day — and
 one image for the whole trial.
-Long-form report mode, PDF analysis and HD images are Pro features.
+Long-form report mode and HD images are Pro features. File analysis — a PDF or
+a screenshot — is available on every plan, including the free trial.
 
 Limits live in `plan_versions.feature_flags` and are enforced by the server, not
 by hidden UI. `plan_versions` is append-only: new prices are new versions, so
@@ -115,23 +116,34 @@ migration would advertise an amount that `/api/orders` never charges.
 A subscription keeps the price and credits of the version it bought. `/buy`
 shows that plan in its own card so the older amount does not look like a bug.
 
-### PDF analysis
+### File analysis
 
-Attach a PDF in the composer (`POST /api/chat/documents`, multipart). The text
-is extracted server-side with `unpdf` and stored in `chat_documents` — the file
-itself is not kept. Every later turn of that conversation re-sends the text, so
-follow-up questions work, and deleting the chat or the account deletes it too.
+Attach a file in the composer (`POST /api/chat/documents`, multipart): a PDF or
+an image. Text is extracted server-side and stored in `chat_documents` — the
+file itself is not kept. Every later turn of that conversation re-sends the
+text, so follow-up questions work, and deleting the chat or the account deletes
+it too.
+
+| Input | How the text is read |
+|---|---|
+| PDF | `unpdf`, text layer only |
+| PNG / JPG / WEBP / GIF | A vision model over OpenRouter (`OPENROUTER_VISION_MODEL`, default `google/gemini-2.5-flash`) |
+| Anything else | Rejected before extraction |
 
 | Limit | Value | Why |
 |---|---|---|
 | File size | 10 MB | Request body and memory |
 | Pages | 60 | Extraction time inside the 60s function limit |
 | Extracted text | 120,000 chars | ~37k tokens; the rest is cut at a word boundary |
-| Scanned PDFs | Rejected | No text layer; needs OCR first |
+| Scanned PDFs | Rejected | No text layer — send a screenshot instead |
+| Images with no text | Rejected | Nothing to send to the model |
 
-A PDF that does not fit the plan's input budget is **truncated, not rejected**,
+A file that does not fit the plan's input budget is **truncated, not rejected**,
 and the user is told only part of it was read. Its tokens are part of the
 reservation, so a long attachment costs more credits — it is not free context.
+
+Image reading needs `OPENROUTER_API_KEY`. Without it the endpoint answers
+`image_unavailable` and the UI tells the student to send the text or a PDF.
 
 ### Streaming
 
@@ -228,8 +240,9 @@ npm run build
 
 ## Known limitations
 
-- **PDF analysis is not built.** The `pdf` flag is exposed and Plus+ owns it, but
-  there is no upload or extraction endpoint yet.
+- **Image reading depends on one model.** Screenshots go through a single vision
+  model over OpenRouter. Accuracy on handwritten notes and heavy Taglish is not
+  verified; typed screenshots are the case it is tuned for.
 - **One text model.** Plan flags describe `basic` / `advanced` / `reasoning`
   tiers, but the deployment serves a single allowlisted model. Deep reasoning is
   requested only for Pro in long-form mode.

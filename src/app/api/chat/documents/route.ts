@@ -3,12 +3,14 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { loadEntitlement } from "@/lib/plans";
 import { MAX_PDF_BYTES, PdfError, extractPdf } from "@/lib/pdf";
+import { MAX_IMAGE_BYTES, ImageTextError, extractImageText } from "@/lib/ocr";
+import { imageMime, sniffFile } from "@/lib/file-kind";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-const FAILURE_COPY: Record<PdfError["reason"], { en: string; fil: string }> = {
-  invalid: {
+const COPY = {
+  invalid_pdf: {
     en: "That file could not be read as a PDF. Try exporting it again.",
     fil: "Hindi mabasa ang file na iyon bilang PDF. I-export muli at subukan.",
   },
@@ -17,10 +19,33 @@ const FAILURE_COPY: Record<PdfError["reason"], { en: string; fil: string }> = {
     fil: "Sobra sa haba ang PDF na iyon. Hanggang 60 pahina lang kada send.",
   },
   no_text: {
-    en: "No text was found in that PDF. Scanned pages need OCR first.",
-    fil: "Walang text na nakita sa PDF na iyon. Kailangan muna ng OCR ang scanned na pahina.",
+    en: "No text was found in that PDF. Scanned pages need OCR first — or send a screenshot instead.",
+    fil: "Walang text na nakita sa PDF na iyon. Kailangan ng OCR ang scanned na pahina — o magpadala ng screenshot.",
   },
-};
+  invalid_file: {
+    en: "Send a PDF or an image (PNG, JPG, WEBP).",
+    fil: "Magpadala ng PDF o larawan (PNG, JPG, WEBP).",
+  },
+  too_large: {
+    en: "That file is larger than 10 MB.",
+    fil: "Lampas 10 MB ang file na iyon.",
+  },
+  image_unreadable: {
+    en: "No readable text was found in that image. Try a clearer screenshot.",
+    fil: "Walang mababasang text sa larawan na iyon. Subukan ang mas malinaw na screenshot.",
+  },
+  image_unavailable: {
+    en: "Image reading is unavailable right now. Send the text, or upload a PDF.",
+    fil: "Hindi magamit ang pagbasa ng larawan sa ngayon. Ipadala ang text, o mag-upload ng PDF.",
+  },
+} as const;
+
+type CopyKey = keyof typeof COPY;
+
+function fail(key: CopyKey, status: number) {
+  const copy = COPY[key];
+  return NextResponse.json({ error: copy.en, message: copy.fil, code: key }, { status });
+}
 
 export async function POST(request: Request) {
   const supabase = await createClient();
@@ -34,8 +59,8 @@ export async function POST(request: Request) {
   if (!entitlement.flags.pdf) {
     return NextResponse.json(
       {
-        error: "PDF analysis is not part of your plan.",
-        message: "Ang PDF analysis ay hindi kasama sa plan mo.",
+        error: "File analysis is not part of your plan.",
+        message: "Ang pagsusuri ng file ay hindi kasama sa plan mo.",
         code: "upgrade_required",
       },
       { status: 403 },
@@ -54,43 +79,35 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "missing file" }, { status: 400 });
   }
 
-  if (file.size > MAX_PDF_BYTES) {
-    return NextResponse.json(
-      {
-        error: "That PDF is larger than 10 MB.",
-        message: "Lampas 10 MB ang PDF na iyon.",
-        code: "too_large",
-      },
-      { status: 413 },
-    );
-  }
+  const limit = Math.max(MAX_PDF_BYTES, MAX_IMAGE_BYTES);
+  if (file.size > limit) return fail("too_large", 413);
 
   const bytes = new Uint8Array(await file.arrayBuffer());
-  const isPdf =
-    bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46; // %PDF
-  if (!isPdf) {
-    return NextResponse.json(
-      { error: FAILURE_COPY.invalid.en, message: FAILURE_COPY.invalid.fil, code: "invalid_pdf" },
-      { status: 400 },
-    );
-  }
+  const kind = sniffFile(bytes);
+  if (!kind) return fail("invalid_file", 400);
 
-  let extracted;
+  let extracted: { text: string; chars: number; truncated: boolean; pages: number };
   try {
-    extracted = await extractPdf(bytes);
+    if (kind === "pdf") {
+      const pdf = await extractPdf(bytes);
+      extracted = { ...pdf };
+    } else {
+      const image = await extractImageText(bytes, imageMime(bytes, file.type));
+      extracted = { text: image.text, chars: image.text.length, truncated: image.truncated, pages: 0 };
+    }
   } catch (error) {
     if (error instanceof PdfError) {
-      const copy = FAILURE_COPY[error.reason];
-      return NextResponse.json(
-        { error: copy.en, message: copy.fil, code: error.reason },
-        { status: 400 },
-      );
+      return fail(error.reason === "invalid" ? "invalid_pdf" : error.reason, 400);
     }
-    console.error("pdf extraction error:", error);
+    if (error instanceof ImageTextError) {
+      return fail(error.reason === "unreadable" ? "image_unreadable" : "image_unavailable", 400);
+    }
+    console.error("document extraction error:", error);
     return NextResponse.json({ error: "unavailable" }, { status: 503 });
   }
 
-  const filename = file.name.replace(/[^\w.\-() ]+/g, "_").slice(0, 200) || "document.pdf";
+  const fallbackName = kind === "pdf" ? "document.pdf" : "larawan.png";
+  const filename = file.name.replace(/[^\w.\-() ]+/g, "_").slice(0, 200) || fallbackName;
 
   const { data, error } = await supabase
     .from("chat_documents")
@@ -109,8 +126,5 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "unavailable" }, { status: 503 });
   }
 
-  return NextResponse.json(
-    { document: data, truncated: extracted.truncated },
-    { status: 201 },
-  );
+  return NextResponse.json({ document: data, truncated: extracted.truncated, kind }, { status: 201 });
 }
