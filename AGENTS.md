@@ -327,7 +327,11 @@ Not built yet: reconciliation against the GCash statement. The blueprint is
   conversation when the client sends none and returns its id in the `done`
   event; it deletes the empty thread again if the answer never gets saved.
   Title comes from the first question only while the title is still the default
-  — a rename by the user is never overwritten.
+  — a rename by the user is never overwritten. A new chat has no row until the
+  first answer is saved, so the sidebar shows a draft row (`activeId === null`)
+  — without it, "New chat" looks like it did nothing. If the conversation query
+  errors, the sidebar says so instead of showing an empty list: a missing
+  migration must not look like "no chats yet".
 - **PDF text is context, not a free extra.** `chat_documents` stores extracted
   text; the chat route re-sends it on every turn of the thread and includes it
   in `reservedInput`. Over budget, `fitDocuments` cuts the text instead of

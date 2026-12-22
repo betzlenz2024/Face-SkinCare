@@ -39,6 +39,7 @@ export default async function AssistantPage({
   let conversations: { id: string; title: string; updated_at: string }[] = [];
   let activeConversationId: string | null = null;
   let activeDocument: { id: string; filename: string; pages: number } | null = null;
+  let conversationsUnavailable = false;
 
   if (user) {
     const { data } = await supabase
@@ -48,12 +49,18 @@ export default async function AssistantPage({
       .maybeSingle();
     profile = data;
 
-    const { data: conversationRows } = await supabase
+    const { data: conversationRows, error: conversationsError } = await supabase
       .from("chat_conversations")
       .select("id, title, updated_at")
       .order("updated_at", { ascending: false })
       .limit(50);
     conversations = conversationRows ?? [];
+    // Halimbawa: hindi pa naka-run ang 0043. Huwag itong itago — kung hindi,
+    // mukhang "walang usapan" ang lahat at walang palatandaan kung bakit.
+    if (conversationsError) {
+      conversationsUnavailable = true;
+      console.error("conversation list error:", conversationsError);
+    }
 
     // Galing sa landing page ang tanong: bagong usapan ito, hindi dagdag sa
     // lumang thread.
@@ -118,6 +125,7 @@ export default async function AssistantPage({
       initialConversations={conversations}
       initialConversationId={activeConversationId}
       initialDocument={activeDocument}
+      conversationsUnavailable={conversationsUnavailable}
       userName={profile?.full_name || profile?.username || null}
     />
   );

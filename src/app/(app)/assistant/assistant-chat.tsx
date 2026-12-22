@@ -40,6 +40,7 @@ export function AssistantChat({
   initialConversations,
   initialConversationId,
   initialDocument,
+  conversationsUnavailable,
   userName,
 }: {
   initialQuestion: string | null;
@@ -48,6 +49,8 @@ export function AssistantChat({
   initialConversations: Conversation[];
   initialConversationId: string | null;
   initialDocument: ChatDocument | null;
+  /** True kapag hindi mabasa ang listahan — malamang hindi pa naka-run ang 0043. */
+  conversationsUnavailable: boolean;
   userName: string | null;
 }) {
   const { language } = useLanguage();
@@ -85,7 +88,18 @@ export function AssistantChat({
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const canPdf = quota?.plan?.pdf === true;
+  /** Walang naka-save na thread: ito ang draft na "Bagong chat". */
+  const isNewChat = activeId === null;
+
+  const startNewChat = () => {
+    newChat();
+    setInput("");
+    setShowList(false);
+    // Agad na nakatuon ang cursor, para malinaw na may bagong usapan.
+    requestAnimationFrame(() => inputRef.current?.focus());
+  };
 
   const greeting = assistantGreeting(language, userName);
   const maxChars = quota?.plan?.maxChars ?? null;
@@ -115,20 +129,48 @@ export function AssistantChat({
         className={`${showList ? "flex" : "hidden"} w-full shrink-0 flex-col lg:flex lg:w-64`}
         aria-label={localized(language, "Conversations", "Mga usapan")}
       >
-        <Button variant="outline" className="justify-start gap-2" onClick={newChat} disabled={loading}>
+        <Button
+          variant="outline"
+          className="justify-start gap-2"
+          onClick={startNewChat}
+          disabled={loading}
+        >
           <MessageSquarePlus className="h-4 w-4" aria-hidden="true" />
           {localized(language, "New chat", "Bagong chat")}
         </Button>
 
         <nav className="card-surface mt-3 min-h-0 flex-1 overflow-y-auto p-2">
-          {conversations.length === 0 ? (
-            <p className="px-2 py-3 text-xs text-muted-foreground">
+          {conversationsUnavailable && (
+            <p className="mb-2 rounded-lg bg-amber-500/10 px-2 py-2 text-xs text-amber-700 dark:text-amber-400">
               {localized(
                 language,
-                "No conversations yet. Ask something to start one.",
-                "Wala pang usapan. Magtanong para makapagsimula.",
+                "Could not load your chats. If this is a new deployment, run the 0043 migration.",
+                "Hindi ma-load ang mga usapan. Kung bagong deploy ito, patakbuhin ang 0043 migration.",
               )}
             </p>
+          )}
+
+          {/* Ang draft ay hindi pa naka-save sa DB — pero dapat may makita ang
+              user na bagong usapan pagkatapos pindutin ang "Bagong chat". */}
+          {isNewChat && (
+            <div className="mb-1 flex items-center gap-2 rounded-lg bg-primary/10 px-2 py-2 text-sm font-medium">
+              <MessageSquarePlus className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+              <span className="truncate">
+                {localized(language, "New chat", "Bagong chat")}
+              </span>
+            </div>
+          )}
+
+          {conversations.length === 0 ? (
+            !isNewChat && (
+              <p className="px-2 py-3 text-xs text-muted-foreground">
+                {localized(
+                  language,
+                  "No conversations yet. Ask something to start one.",
+                  "Wala pang usapan. Magtanong para makapagsimula.",
+                )}
+              </p>
+            )
           ) : (
             <ul className="space-y-1">
               {conversations.map((conversation) => {
@@ -307,6 +349,16 @@ export function AssistantChat({
             </div>
           )}
 
+          {messages.length === 0 && (
+            <p className="px-1 text-xs text-muted-foreground">
+              {localized(
+                language,
+                "New conversation. Ask anything, or attach a PDF.",
+                "Bagong usapan. Magtanong ng kahit ano, o maglakip ng PDF.",
+              )}
+            </p>
+          )}
+
           <div ref={endRef} />
         </div>
 
@@ -401,6 +453,7 @@ export function AssistantChat({
           >
             <div className="flex-1">
               <textarea
+                ref={inputRef}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => {
