@@ -128,6 +128,7 @@ export function useAssistantChat({
   /** Credits na aktwal na nabawas sa huling sagot. */
   const [lastCharge, setLastCharge] = useState<number | null>(null);
 
+  const abortRef = useRef<AbortController | null>(null);
   const [conversations, setConversations] = useState<Conversation[]>(initialConversations);
   /** PDF na ipapadala kasama ng bawat tanong sa usapang ito. */
   const [document, setDocument] = useState<ChatDocument | null>(initialDocument);
@@ -152,6 +153,8 @@ export function useAssistantChat({
       const json = await res.json();
       const nextQuota = parseQuota(json);
       if (nextQuota) setQuota(nextQuota);
+      // Ang badge sa menu ay nakikinig dito — isang pinagmulan ng bilang.
+      window.dispatchEvent(new Event("credits:changed"));
     } catch {
       // Counter lang ito — hindi dapat humarang sa pag-chat.
     }
@@ -235,6 +238,11 @@ export function useAssistantChat({
     },
     [language, newChat],
   );
+
+  /** Hinihinto ang kasalukuyang sagot; hindi ito itinuturing na error. */
+  const stop = useCallback(() => {
+    abortRef.current?.abort();
+  }, []);
 
   /** Nag-a-upload ng PDF at inihahanda ito para sa susunod na tanong. */
   const attachDocument = useCallback(
@@ -359,10 +367,14 @@ export function useAssistantChat({
         setMessages(list);
       };
 
+      const controller = new AbortController();
+      abortRef.current = controller;
+
       try {
         const res = await fetch("/api/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
           body: JSON.stringify({
             messages: toRequestMessages(next),
             language,
@@ -478,14 +490,30 @@ export function useAssistantChat({
         const last = messagesRef.current[messagesRef.current.length - 1];
         // Kung may na-generate na, itago iyon; kung bakante pa lang, bawiin.
         if (last?.role === "assistant" && !last.content) dropUnanswered(true);
-        setError(
-          (e as Error).message ||
-            localized(language, "Something went wrong. Please try again.", "May problema. Subukan ulit."),
-        );
+
+        if (controller.signal.aborted) {
+          // Hinarang ng user. Ang nagenerate lang ang sisingilin, kaya sinasabi
+          // natin ito sa halip na itago na parang walang nangyari.
+          setNotice({
+            kind: "limit",
+            message: localized(
+              language,
+              "Answer stopped. Only the part that was already generated is charged.",
+              "Hininto mo ang sagot. Ang bahaging nagenerate na lang ang sisingilin.",
+            ),
+          });
+        } else {
+          setError(
+            (e as Error).message ||
+              localized(language, "Something went wrong. Please try again.", "May problema. Subukan ulit."),
+          );
+        }
       } finally {
+        abortRef.current = null;
         loadingRef.current = false;
         setLoading(false);
         setStreaming(false);
+        void refreshQuota();
       }
     },
     [language, quota?.plan?.maxChars, refreshQuota, setActive, document],
@@ -494,6 +522,7 @@ export function useAssistantChat({
   return {
     messages,
     send,
+    stop,
     loading,
     streaming,
     error,
