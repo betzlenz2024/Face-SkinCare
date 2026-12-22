@@ -298,6 +298,11 @@ export async function POST(request: Request) {
     history.reduce((total, message) => total + estimateChars(message.content) + 4, 0) +
     (canSearch ? TOOL_DEFINITION_TOKENS : 0);
 
+  // Kung may naiwang reservation mula sa pinatay na request (timeout,
+  // disconnect, deploy), ibalik ito bago magbilang ng in-flight. Kung wala
+  // nito, permanenteng naka-block ang account.
+  await admin.rpc("reap_stale_reservations", { p_user_id: user.id });
+
   const idempotencyKey = parsed.requestId ?? randomUUID();
   const reservation = (
     await admin.rpc("reserve_credits", {
@@ -326,7 +331,9 @@ export async function POST(request: Request) {
     if (reason === "too_many_in_flight") {
       return NextResponse.json(
         {
-          error: english ? "Wait for your other answer to finish first." : "Hintayin munang matapos ang isa pang sagot.",
+          error: english
+            ? "An earlier answer is still marked as running. If it is not, it clears automatically within 10 minutes — then try again."
+            : "May naunang sagot na naka-mark pa ring tumatakbo. Kung wala na, kusang mabubura ito sa loob ng 10 minuto — tapos subukan ulit.",
           code: "too_many_in_flight",
         },
         { status: 429 },

@@ -28,6 +28,7 @@ const SECTIONS = [
   { file: "0039_student_ai_token_usage.sql", title: "0039 — Student AI: token usage sa ledger + ai_usage_summary()" },
   { file: "0040_student_ai_verified_rates.sql", title: "0040 — Student AI: verified na OpenRouter rate card" },
   { file: "0041_student_ai_uniform_limits.sql", title: "0041 — Student AI: parehong allowance sa lahat ng plan" },
+  { file: "0042_student_ai_stale_reservations.sql", title: "0042 — Student AI: reaper para sa naiwang reservation" },
 ];
 
 const HEADER = `-- ============================================================================

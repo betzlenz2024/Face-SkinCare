@@ -322,6 +322,13 @@ Not built yet: reconciliation against the GCash statement. The blueprint is
 - **Uncertain usage is not free.** A failure after the provider was called goes
   to `mark_usage_unknown`, which keeps the hold and books the full cap; only a
   failure before the call (or a 4xx) releases the hold.
+- **A killed request leaks its reservation.** Vercel stops the function at 60s
+  (or on client disconnect) before the `catch` runs, so `release_credits` never
+  fires and the row stays `reserved`. `reserve_hold` counts those rows, and the
+  limit is 1, so the account is blocked with `too_many_in_flight` until
+  `reap_stale_reservations()` (0042) releases anything older than 10 minutes.
+  Both routes call it before reserving. If you add a third route that reserves
+  credits, call it there too — otherwise a single timeout locks the user out.
 - `0040` holds the verified OpenRouter rate card ($0.098/Mtok in, $0.294/Mtok
   out). Holds are sized from it; settlement still uses `usage.cost`.
 - **Credits bound the spend, not the output cap.** `0041` gives every plan
