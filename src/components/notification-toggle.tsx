@@ -69,7 +69,7 @@ export function NotificationToggle() {
       if (permission !== "granted") {
         setStatus(permission === "denied" ? "denied" : "off");
         if (permission === "default") {
-          setError(localized(language, "Your browser did not allow notifications. Allow them for this site to get reminders.", "Hindi pinayagan ng browser ang notification. Payagan ito sa site na ito para makatanggap ng reminder."));
+          setError(localized(language, "Your browser did not allow notifications. Allow them for this site to get notifications.", "Hindi pinayagan ng browser ang notification. Payagan ito sa site na ito para makatanggap ng notification."));
         }
         return;
       }
@@ -86,7 +86,7 @@ export function NotificationToggle() {
       setStatus("on");
     } catch {
       setStatus("off");
-      setError(localized(language, "Could not turn on reminders. Please try again.", "Hindi na-on ang reminders. Subukan ulit."));
+      setError(localized(language, "Could not turn on notifications. Please try again.", "Hindi na-on ang notifications. Subukan ulit."));
     }
   }
 
@@ -107,18 +107,18 @@ export function NotificationToggle() {
       setStatus("off");
     } catch {
       setStatus("on");
-      setError(localized(language, "Could not turn off reminders. Please try again.", "Hindi na-off ang reminders. Subukan ulit."));
+      setError(localized(language, "Could not turn off notifications. Please try again.", "Hindi na-off ang notifications. Subukan ulit."));
     }
   }
 
   if (status === "loading") {
-    return <p className="text-sm text-muted-foreground">{localized(language, "Checking reminder settings…", "Sinusuri ang reminders…")}</p>;
+    return <p className="text-sm text-muted-foreground">{localized(language, "Checking notification settings…", "Sinusuri ang notifications…")}</p>;
   }
 
   if (status === "unsupported") {
     return (
       <p className="text-sm text-muted-foreground">
-        {localized(language, "Reminders are not available in this browser. Install the app first for the best experience.", "Walang reminder support ang browser na ito. I-install muna ang app para sa best experience.")}
+        {localized(language, "Notifications are not available in this browser. Install the app first for the best experience.", "Walang notification support ang browser na ito. I-install muna ang app para sa best experience.")}
       </p>
     );
   }
@@ -126,7 +126,7 @@ export function NotificationToggle() {
   if (status === "denied") {
     return (
       <p className="text-sm text-muted-foreground">
-        {localized(language, "Notifications are blocked for this site. Allow them in your browser settings to get reminders.", "Naka-block ang notifications sa site na ito. Payagan sa browser settings para makatanggap ng reminder.")}
+        {localized(language, "Notifications are blocked for this site. Allow them in your browser settings to get notifications.", "Naka-block ang notifications sa site na ito. Payagan sa browser settings para makatanggap ng notification.")}
       </p>
     );
   }
@@ -137,12 +137,12 @@ export function NotificationToggle() {
         <Button variant={status === "on" ? "secondary" : "primary"} onClick={status === "on" ? disable : enable} disabled={status === "saving"}>
           {status === "saving" ? <Loader2 className="h-4 w-4 animate-spin" /> : status === "on" ? <BellOff className="h-4 w-4" /> : <Bell className="h-4 w-4" />}
           {status === "on"
-            ? localized(language, "Turn off reminders", "I-off ang reminders")
-            : localized(language, "Turn on reminders", "I-on ang reminders")}
+            ? localized(language, "Turn off notifications", "I-off ang notifications")
+            : localized(language, "Turn on notifications", "I-on ang notifications")}
         </Button>
         <span className="text-sm text-muted-foreground">
           {status === "on"
-            ? localized(language, "On — around 7:00 AM and 7:00 PM", "Naka-on — mga 7:00 AM at 7:00 PM")
+            ? localized(language, "On", "Naka-on")
             : localized(language, "Off", "Naka-off")}
         </span>
       </div>

@@ -44,18 +44,17 @@
 6. Paste and run [`supabase/migrations/0004_routine_logs.sql`](../supabase/migrations/0004_routine_logs.sql).
    It creates the daily routine check-in table behind the streak and adherence views.
 7. Paste and run [`supabase/migrations/0005_push_subscriptions.sql`](../supabase/migrations/0005_push_subscriptions.sql).
-   It stores browser push subscriptions for routine reminders.
+   It stores browser push subscriptions for payment notifications.
 8. Paste and run [`supabase/migrations/0006_push_reminder_dedupe.sql`](../supabase/migrations/0006_push_reminder_dedupe.sql).
-   It adds the send marker that keeps the cron from notifying the same person
-   twice when Vercel retries a slow run. Without it the cron still works, but a
-   retry can deliver duplicate reminders.
+   This is legacy: it added a send marker for the reminder cron that the pivot
+   removed. Running it is harmless and keeps the migration order intact.
 9. Paste and run [`supabase/migrations/0007_service_role_grants.sql`](../supabase/migrations/0007_service_role_grants.sql).
    `service_role` bypasses RLS but not table privileges. Every other migration
-   grants only to `authenticated`, so without this the reminder cron fails with
-   `permission denied for table push_subscriptions`.
+   grants only to `authenticated`, so without this the server-side push senders
+   fail with `permission denied for table push_subscriptions`.
 
-   The cron needs the **`service_role`** key in `SUPABASE_SERVICE_ROLE_KEY`, not
-   the anon key. To check which one is set, paste the value into a terminal:
+   The push senders need the **`service_role`** key in `SUPABASE_SERVICE_ROLE_KEY`,
+   not the anon key. To check which one is set, paste the value into a terminal:
 
    ```bash
    node -e "console.log(JSON.parse(Buffer.from(process.argv[1].split('.')[1],'base64url')).role)" '<key>'
@@ -293,7 +292,7 @@ After configuring environment variables, redeploy so the server routes can read
 them. The G$ payment is sent directly from the user's wallet; CELO is needed to
 pay network gas. GCash remains available as the existing proof-upload flow.
 
-Optional, only for routine reminders — see section 9:
+Optional, only for push notifications — see section 9:
 
 ```
 NEXT_PUBLIC_VAPID_PUBLIC_KEY=...
@@ -345,20 +344,21 @@ the serverless function (e.g., a queue-based pipeline). Not required for the MVP
 - [ ] A new signup starts with 0 scan credits, sees a persistent welcome-credit
       claim on the dashboard, and receives 2 credits only after pressing the claim button.
 
-## 9. Routine reminders (push notifications)
+## 9. Push notifications (optional)
 
-This is optional. If the variables below are missing, the feature stays off
-silently and Settings shows no reminder controls.
+Used for payment updates: the buyer gets a notification when an admin approves
+or declines a GCash order, and the admin gets one when a new order is waiting
+for review. Nothing else sends push. If the variables below are missing, the
+feature stays off silently and Settings shows no notification controls.
 
 1. Generate a VAPID key pair. The easiest way is the script in this repo:
 
    ```bash
-   bash scripts/setup-push-reminders.sh
+   bash scripts/setup-push.sh
    ```
 
-   It writes `.env.vapid` (gitignored, mode 600) with all five values below.
-   Add `--vercel` to push them to the Vercel production environment, and
-   `--test https://your-app.vercel.app` to call the reminder route once.
+   It writes `.env.vapid` (gitignored, mode 600) with all four values below.
+   Add `--vercel` to push them to the Vercel production environment.
 
    Or do it by hand:
 
@@ -373,25 +373,18 @@ silently and Settings shows no reminder controls.
    VAPID_PUBLIC_KEY=<public key>
    VAPID_PRIVATE_KEY=<private key>
    VAPID_SUBJECT=mailto:you@example.com
-   CRON_SECRET=<any long random string>
    ```
 
    `NEXT_PUBLIC_VAPID_PUBLIC_KEY` is read at build time, so redeploy after adding it.
 
-3. `vercel.json` schedules two daily jobs, 7:00 AM and 7:00 PM Asia/Manila.
-   Vercel sends `Authorization: Bearer $CRON_SECRET` automatically.
+3. Run [`supabase/migrations/0005_push_subscriptions.sql`](../supabase/migrations/0005_push_subscriptions.sql)
+   so the browser subscriptions have somewhere to live.
 
-4. Trigger it by hand:
+4. The test button in **Settings** sends a notification to the signed-in user's
+   own devices. It needs a session, so it cannot be triggered with `curl`.
 
-   ```bash
-   curl -H "Authorization: Bearer $CRON_SECRET" https://your-app.vercel.app/api/push/remind
-   ```
-
-   Outside 6:00–10:00 and 18:00–22:00 Manila time it answers
-   `{"skipped":"outside reminder window"}` — that is expected.
-
-Users turn reminders on themselves in **Settings → Routine reminders**. A reminder
-is only sent when that period has no check-in yet for the day.
+Students turn notifications on themselves in **Settings**. The prompt in the app
+asks once, and only mentions payment updates.
 
 ## 10. Ingredient images (optional)
 
