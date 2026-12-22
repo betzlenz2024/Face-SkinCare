@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useLanguage } from "@/components/language-provider";
 import { localized } from "@/lib/language";
+import { isReviewable, orderStatusLabel, reviewErrorMessage } from "@/lib/order-review";
 
 export type ReviewRow = {
   id: string;
@@ -52,7 +53,7 @@ export function GcashReview({ rows }: { rows: ReviewRow[] }) {
       });
       const json = await res.json();
       if (!res.ok || json?.ok === false) {
-        throw new Error(json?.reason ?? json?.error ?? "review failed");
+        throw new Error(reviewErrorMessage(json?.reason ?? json?.error, json?.status, language));
       }
       setDeclining(null);
       setReason("");
@@ -91,14 +92,26 @@ export function GcashReview({ rows }: { rows: ReviewRow[] }) {
                 <span className="font-mono">{row.reference ?? "—"}</span> ·{" "}
                 {new Date(row.createdAt).toLocaleString(language === "en" ? "en-US" : "fil-PH")}
               </p>
-              <p className="mt-1 text-xs uppercase tracking-wide text-muted-foreground">{row.status}</p>
+              <p className="mt-1 text-xs font-medium text-muted-foreground">
+                {orderStatusLabel(row.status, language)}
+              </p>
             </div>
-            <Button variant="outline" size="sm" onClick={() => openReceipt(row.id)}>
-              {localized(language, "View receipt", "Tingnan ang resibo")}
-            </Button>
+            {isReviewable(row.status) && (
+              <Button variant="outline" size="sm" onClick={() => openReceipt(row.id)}>
+                {localized(language, "View receipt", "Tingnan ang resibo")}
+              </Button>
+            )}
           </div>
 
-          {declining === row.id ? (
+          {!isReviewable(row.status) ? (
+            <p className="rounded-lg border border-dashed border-border p-3 text-sm text-muted-foreground">
+              {localized(
+                language,
+                "Waiting for the student to submit proof. Approve opens once the receipt is in.",
+                "Naghihintay pa ng proof mula sa estudyante. Mabubuksan ang Approve kapag may resibo na.",
+              )}
+            </p>
+          ) : declining === row.id ? (
             <div className="flex flex-wrap items-center gap-2">
               <Input
                 value={reason}
