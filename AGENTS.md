@@ -324,3 +324,8 @@ Not built yet: reconciliation against the GCash statement. The blueprint is
   failure before the call (or a 4xx) releases the hold.
 - `0040` holds the verified OpenRouter rate card ($0.098/Mtok in, $0.294/Mtok
   out). Holds are sized from it; settlement still uses `usage.cost`.
+- **Credits bound the spend, not the output cap.** `0041` gives every plan
+  32,000 chars / 32,768 input / 4,096 output and report mode; only Pro gets
+  8,192 output, reasoning and HD images. Do not re-introduce a small per-plan
+  output cap to "save money" — the reservation already does that, and a 512
+  token cap only truncates honest answers.

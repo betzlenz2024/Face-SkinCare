@@ -26,15 +26,15 @@ export type Entitlement = {
 
 /** Kapag hindi mabasa ang plan, ito ang ipapatupad — ang pinakamababa. */
 export const TRIAL_FLAGS: PlanFlags = {
-  max_chars: 2000,
-  max_input_tokens: 4096,
-  max_output_tokens: 512,
+  max_chars: 32000,
+  max_input_tokens: 32768,
+  max_output_tokens: 4096,
   daily_chat_limit: 10,
   images_per_period: 1,
   image_quality: "standard",
   models: ["basic"],
   pdf: false,
-  report: false,
+  report: true,
   reasoning: false,
 };
 
