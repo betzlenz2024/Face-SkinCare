@@ -100,8 +100,8 @@ export function NotificationPrompt() {
         setError(
           localized(
             language,
-            "Your browser did not allow notifications. Allow them for this site to get reminders.",
-            "Hindi pinayagan ng browser ang notification. Payagan ito sa site na ito para makatanggap ng reminder.",
+            "Your browser did not allow notifications. Allow them for this site to get notifications.",
+            "Hindi pinayagan ng browser ang notification. Payagan ito sa site na ito para makatanggap ng notification.",
           ),
         );
         return;
@@ -149,8 +149,8 @@ export function NotificationPrompt() {
           <p className="mt-0.5 text-sm text-muted-foreground">
             {localized(
               language,
-              "Get your routine reminders at 7:00 AM and 7:00 PM, even when the app is closed.",
-              "Makatanggap ng routine reminder sa 7:00 AM at 7:00 PM, kahit sarado ang app.",
+              "Get a notification when your payment is confirmed and your credits are ready.",
+              "Makatanggap ng notification kapag na-confirm ang bayad mo at ready na ang credits.",
             )}
           </p>
           {error && <p className="mt-1 text-sm text-destructive">{error}</p>}

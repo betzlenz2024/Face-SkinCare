@@ -121,7 +121,7 @@ export default function SettingsPage() {
       <Card>
         <h2 className="font-display text-lg font-semibold">{localized(language, "Notifications", "Notification")}</h2>
         <p className="mt-1 mb-4 text-sm text-muted-foreground">
-          {localized(language, "Get a reminder when your plan is about to end or your credits run low.", "Makatanggap ng reminder kapag malapit nang matapos ang plan mo o kakaunti na ang credits.")}
+          {localized(language, "Get a notification when your payment is confirmed or declined.", "Makatanggap ng notification kapag na-confirm o na-decline ang bayad mo.")}
         </p>
         <NotificationToggle />
         <div className="mt-4 border-t border-border pt-4">
