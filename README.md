@@ -133,14 +133,37 @@ it too.
 | Limit | Value | Why |
 |---|---|---|
 | File size | 10 MB | Request body and memory |
-| Pages | 60 | Extraction time inside the 60s function limit |
-| Extracted text | 120,000 chars | ~37k tokens; the rest is cut at a word boundary |
+| Pages | 200 | Extraction time inside the 60s function limit |
+| Stored text | 2,000,000 chars | Storage only; what is sent per turn is much smaller |
 | Scanned PDFs | Rejected | No text layer — send a screenshot instead |
 | Images with no text | Rejected | Nothing to send to the model |
 
-A file that does not fit the plan's input budget is **truncated, not rejected**,
-and the user is told only part of it was read. Its tokens are part of the
-reservation, so a long attachment costs more credits — it is not free context.
+### Chunks and retrieval
+
+A 200-page thesis is 40,000 tokens — more than the 24,000-token input budget.
+Sending the whole thing would either fail or be cut after the first quarter.
+
+So the text is split on upload into ~700-token chunks (`0047`), each carrying
+its page range. Every question scores the chunks with BM25 — keyword overlap,
+no embeddings, no extra provider call — and sends the best ones that fit.
+
+```
+200 pages → ~140 chunks → score against the question → pages 41–46 → 8k tokens
+```
+
+| Property | Effect |
+|---|---|
+| Same budget per turn | A long file is no longer truncated at the front |
+| Fewer tokens | An 8k selection costs less than a 24k dump |
+| Page labels | The model can cite "pahina 41–46" |
+| Local scoring | No embedding cost, no second provider |
+| No keyword match | Falls back to the start of the file |
+
+Uploads from before `0047` have no chunks; they are split in memory on first
+use, so nothing needs backfilling.
+
+The chosen chunks are part of the reservation, so a long attachment costs
+credits — it is not free context.
 
 Image reading needs `OPENROUTER_API_KEY`. Without it the endpoint answers
 `image_unavailable` and the UI tells the student to send the text or a PDF.

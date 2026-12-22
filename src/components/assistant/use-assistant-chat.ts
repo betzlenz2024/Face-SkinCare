@@ -281,8 +281,8 @@ export function useAssistantChat({
             kind: "limit",
             message: localized(
               language,
-              "This file is long, so only its first part was read.",
-              "Mahaba ang file na ito, kaya ang unang bahagi lang ang nabasa.",
+              "This file is enormous — only part of it was stored. Split it into chapters for full coverage.",
+              "Napakalaki ng file na ito — bahagi lang ang naitabi. Hatiin sa kabanata para mabasa ang buo.",
             ),
           });
         }

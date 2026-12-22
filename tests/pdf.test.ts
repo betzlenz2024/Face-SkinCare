@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { MAX_PDF_CHARS, PdfError, extractPdf } from "@/lib/pdf";
-import { fitDocuments } from "@/lib/pdf-fit";
 
 /** Gumagawa ng minimal na valid PDF na may isang linya ng text. */
 function makePdf(text: string, pages = 1): Uint8Array {
+  const fontObject = 3 + pages * 2;
   const objects: string[] = [
     "1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj",
     `2 0 obj<</Type/Pages/Kids[${Array.from({ length: pages }, (_, i) => `${3 + i * 2} 0 R`).join(" ")}]/Count ${pages}>>endobj`,
@@ -13,14 +13,14 @@ function makePdf(text: string, pages = 1): Uint8Array {
     const pageObj = 3 + page * 2;
     const contentObj = pageObj + 1;
     objects.push(
-      `${pageObj} 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 600 800]/Resources<</Font<</F1 99 0 R>>>>/Contents ${contentObj} 0 R>>endobj`,
+      `${pageObj} 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 600 800]/Resources<</Font<</F1 ${fontObject} 0 R>>>>/Contents ${contentObj} 0 R>>endobj`,
     );
     const lines = text.split("\n").map((line) => `(${line}) Tj T*`);
     const stream = ["BT", "/F1 10 Tf", "14 TL", "20 780 Td", ...lines, "ET"].join("\n");
     objects.push(`${contentObj} 0 obj<</Length ${stream.length}>>stream\n${stream}\nendstream endobj`);
   }
 
-  objects.push("99 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj");
+  objects.push(`${fontObject} 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj`);
 
   let pdf = "%PDF-1.4\n";
   const offsets: number[] = [];
@@ -58,52 +58,32 @@ describe("extractPdf", () => {
     await expect(extractPdf(makePdf("", 1))).rejects.toMatchObject({ reason: "no_text" });
   });
 
-  it("hindi lumalampas sa limitasyon ng haba", async () => {
+  it("hinahati ang text kada pahina", async () => {
+    const result = await extractPdf(makePdf("Page text about enrollment", 3));
+
+    expect(result.pageTexts).toHaveLength(3);
+    expect(result.pageTexts[0]).toContain("enrollment");
+  });
+
+  it("hindi pinuputol ang mahabang PDF — chunks na ang bahala", async () => {
     const line = "lorem ipsum dolor sit amet consectetur adipiscing elit ".repeat(2);
     const page = Array.from({ length: 80 }, () => line).join("\n");
     const result = await extractPdf(makePdf(page, 40));
 
     expect(result.pages).toBe(40);
+    expect(result.pageTexts).toHaveLength(40);
+    expect(result.truncated).toBe(false);
     expect(result.text.length).toBeLessThanOrEqual(MAX_PDF_CHARS);
-    expect(result.truncated).toBe(true);
-    expect(result.text.endsWith(" ")).toBe(false);
   });
 
-  it("tinatanggihan ang PDF na sobra sa 60 pahina", async () => {
-    await expect(extractPdf(makePdf("Page text about enrollment", 61))).rejects.toMatchObject({
+  it("tinatanggap ang 200 pahina", async () => {
+    const result = await extractPdf(makePdf("Page text about enrollment", 200));
+    expect(result.pages).toBe(200);
+  });
+
+  it("tinatanggihan ang PDF na sobra sa 200 pahina", async () => {
+    await expect(extractPdf(makePdf("Page text about enrollment", 201))).rejects.toMatchObject({
       reason: "too_many_pages",
     });
-  });
-});
-
-describe("fitDocuments", () => {
-  const document = (content: string, filename = "a.pdf") => ({ filename, pages: 1, content });
-
-  it("hinahayaan ang buong PDF kapag kasya", () => {
-    const result = fitDocuments([document("maikli lang")], 1_000);
-    expect(result.documents[0].content).toBe("maikli lang");
-    expect(result.truncated).toBe(false);
-    expect(result.tokens).toBeGreaterThan(0);
-  });
-
-  it("pinuputol ang PDF na lumampas sa budget", () => {
-    const result = fitDocuments([document("salita ".repeat(2_000))], 200);
-    expect(result.truncated).toBe(true);
-    expect(result.tokens).toBeLessThanOrEqual(210);
-  });
-
-  it("inaalis ang PDF kapag walang natirang budget", () => {
-    const result = fitDocuments([document("kahit ano")], 0);
-    expect(result.documents).toHaveLength(0);
-    expect(result.truncated).toBe(true);
-  });
-
-  it("hindi lumalampas sa budget kahit dalawa ang PDF", () => {
-    const result = fitDocuments(
-      [document("a ".repeat(300), "a.pdf"), document("b ".repeat(300), "b.pdf")],
-      100,
-    );
-    expect(result.tokens).toBeLessThanOrEqual(105);
-    expect(result.truncated).toBe(true);
   });
 });

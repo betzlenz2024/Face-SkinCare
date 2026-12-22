@@ -5,6 +5,7 @@ import { loadEntitlement } from "@/lib/plans";
 import { MAX_PDF_BYTES, PdfError, extractPdf } from "@/lib/pdf";
 import { MAX_IMAGE_BYTES, ImageTextError, extractImageText } from "@/lib/ocr";
 import { imageMime, sniffFile } from "@/lib/file-kind";
+import { chunkPages } from "@/lib/chunks";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -86,14 +87,20 @@ export async function POST(request: Request) {
   const kind = sniffFile(bytes);
   if (!kind) return fail("invalid_file", 400);
 
-  let extracted: { text: string; chars: number; truncated: boolean; pages: number };
+  let extracted: { text: string; chars: number; truncated: boolean; pages: number; pageTexts: string[] };
   try {
     if (kind === "pdf") {
       const pdf = await extractPdf(bytes);
       extracted = { ...pdf };
     } else {
       const image = await extractImageText(bytes, imageMime(bytes, file.type));
-      extracted = { text: image.text, chars: image.text.length, truncated: image.truncated, pages: 0 };
+      extracted = {
+        text: image.text,
+        chars: image.text.length,
+        truncated: image.truncated,
+        pages: 0,
+        pageTexts: [image.text],
+      };
     }
   } catch (error) {
     if (error instanceof PdfError) {
@@ -126,5 +133,27 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "unavailable" }, { status: 503 });
   }
 
-  return NextResponse.json({ document: data, truncated: extracted.truncated, kind }, { status: 201 });
+  // Hinahati agad sa piraso na may tandang pahina: sa bawat tanong, ang
+  // kaugnay na bahagi lang ang ipapadala, kaya nababasa ang buong file.
+  const chunks = chunkPages(extracted.pageTexts);
+  if (chunks.length) {
+    const { error: chunkError } = await supabase.from("chat_document_chunks").insert(
+      chunks.map((chunk) => ({
+        document_id: data.id,
+        user_id: user.id,
+        idx: chunk.idx,
+        page_from: chunk.pageFrom,
+        page_to: chunk.pageTo,
+        content: chunk.content,
+        tokens: chunk.tokens,
+      })),
+    );
+    // Kapag nabigo ito, buo pa rin ang `content` — mas mabagal lang ang pagbasa.
+    if (chunkError) console.error("chunk insert error:", chunkError);
+  }
+
+  return NextResponse.json(
+    { document: data, truncated: extracted.truncated, kind, chunks: chunks.length },
+    { status: 201 },
+  );
 }

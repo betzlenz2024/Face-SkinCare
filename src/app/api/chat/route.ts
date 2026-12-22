@@ -27,7 +27,8 @@ import { braveConfigured, braveSearch } from "@/lib/brave-search";
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
 import { readCreditSummary } from "@/lib/credits";
 import { DEFAULT_CONVERSATION_TITLE, conversationTitle, isUntitled } from "@/lib/conversations";
-import { fitDocuments } from "@/lib/pdf-fit";
+import { chunkPages, type Chunk } from "@/lib/chunks";
+import { selectChunks } from "@/lib/chunk-search";
 
 export const maxDuration = 60;
 
@@ -314,38 +315,88 @@ export async function POST(request: Request) {
     );
   }
 
-  const { data: documentRows } = documentIds.length
-    ? await supabase
-        .from("chat_documents")
-        .select("id, filename, pages, content")
-        .in("id", documentIds)
-    : { data: [] };
+  const [{ data: documentRows }, { data: chunkRows }] = await Promise.all([
+    documentIds.length
+      ? supabase
+          .from("chat_documents")
+          .select("id, filename, pages, content")
+          .in("id", documentIds)
+      : Promise.resolve({ data: [] as Record<string, unknown>[] }),
+    documentIds.length
+      ? supabase
+          .from("chat_document_chunks")
+          .select("document_id, idx, page_from, page_to, content, tokens")
+          .in("document_id", documentIds)
+          .order("idx", { ascending: true })
+      : Promise.resolve({ data: [] as Record<string, unknown>[] }),
+  ]);
 
-  const loadedDocuments = (documentRows ?? []).map((document) => ({
-    id: document.id as string,
-    filename: document.filename as string,
-    pages: document.pages as number,
-    content: document.content as string,
-  }));
+  const chunksByDocument = new Map<string, Chunk[]>();
+  for (const row of chunkRows ?? []) {
+    const list = chunksByDocument.get(row.document_id as string) ?? [];
+    list.push({
+      idx: row.idx as number,
+      pageFrom: row.page_from as number,
+      pageTo: row.page_to as number,
+      content: row.content as string,
+      tokens: row.tokens as number,
+    });
+    chunksByDocument.set(row.document_id as string, list);
+  }
 
-  // Kapag malaki ang PDF, bahagi lang ang ipapasa — pero sinasabi natin ito
-  // sa user sa halip na magbigay ng sagot na parang buo ang nabasa.
+  const loadedDocuments = (documentRows ?? []).map((document) => {
+    const stored = chunksByDocument.get(document.id as string) ?? [];
+    return {
+      id: document.id as string,
+      filename: document.filename as string,
+      pages: document.pages as number,
+      // Lumang upload na walang chunk: hatiin ngayon sa memorya, walang
+      // kailangang i-migrate na data.
+      chunks: stored.length ? stored : chunkPages([document.content as string]),
+    };
+  });
+
+  // Ang kaugnay na pahina lang ang ipapasa, para kasya sa budget at para
+  // mabasa ang buong file — hindi lang ang unang 24k tokens nito.
   const documentAllowance = Math.max(
     0,
     budget.historyBudget - estimateChars(lastUser.content) - 400,
   );
-  const fitted = fitDocuments(loadedDocuments, documentAllowance);
-  const documentTokens = fitted.tokens;
+
+  let left = documentAllowance;
+  let documentTokens = 0;
+  let trimmedDocuments = false;
+  const pagesRead: string[] = [];
+  const documentMessages: ChatCompletionMessageParam[] = [];
+
+  for (const document of loadedDocuments) {
+    const picked = selectChunks(document.chunks, lastUser.content, left);
+    if (!picked.chunks.length) {
+      trimmedDocuments = true;
+      continue;
+    }
+
+    left -= picked.tokens;
+    documentTokens += picked.tokens;
+    if (picked.trimmed) trimmedDocuments = true;
+
+    const from = Math.min(...picked.chunks.map((chunk) => chunk.pageFrom));
+    const to = Math.max(...picked.chunks.map((chunk) => chunk.pageTo));
+    const where = document.pages > 0 ? `pages ${from}-${to} of ${document.pages}` : "image";
+    if (picked.trimmed) pagesRead.push(document.pages > 0 ? `${from}-${to}` : document.filename);
+
+    documentMessages.push({
+      role: "user" as const,
+      content: `[Attached file: ${document.filename} (${where})]\n\n${picked.chunks
+        .map((chunk) => chunk.content)
+        .join("\n\n")}`,
+    });
+  }
 
   const { messages: history } = trimHistory(
     parsed.messages,
     Math.max(0, budget.historyBudget - documentTokens),
   );
-
-  const documentMessages: ChatCompletionMessageParam[] = fitted.documents.map((document) => ({
-    role: "user" as const,
-    content: `[Attached PDF: ${document.filename} (${document.pages} pages)]\n\n${document.content}`,
-  }));
 
   const messages: ChatCompletionMessageParam[] = [
     { role: "system", content: system },
@@ -496,13 +547,14 @@ export async function POST(request: Request) {
         aborted = true;
       });
 
-      if (fitted.truncated) {
+      if (trimmedDocuments) {
+        const where = pagesRead.join(", ");
         send({
           type: "notice",
           kind: "limit",
           message: english
-            ? "This PDF is long, so only its first part was read. Ask about a specific section for more detail."
-            : "Mahaba ang PDF na ito, kaya ang unang bahagi lang ang nabasa. Magtanong tungkol sa isang partikular na seksyon para sa mas detalyadong sagot.",
+            ? `Long file, so only the most relevant part was read${where ? ` (${where})` : ""}. Ask about another section to read that part too.`
+            : `Mahaba ang file, kaya ang pinaka-kaugnay na bahagi lang ang nabasa${where ? ` (${where})` : ""}. Magtanong tungkol sa ibang seksyon para mabasa rin iyon.`,
         });
       }
 

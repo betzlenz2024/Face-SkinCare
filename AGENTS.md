@@ -337,11 +337,15 @@ Not built yet: reconciliation against the GCash statement. The blueprint is
   `tests/plan-catalog.test.ts` fails if it drifts from the migrations. A
   subscription keeps the price it bought, so `/buy` shows the current plan in
   its own card; otherwise an old amount looks like the new price was not applied.
-- **PDF text is context, not a free extra.** `chat_documents` stores extracted
-  text; the chat route re-sends it on every turn of the thread and includes it
-  in `reservedInput`. Over budget, `fitDocuments` cuts the text instead of
-  rejecting the request, and a notice tells the user. `pdf-fit.ts` is separate
-  from `pdf.ts` on purpose: the chat route must not pull pdfjs into its bundle.
+- **File text is context, not a free extra.** `chat_documents` stores extracted
+  text; the chat route re-sends part of it on every turn of the thread and
+  includes it in `reservedInput`. `0047` splits it into ~700-token chunks with
+  page ranges (`chunks.ts`), and `selectChunks` (`chunk-search.ts`) picks the
+  ones that match the question with BM25 — no embeddings, no extra provider
+  call. Sending the whole file would blow the 24k input budget, so a long PDF
+  is *retrieved*, not truncated; the notice names the pages that were read.
+  `pdf.ts` must stay out of the chat route's bundle: pdfjs is heavy and only
+  `/api/chat/documents` needs it.
 - **`/api/chat` streams.** Errors (credits, plan, limits) are still JSON with a
   status code; only a successful answer is `text/event-stream`. The client
   decides which path it is on from the content type, so adding a new rejection
