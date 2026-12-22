@@ -26,6 +26,7 @@ import { CHAT_SEARCH_DAILY_LIMIT, chatHistoryCutoff, startOfManilaDay } from "@/
 import { braveConfigured, braveSearch } from "@/lib/brave-search";
 import type { ChatCompletionMessageParam } from "openai/resources/chat/completions";
 import { readCreditSummary } from "@/lib/credits";
+import { DEFAULT_CONVERSATION_TITLE, conversationTitle, isUntitled } from "@/lib/conversations";
 
 export const maxDuration = 60;
 
@@ -57,6 +58,8 @@ const bodySchema = z.object({
   mode: z.enum(["standard", "extended"]).optional(),
   /** Stable para sa retry: parehong id, parehong reservation. */
   requestId: z.string().uuid().optional(),
+  /** Kung wala, gumagawa ng bagong usapan ang server. */
+  conversationId: z.string().uuid().optional(),
 });
 
 type Db = Awaited<ReturnType<typeof createClient>>;
@@ -348,6 +351,39 @@ export async function POST(request: Request) {
     );
   }
 
+  // Saan ise-save ang usapan. Kung wala pang usapan ang client (bagong chat),
+  // dito ito ginagawa — isang request lang, walang extra round trip.
+  let conversationId = parsed.conversationId ?? null;
+  let savedTitle: string | null = null;
+  let conversationCreated = false;
+
+  if (conversationId) {
+    const { data: existing } = await supabase
+      .from("chat_conversations")
+      .select("id, title")
+      .eq("id", conversationId)
+      .eq("user_id", user.id)
+      .maybeSingle();
+    if (existing) savedTitle = existing.title;
+    else conversationId = null;
+  }
+
+  if (!conversationId) {
+    const { data: created, error: createError } = await supabase
+      .from("chat_conversations")
+      .insert({ user_id: user.id, title: DEFAULT_CONVERSATION_TITLE })
+      .select("id, title")
+      .single();
+    if (createError || !created) {
+      // Hindi dapat masira ang sagot dahil lang hindi maitala ang usapan.
+      console.error("conversation create error:", createError);
+    } else {
+      conversationId = created.id;
+      savedTitle = created.title;
+      conversationCreated = true;
+    }
+  }
+
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
@@ -489,10 +525,21 @@ export async function POST(request: Request) {
 
         const summary = await readCreditSummary(supabase);
 
+        // Ang unang tanong ang nagiging pamagat, para may makilala ang user
+        // sa listahan. Kapag pinalitan na ng user, hindi na ito ginagalaw.
+        if (conversationId && isUntitled(savedTitle)) {
+          savedTitle = conversationTitle(lastUser.content);
+          const { error: titleError } = await supabase
+            .from("chat_conversations")
+            .update({ title: savedTitle })
+            .eq("id", conversationId);
+          if (titleError) console.error("conversation title error:", titleError);
+        }
+
         if (!aborted) {
           await supabase.from("chat_messages").insert([
-            { user_id: user.id, role: "user", content: lastUser.content },
-            { user_id: user.id, role: "assistant", content: reply },
+            { user_id: user.id, role: "user", content: lastUser.content, conversation_id: conversationId },
+            { user_id: user.id, role: "assistant", content: reply, conversation_id: conversationId },
           ]);
 
           // 30 araw lang ang itinatago. Isinasabay sa aktibong user para
@@ -503,6 +550,9 @@ export async function POST(request: Request) {
             .eq("user_id", user.id)
             .lt("created_at", chatHistoryCutoff());
           if (pruneError) console.error("chat history prune error:", pruneError);
+        } else if (conversationCreated && conversationId) {
+          // Iniwan ng user bago may naitala: huwag mag-iwan ng bakanteng thread.
+          await supabase.from("chat_conversations").delete().eq("id", conversationId);
         }
 
         send({
@@ -524,6 +574,8 @@ export async function POST(request: Request) {
             calls: totals.calls,
           },
           searchRemaining: Math.max(0, searchesLeft - searchesDone),
+          conversationId,
+          conversationTitle: savedTitle,
         });
       } catch (error) {
         console.error("chat route error:", error);
@@ -541,6 +593,10 @@ export async function POST(request: Request) {
             p_usage_id: reservation.usage_id,
             p_reason: "provider_error_after_call",
           });
+        }
+
+        if (conversationCreated && conversationId) {
+          await supabase.from("chat_conversations").delete().eq("id", conversationId);
         }
 
         send({

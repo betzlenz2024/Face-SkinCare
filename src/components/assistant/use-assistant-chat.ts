@@ -11,6 +11,12 @@ export { assistantGreeting } from "@/lib/assistant-messages";
 
 export type ChatMode = "standard" | "extended";
 
+export interface Conversation {
+  id: string;
+  title: string;
+  updated_at: string;
+}
+
 export interface PlanInfo {
   code: string;
   maxChars: number;
@@ -94,9 +100,13 @@ const UPGRADE_CODES = new Set(["upgrade_required", "insufficient_credits", "dail
 export function useAssistantChat({
   initialMessages = [],
   initialQuota = null,
+  initialConversations = [],
+  initialConversationId = null,
 }: {
   initialMessages?: ChatMsg[];
   initialQuota?: ChatQuota | null;
+  initialConversations?: Conversation[];
+  initialConversationId?: string | null;
 }) {
   const { language } = useLanguage();
   const [messages, setMessages] = useState<ChatMsg[]>(initialMessages);
@@ -109,8 +119,19 @@ export function useAssistantChat({
   /** Credits na aktwal na nabawas sa huling sagot. */
   const [lastCharge, setLastCharge] = useState<number | null>(null);
 
+  const [conversations, setConversations] = useState<Conversation[]>(initialConversations);
+  /** Null kapag bagong chat na wala pang naka-save na mensahe. */
+  const [activeId, setActiveId] = useState<string | null>(initialConversationId);
+  const [switching, setSwitching] = useState(false);
+
   const messagesRef = useRef<ChatMsg[]>(initialMessages);
   const loadingRef = useRef(false);
+  const activeIdRef = useRef<string | null>(initialConversationId);
+
+  const setActive = useCallback((id: string | null) => {
+    activeIdRef.current = id;
+    setActiveId(id);
+  }, []);
 
   const refreshQuota = useCallback(async () => {
     try {
@@ -123,6 +144,80 @@ export function useAssistantChat({
       // Counter lang ito — hindi dapat humarang sa pag-chat.
     }
   }, []);
+
+  const refreshConversations = useCallback(async () => {
+    try {
+      const res = await fetch("/api/chat/conversations", { cache: "no-store" });
+      if (!res.ok) return;
+      const json = (await res.json()) as { conversations?: Conversation[] };
+      if (Array.isArray(json.conversations)) setConversations(json.conversations);
+    } catch {
+      // Ang listahan ay hindi kritikal sa pagsagot.
+    }
+  }, []);
+
+  /** Bagong chat: walang mensahe at walang usapan sa DB hanggang sa unang tanong. */
+  const newChat = useCallback(() => {
+    messagesRef.current = [];
+    setMessages([]);
+    setActive(null);
+    setError(null);
+    setNotice(null);
+    setLastCharge(null);
+  }, [setActive]);
+
+  const openConversation = useCallback(
+    async (id: string) => {
+      if (loadingRef.current || id === activeIdRef.current) return;
+      setSwitching(true);
+      setError(null);
+      setNotice(null);
+      setLastCharge(null);
+      try {
+        const res = await fetch(`/api/chat/conversations/${id}`, { cache: "no-store" });
+        if (!res.ok) {
+          setError(
+            localized(
+              language,
+              "Could not open that conversation. Please try again.",
+              "Hindi mabuksan ang usapan na iyon. Subukan ulit.",
+            ),
+          );
+          return;
+        }
+        const json = (await res.json()) as { messages?: { role: string; content: string }[] };
+        const loaded: ChatMsg[] = (json.messages ?? [])
+          .filter((m) => m.role === "user" || m.role === "assistant")
+          .map((m) => ({ role: m.role as "user" | "assistant", content: m.content }));
+
+        messagesRef.current = loaded;
+        setMessages(loaded);
+        setActive(id);
+      } catch {
+        setError(
+          localized(language, "Could not open that conversation.", "Hindi mabuksan ang usapan."),
+        );
+      } finally {
+        setSwitching(false);
+      }
+    },
+    [language, setActive],
+  );
+
+  const deleteConversation = useCallback(
+    async (id: string) => {
+      const res = await fetch(`/api/chat/conversations/${id}`, { method: "DELETE" });
+      if (!res.ok) {
+        setError(
+          localized(language, "Could not delete that conversation.", "Hindi mabura ang usapan."),
+        );
+        return;
+      }
+      setConversations((previous) => previous.filter((conversation) => conversation.id !== id));
+      if (activeIdRef.current === id) newChat();
+    },
+    [language, newChat],
+  );
 
   const send = useCallback(
     async (text: string, mode: ChatMode = "standard") => {
@@ -174,6 +269,7 @@ export function useAssistantChat({
             language,
             mode,
             requestId: crypto.randomUUID(),
+            ...(activeIdRef.current ? { conversationId: activeIdRef.current } : {}),
           }),
         });
 
@@ -205,7 +301,7 @@ export function useAssistantChat({
         messagesRef.current = [...messagesRef.current, { role: "assistant", content: "" }];
         setMessages(messagesRef.current);
 
-        const reader = res.body!.getReader();
+        const reader = res.body.getReader();
         const decoder = new TextDecoder();
         const parser = new SseParser();
 
@@ -235,6 +331,20 @@ export function useAssistantChat({
               if (typeof event.credits.available === "number") {
                 const available = event.credits.available;
                 setQuota((previous) => (previous ? { ...previous, available } : previous));
+              }
+              // Ang server ang gumagawa ng usapan kapag wala pa — dito natin
+              // nakukuha ang id at ang pamagat mula sa unang tanong.
+              if (event.conversationId) {
+                const id = event.conversationId;
+                const title = event.conversationTitle ?? "";
+                setActive(id);
+                setConversations((previous) => {
+                  const rest = previous.filter((conversation) => conversation.id !== id);
+                  return [
+                    { id, title, updated_at: new Date().toISOString() },
+                    ...rest,
+                  ];
+                });
               }
             } else if (event.type === "error") {
               streamError = event.message;
@@ -278,8 +388,25 @@ export function useAssistantChat({
         setStreaming(false);
       }
     },
-    [language, quota?.plan?.maxChars, refreshQuota],
+    [language, quota?.plan?.maxChars, refreshQuota, setActive],
   );
 
-  return { messages, send, loading, streaming, error, notice, quota, lastCharge, refreshQuota };
+  return {
+    messages,
+    send,
+    loading,
+    streaming,
+    error,
+    notice,
+    quota,
+    lastCharge,
+    refreshQuota,
+    conversations,
+    activeId,
+    switching,
+    newChat,
+    openConversation,
+    deleteConversation,
+    refreshConversations,
+  };
 }

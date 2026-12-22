@@ -15,6 +15,8 @@ export type ChatEvent =
       };
       usage: { input_tokens: number; output_tokens: number; reasoning_tokens: number; calls: number };
       searchRemaining: number;
+      conversationId?: string | null;
+      conversationTitle?: string | null;
     }
   | { type: "error"; message: string; code?: string };
 

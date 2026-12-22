@@ -322,6 +322,12 @@ Not built yet: reconciliation against the GCash statement. The blueprint is
 - **Uncertain usage is not free.** A failure after the provider was called goes
   to `mark_usage_unknown`, which keeps the hold and books the full cap; only a
   failure before the call (or a 4xx) releases the hold.
+- **Chats are threads.** `chat_conversations` (0043) owns the messages through
+  `chat_messages.conversation_id` (cascade on delete). The chat route creates a
+  conversation when the client sends none and returns its id in the `done`
+  event; it deletes the empty thread again if the answer never gets saved.
+  Title comes from the first question only while the title is still the default
+  — a rename by the user is never overwritten.
 - **`/api/chat` streams.** Errors (credits, plan, limits) are still JSON with a
   status code; only a successful answer is `text/event-stream`. The client
   decides which path it is on from the content type, so adding a new rejection
