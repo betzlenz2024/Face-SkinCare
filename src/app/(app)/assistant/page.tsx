@@ -11,9 +11,9 @@ function toPlanInfo(raw: unknown) {
   if (!data.plan_code) return null;
   return {
     code: data.plan_code,
-    maxChars: Number(flags.max_chars) || 2000,
+    maxChars: Number(flags.max_chars) || 32000,
     maxInputTokens: Number(flags.max_input_tokens) || 4096,
-    maxOutputTokens: Number(flags.max_output_tokens) || 512,
+    maxOutputTokens: Number(flags.max_output_tokens) || 4096,
     report: flags.report === true,
     pdf: flags.pdf === true,
     imageQuality: flags.image_quality === "hd" ? ("hd" as const) : ("standard" as const),

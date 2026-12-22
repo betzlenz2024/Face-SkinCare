@@ -25,8 +25,21 @@ const provider = {
 describe("planChat", () => {
   it("sinusunod ang plan output cap", () => {
     const plan = planChat({ flags: TRIAL_FLAGS, systemTokens: 900, canSearch: false, ...provider });
-    expect(plan.maxOutputTokens).toBe(512);
-    expect(plan.maxChars).toBe(2000);
+    // 0041: 4,096 na ang trial, kaya kasya ang buong report.
+    expect(plan.maxOutputTokens).toBe(4_096);
+    expect(plan.maxChars).toBe(32_000);
+  });
+
+  it("hindi lalampas ang output sa natitirang context window", () => {
+    const plan = planChat({
+      flags: TRIAL_FLAGS,
+      systemTokens: 900,
+      canSearch: false,
+      ...provider,
+      providerContextWindow: 4_000,
+    });
+    expect(plan.maxOutputTokens).toBeLessThan(4_096);
+    expect(plan.maxInputTokens + plan.maxOutputTokens).toBeLessThanOrEqual(4_000);
   });
 
   it("hindi lumalampas sa input budget ng plan", () => {

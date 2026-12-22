@@ -11,9 +11,9 @@ function planPayload(raw: unknown) {
   if (!data.plan_code) return null;
   return {
     plan_code: data.plan_code,
-    max_chars: Number(flags.max_chars) || 2000,
+    max_chars: Number(flags.max_chars) || 32000,
     max_input_tokens: Number(flags.max_input_tokens) || 4096,
-    max_output_tokens: Number(flags.max_output_tokens) || 512,
+    max_output_tokens: Number(flags.max_output_tokens) || 4096,
     report: flags.report === true,
     pdf: flags.pdf === true,
     image_quality: flags.image_quality === "hd" ? "hd" : "standard",

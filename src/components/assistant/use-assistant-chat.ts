@@ -66,9 +66,9 @@ function parseQuota(json: QuotaPayload): ChatQuota | null {
   const plan = json.plan
     ? {
         code: json.plan.plan_code ?? "trial",
-        maxChars: json.plan.max_chars ?? 2000,
+        maxChars: json.plan.max_chars ?? 32000,
         maxInputTokens: json.plan.max_input_tokens ?? 4096,
-        maxOutputTokens: json.plan.max_output_tokens ?? 512,
+        maxOutputTokens: json.plan.max_output_tokens ?? 4096,
         report: json.plan.report === true,
         pdf: json.plan.pdf === true,
         imageQuality: json.plan.image_quality === "hd" ? ("hd" as const) : ("standard" as const),
