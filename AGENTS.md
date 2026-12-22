@@ -107,8 +107,13 @@ Banned (tested by `npm run copy:check`): `pagsusuri`, `ulat`, `kamera`,
 `rutin`, `katangian`, `pagtataya`, `tindi`, `subukan muli`, `iyong`, `aking`,
 `paumanhin`, `diyagnosis`, `mungkahi`, and similar deep/formal words.
 
-The assistant's system prompt (`src/app/api/chat/route.ts`) must also say
+The assistant's system prompt (`src/lib/chat-prompt.ts`) must also say
 "conversational Filipino, Taglish is fine", otherwise the model drifts formal.
+
+The assistant replies in the language the user writes in — English, Filipino,
+Taglish, or anything else — and mirrors their code-switching. The UI language
+(`en` / `fil`) is only a fallback for messages too short to classify, and it
+controls the interface copy, not the model's answer language.
 
 ## Web search is quota-gated, never client-controlled
 
