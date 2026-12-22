@@ -67,7 +67,14 @@ export async function proxy(request: NextRequest) {
     return redirect;
   }
 
-  if (isAuthPage && user) {
+  // Naka-log in na siya: ang chat ang simula, hindi ang marketing page.
+  // Dito bumabagsak ang lumang PWA (start_url "/") at ang mga bookmark.
+  if (user && pathname === "/") {
+    const question = request.nextUrl.searchParams.get("q");
+    return redirectWithCookies(request, response, HOME_PATH, question ? { q: question } : undefined);
+  }
+
+  if (user && isAuthPage) {
     return redirectWithCookies(request, response, HOME_PATH);
   }
 
