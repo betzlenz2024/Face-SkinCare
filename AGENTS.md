@@ -277,9 +277,13 @@ Not built yet: reconciliation against the GCash statement. The blueprint is
   `settle_credits_usd`, `release_credits`, `mark_usage_unknown`,
   `reserve_image_credits`, `grant_trial_for`. Never call them from a
   user-scoped Supabase client — they will fail with `permission denied`.
-- **Chat provider** is OpenRouter (`src/lib/openrouter.ts`), with an allowlist of
-  verified models. OpenAI remains the fallback and the image provider. Set
-  `OPENROUTER_API_KEY` to switch; an unknown `OPENROUTER_MODEL` throws instead of
+- **Chat at image provider** pinipili ng `src/lib/providers.ts` base sa kung
+  anong key ang naka-set — isa lang ang kailangan. Chat: OpenRouter muna
+  (`src/lib/openrouter.ts`, allowlist ng verified models), OpenAI, tapos Groq
+  (`openai/gpt-oss-120b`, free tier kaya panghuli). Images: OpenAI
+  (`gpt-image-1`) muna, `google/gemini-2.5-flash-image` sa OpenRouter ang
+  fallback. Nasa code ang defaults; `CHAT_PROVIDER` at `IMAGE_PROVIDER` ang
+  nagpi-pin kapag marami ang key. Unknown `OPENROUTER_MODEL` throws instead of
   silently falling back.
 - **Settlement** prefers the provider-reported `usage.cost`; otherwise it uses a
   conservative token estimate. A cost above the hold records a variance and sets

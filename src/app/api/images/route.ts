@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getOpenAI, OPENAI_IMAGE_MODEL } from "@/lib/openai";
+import { getImageProvider } from "@/lib/providers";
 import { readCreditSummary } from "@/lib/credits";
 import { loadEntitlement } from "@/lib/plans";
 
@@ -42,9 +42,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "not configured" }, { status: 503 });
   }
 
-  let openai;
+  let imageProvider;
   try {
-    openai = getOpenAI();
+    imageProvider = getImageProvider();
   } catch (error) {
     console.error("image model configuration error:", error);
     return NextResponse.json({ error: "not configured" }, { status: 503 });
@@ -73,6 +73,8 @@ export async function POST(request: Request) {
     .from("model_rates")
     .select("id")
     .eq("kind", "image")
+    .eq("provider", imageProvider.name)
+    .eq("model", imageProvider.model)
     .order("version", { ascending: false })
     .limit(1)
     .maybeSingle();
@@ -114,21 +116,27 @@ export async function POST(request: Request) {
   }
 
   try {
-    const result = await openai.images.generate({
-      model: OPENAI_IMAGE_MODEL,
+    const result = await imageProvider.client.images.generate({
+      model: imageProvider.model,
       prompt: parsed.data.prompt,
       size: parsed.data.size,
       quality: hd ? "high" : "medium",
       n: 1,
     });
 
-    const base64 = result.data?.[0]?.b64_json;
-    if (!base64) {
+    const inline = result.data?.[0]?.b64_json;
+    const remote = result.data?.[0]?.url;
+    // May provider na base64 ang ibinabalik; may iba na signed URL lang.
+    const bytes = inline
+      ? Buffer.from(inline, "base64")
+      : remote
+        ? Buffer.from(await (await fetch(remote)).arrayBuffer())
+        : null;
+    if (!bytes) {
       throw new Error("no image returned");
     }
 
     const objectPath = `${user.id}/${randomUUID()}.png`;
-    const bytes = Buffer.from(base64, "base64");
 
     const { error: uploadError } = await admin.storage
       .from("generated-images")

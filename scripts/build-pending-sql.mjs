@@ -23,6 +23,8 @@ const SECTIONS = [
   { file: "0034_student_ai_accounting.sql", title: "0034 — Student AI: totoong gastos, variance, at service-role-only RPC" },
   { file: "0035_student_ai_gooddollar.sql", title: "0035 — Student AI: GoodDollar sa bagong schema (naka-disable)" },
   { file: "0036_student_ai_finance_v2.sql", title: "0036 — Student AI: finance_summary() v2 (kita kada plan, variance)" },
+  { file: "0037_student_ai_openrouter_image_rate.sql", title: "0037 — Student AI: rate row para sa OpenRouter image model" },
+  { file: "0038_student_ai_groq_rate.sql", title: "0038 — Student AI: rate row para sa Groq (gpt-oss-120b)" },
 ];
 
 const HEADER = `-- ============================================================================
