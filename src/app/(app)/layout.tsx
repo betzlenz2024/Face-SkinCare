@@ -5,6 +5,8 @@ import { createClient } from "@/lib/supabase/server";
 import { AppNav } from "@/components/app-nav";
 import { SignOutButton } from "@/components/sign-out-button";
 import { NotificationPrompt } from "@/components/notification-prompt";
+import { MobileHeader } from "@/components/mobile-header";
+import { CreditsBadge } from "@/components/credits-badge";
 
 export default async function AppLayout({
   children,
@@ -40,6 +42,10 @@ export default async function AppLayout({
 
         <AppNav />
 
+        <div className="mt-4">
+          <CreditsBadge />
+        </div>
+
         <div className="mt-auto rounded-2xl border border-border bg-background/70 p-3">
           <p className="truncate text-sm font-medium">{displayName}</p>
           <p className="truncate text-xs text-muted-foreground">
@@ -52,19 +58,17 @@ export default async function AppLayout({
       </aside>
 
       <div className="flex min-h-screen flex-1 flex-col">
-        <header className="sticky top-0 z-10 border-b border-border bg-background/90 px-4 py-3 backdrop-blur lg:hidden">
-          <div className="flex items-center justify-between gap-3">
-            <Link href="/assistant" className="flex items-center gap-2">
-              <span className="grid h-8 w-8 place-items-center overflow-hidden rounded-full bg-primary/10">
-                <Image src="/branding/doctor-avatar.png" alt="" width={32} height={32} className="h-8 w-8 object-contain" />
-              </span>
-              <span className="font-display text-base font-semibold">
-                Student AI <span className="text-primary">AI by Bebet</span>
-              </span>
-            </Link>
-            <AppNav variant="mobile-menu" />
-          </div>
-        </header>
+        <MobileHeader>
+          <Link href="/assistant" className="flex items-center gap-2">
+            <span className="grid h-8 w-8 place-items-center overflow-hidden rounded-full bg-primary/10">
+              <Image src="/branding/doctor-avatar.png" alt="" width={32} height={32} className="h-8 w-8 object-contain" />
+            </span>
+            <span className="font-display text-base font-semibold">
+              Student AI <span className="text-primary">AI by Bebet</span>
+            </span>
+          </Link>
+          <AppNav variant="mobile-menu" />
+        </MobileHeader>
 
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 lg:px-10">
           <NotificationPrompt />

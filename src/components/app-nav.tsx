@@ -7,6 +7,7 @@ import { ClipboardList, ImageIcon, Loader2, Menu, MessageCircle, Settings, Trend
 import { cn } from "@/lib/utils";
 import { useLanguage } from "@/components/language-provider";
 import { LanguageSelector } from "@/components/language-selector";
+import { CreditsBadge } from "@/components/credits-badge";
 import { localized } from "@/lib/language";
 import { createClient } from "@/lib/supabase/client";
 
@@ -135,13 +136,15 @@ export function AppNav({ variant = "sidebar" }: AppNavProps) {
           aria-expanded={menuOpen}
           aria-controls="mobile-page-menu"
           onClick={() => setMenuOpen((open) => !open)}
-          className="inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-border bg-card px-3 text-sm font-medium text-foreground shadow-sm transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-sm transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {menuOpen ? <X className="h-4 w-4" aria-hidden="true" /> : <Menu className="h-4 w-4" aria-hidden="true" />}
-          <span>{localized(language, "Pages", "Menu")}</span>
         </button>
         {menuOpen && (
-          <nav id="mobile-page-menu" aria-label={localized(language, "Pages", "Mga page")} className="absolute right-0 top-full z-50 mt-2 max-h-[calc(100dvh-5rem)] w-[min(20rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-border bg-card p-2 shadow-xl">
+          <nav id="mobile-page-menu" aria-label={localized(language, "Menu", "Menu")} className="absolute right-0 top-full z-50 mt-2 max-h-[calc(100dvh-5rem)] w-[min(20rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-border bg-card p-2 shadow-xl">
+            <div className="mb-1 border-b border-border pb-1" onClick={() => setMenuOpen(false)}>
+              <CreditsBadge />
+            </div>
             <div className="flex flex-col gap-1">{links}</div>
             <div className="mt-2 border-t border-border pt-2"><LanguageSelector compact /></div>
           </nav>
