@@ -60,7 +60,8 @@ credits      = max(1, ceil(budgeted PHP / ₱0.10))
 ## Tech stack
 
 Next.js 16 (App Router) · React 19 · Tailwind CSS v4 · Supabase (Auth + Postgres +
-RLS + Storage) · OpenRouter (primary LLM) · OpenAI (images, and text fallback).
+RLS + Storage) · OpenRouter at OpenAI (chat at images — kung anong key ang
+naka-set, iyon ang gagamitin).
 
 ## Quick start
 

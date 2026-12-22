@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { getOpenAI, OPENAI_MODEL } from "@/lib/openai";
+import { getChatProvider } from "@/lib/providers";
+import { reportedUsdMicros } from "@/lib/openrouter";
 import { normalizeLanguage } from "@/lib/language";
 import { getLanguage } from "@/lib/language-server";
 import {
@@ -135,9 +136,9 @@ export async function POST(request: Request) {
   const language = normalizeLanguage(parsed.language ?? savedLanguage);
   const english = language === "en";
 
-  let openai;
+  let provider;
   try {
-    openai = getOpenAI();
+    provider = getChatProvider();
   } catch (error) {
     console.error("chat model configuration error:", error);
     return NextResponse.json({ error: english ? "The AI assistant is not configured right now." : "Hindi pa naka-configure ang katulong na AI sa ngayon." }, { status: 500 });
@@ -168,8 +169,8 @@ export async function POST(request: Request) {
   const { data: rate } = await supabase
     .from("model_rates")
     .select("id")
-    .eq("provider", "openai")
-    .eq("model", OPENAI_MODEL)
+    .eq("provider", provider.name)
+    .eq("model", provider.model)
     .order("version", { ascending: false })
     .limit(1)
     .maybeSingle();
@@ -231,13 +232,16 @@ export async function POST(request: Request) {
       ...parsed.messages,
     ];
 
-    const askModel = () =>
-      openai.chat.completions.create({
-        model: OPENAI_MODEL,
+    let modelCalls = 0;
+    const askModel = () => {
+      modelCalls += 1;
+      return provider.client.chat.completions.create({
+        model: provider.model,
         temperature: 0.4,
         messages,
         ...(canSearch ? { tools: [SEARCH_TOOL], tool_choice: "auto" as const } : {}),
       });
+    };
 
     let completion = await askModel();
     let assistantMessage = completion.choices[0]?.message;
@@ -274,8 +278,9 @@ export async function POST(request: Request) {
     // Kung tool_calls pa rin ang huling sagot, hilingin ang final answer
     // nang walang tools para may laman ang reply.
     if (!assistantMessage?.content) {
-      completion = await openai.chat.completions.create({
-        model: OPENAI_MODEL,
+      modelCalls += 1;
+      completion = await provider.client.chat.completions.create({
+        model: provider.model,
         temperature: 0.4,
         messages,
       });
@@ -285,13 +290,29 @@ export async function POST(request: Request) {
     const reply = assistantMessage?.content ??
       (english ? "Sorry, I couldn't generate a response. Please try again." : "Pasensya, hindi ako nakasagot. Subukan ulit.");
 
+    const actualInput = completion.usage?.prompt_tokens ?? inputTokens;
+    const actualOutput = completion.usage?.completion_tokens ?? 0;
+    // Kapag iniulat ng provider ang totoong gastos (OpenRouter), iyon ang
+    // sinisingil; kung wala, token estimate ang gamit.
+    const reportedMicros = provider.reportsCost ? reportedUsdMicros(completion.usage) : null;
+
     const billed = (
-      await supabase.rpc("settle_credits", {
-        p_usage_id: reservation.usage_id,
-        p_actual_input_tokens: completion.usage?.prompt_tokens ?? inputTokens,
-        p_actual_output_tokens: completion.usage?.completion_tokens ?? 0,
-        p_provider_request_id: completion.id ?? null,
-      })
+      reportedMicros === null
+        ? await supabase.rpc("settle_credits", {
+            p_usage_id: reservation.usage_id,
+            p_actual_input_tokens: actualInput,
+            p_actual_output_tokens: actualOutput,
+            p_provider_request_id: completion.id ?? null,
+          })
+        : await supabase.rpc("settle_credits_usd", {
+            p_usage_id: reservation.usage_id,
+            p_usd_micros: reportedMicros,
+            p_input_tokens: actualInput,
+            p_output_tokens: actualOutput,
+            p_calls: Math.max(1, modelCalls),
+            p_provider_request_id: completion.id ?? null,
+            p_source: "provider_reported",
+          })
     ).data as { actual_units?: number } | null;
 
     const summary = await readCreditSummary(supabase);
