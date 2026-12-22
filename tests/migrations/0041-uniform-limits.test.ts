@@ -68,9 +68,10 @@ describe("0041 — parehong allowance sa lahat ng plan, credits ang hangganan", 
     expect((await latest("plus")).feature_flags.reasoning).toBe(false);
   });
 
-  it("trial lang ang may daily cap at isang image kada period", async () => {
+  it("trial lang ang may isang image kada period, at walang daily cap", async () => {
     const trial = (await latest("trial")).feature_flags;
-    expect(trial.daily_chat_limit).toBe(10);
+    // Ang 10 kada araw ay tinanggal ng 0045.
+    expect(trial.daily_chat_limit ?? null).toBeNull();
     expect(trial.images_per_period).toBe(1);
     expect((await latest("basic")).feature_flags.daily_chat_limit).toBeNull();
     expect((await latest("basic")).feature_flags.images_per_period).toBeNull();

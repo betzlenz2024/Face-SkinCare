@@ -29,7 +29,8 @@ export const TRIAL_FLAGS: PlanFlags = {
   max_chars: 32000,
   max_input_tokens: 32768,
   max_output_tokens: 4096,
-  daily_chat_limit: 10,
+  // Walang daily cap: ang credits ang hangganan, hindi ang oras.
+  daily_chat_limit: null,
   images_per_period: 1,
   image_quality: "standard",
   models: ["basic"],

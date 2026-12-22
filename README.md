@@ -36,7 +36,8 @@ has been removed; historical data and payment records were preserved.
 | Student Plus | ₱99 | 300 | 30 days | 8,000 | 16,384 | 2,048 |
 | Student Pro | ₱399 | 1,200 | 30 days | 32,000 | 32,768 | 8,192 |
 
-Trial is limited to 10 chat requests per day and one image for the whole trial.
+Trial is 30 credits with no daily cap — they can all be spent in one day — and
+one image for the whole trial.
 Long-form report mode, PDF analysis and HD images are Pro features.
 
 Limits live in `plan_versions.feature_flags` and are enforced by the server, not
