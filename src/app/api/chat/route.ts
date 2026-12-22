@@ -6,6 +6,7 @@ import { getChatProvider } from "@/lib/providers";
 import { reportedUsdMicros } from "@/lib/openrouter";
 import { normalizeLanguage } from "@/lib/language";
 import { getLanguage } from "@/lib/language-server";
+import { trimHistory } from "@/lib/tokens";
 import {
   CHAT_SEARCH_DAILY_LIMIT,
   chatHistoryCutoff,
@@ -227,9 +228,17 @@ export async function POST(request: Request) {
   }
 
   try {
+    const system = systemPrompt(language) + searchLimitNote;
+    // Ang Groq free tier ay 8K tokens kada minuto lang, kaya pinuputol ang
+    // history sa budget ng provider — kung hindi, 413 ang isasagot.
+    const promptTokens = Math.ceil(system.length / 4);
+    const { messages: history } = trimHistory(
+      parsed.messages,
+      Math.max(1_000, provider.inputBudgetTokens - promptTokens),
+    );
     const messages: ChatCompletionMessageParam[] = [
-      { role: "system", content: systemPrompt(language) + searchLimitNote },
-      ...parsed.messages,
+      { role: "system", content: system },
+      ...history,
     ];
 
     let modelCalls = 0;

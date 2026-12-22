@@ -19,6 +19,7 @@ export type ChatProvider = {
   client: OpenAI;
   contextWindow: number;
   maxOutputTokens: number;
+  inputBudgetTokens: number;
   reportsCost: boolean;
 };
 
@@ -54,6 +55,22 @@ const KEY_ENV: Record<ProviderName, string> = {
   openai: "OPENAI_API_KEY",
   groq: "GROQ_API_KEY",
 };
+
+/**
+ * Gaano karaming input token ang ipapadala kada request. Ang Groq free tier
+ * ay 8K tokens kada minuto (input + output), kaya maliit lang ang budget doon.
+ * `CHAT_INPUT_TOKEN_BUDGET` ang nag-o-override kapag iba ang plan.
+ */
+const DEFAULT_INPUT_BUDGET: Record<ProviderName, number> = {
+  openrouter: 24_000,
+  openai: 24_000,
+  groq: 4_000,
+};
+
+function inputBudget(name: ProviderName): number {
+  const override = Number(process.env.CHAT_INPUT_TOKEN_BUDGET);
+  return override > 0 ? Math.floor(override) : DEFAULT_INPUT_BUDGET[name];
+}
 
 function key(name: ProviderName): string | null {
   const trimmed = process.env[KEY_ENV[name]]?.trim();
@@ -106,6 +123,7 @@ export function getChatProvider(): ChatProvider {
         client: openRouterClient(apiKey),
         contextWindow: Number(process.env.OPENROUTER_CONTEXT_WINDOW) || 1_000_000,
         maxOutputTokens: Number(process.env.OPENROUTER_MAX_OUTPUT_TOKENS) || 8192,
+        inputBudgetTokens: inputBudget(name),
         reportsCost: true,
       };
     }
@@ -117,6 +135,7 @@ export function getChatProvider(): ChatProvider {
         client: groqClient(apiKey),
         contextWindow: 131_072,
         maxOutputTokens: 65_536,
+        inputBudgetTokens: inputBudget(name),
         reportsCost: false,
       };
     }
@@ -127,6 +146,7 @@ export function getChatProvider(): ChatProvider {
       client: getOpenAI(),
       contextWindow: 128_000,
       maxOutputTokens: 16_384,
+      inputBudgetTokens: inputBudget(name),
       reportsCost: false,
     };
   }
