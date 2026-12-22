@@ -98,6 +98,8 @@ export async function POST(request: Request) {
 
   // Ang HD ay mas mahal sa provider, kaya dalawang yunit ang hinihold.
   // Pansamantala ito hanggang ma-verify ang totoong presyo ng HD.
+  await admin.rpc("reap_stale_reservations", { p_user_id: user.id });
+
   const reservation = (
     await admin.rpc("reserve_image_credits", {
       p_user_id: user.id,

@@ -142,6 +142,22 @@ npm run sql:pending   # rebuild RUN_PENDING.sql (fails if a migration is missing
 For an existing database, run only the migrations you have not applied. Never
 rerun the old destructive SkinSight reset migration on a live project.
 
+## Troubleshooting
+
+**"An earlier answer is still marked as running."** One request is allowed in
+flight per account. If the platform kills a function mid-request (60s timeout,
+client disconnect, deploy), the reservation never reaches `release_credits`, so
+the row stays `reserved` and the account looks busy forever. `reap_stale_reservations()`
+runs at the start of every chat and image request and releases anything older
+than 10 minutes, so it clears itself. To clear it immediately:
+
+```sql
+select public.reap_stale_reservations('<user-uuid>');
+```
+
+Rows cleared this way keep `credit_entries.reason = 'stale_reservation'` so the
+admin can see how often it happens.
+
 ## Verification
 
 ```bash
