@@ -8,6 +8,7 @@ const KEYS = [
   "GROQ_MODEL",
   "OPENROUTER_MODEL",
   "CHAT_PROVIDER",
+  "CHAT_INPUT_TOKEN_BUDGET",
   "IMAGE_PROVIDER",
 ];
 let saved: Record<string, string | undefined> = {};
@@ -73,6 +74,21 @@ describe("chat provider", () => {
     process.env.GROQ_API_KEY = "gsk-test";
     process.env.CHAT_PROVIDER = "groq";
     expect(getChatProvider().name).toBe("groq");
+  });
+
+  it("mas maliit ang input budget ng Groq kaysa sa iba", () => {
+    process.env.GROQ_API_KEY = "gsk-test";
+    expect(getChatProvider().inputBudgetTokens).toBe(4_000);
+    delete process.env.GROQ_API_KEY;
+
+    process.env.OPENAI_API_KEY = "sk-test";
+    expect(getChatProvider().inputBudgetTokens).toBe(24_000);
+  });
+
+  it("CHAT_INPUT_TOKEN_BUDGET ang nag-o-override", () => {
+    process.env.OPENAI_API_KEY = "sk-test";
+    process.env.CHAT_INPUT_TOKEN_BUDGET = "12345";
+    expect(getChatProvider().inputBudgetTokens).toBe(12_345);
   });
 
   it("hindi tinatanggap ang model na wala sa allowlist", () => {
