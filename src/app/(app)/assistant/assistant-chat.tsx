@@ -31,7 +31,7 @@ export function AssistantChat({
   const [input, setInput] = useState("");
   const [mode, setMode] = useState<ChatMode>("standard");
   const endRef = useRef<HTMLDivElement>(null);
-  const { messages, send, loading, error, notice, quota, lastCharge } = useAssistantChat({
+  const { messages, send, loading, streaming, error, notice, quota, lastCharge } = useAssistantChat({
     initialMessages,
     initialQuota,
   });
@@ -123,11 +123,14 @@ export function AssistantChat({
                 ) : (
                   <span className="whitespace-pre-wrap break-words">{m.content}</span>
                 )}
+                {streaming && i === messages.length - 1 && m.role === "assistant" && (
+                  <span className="ml-0.5 inline-block h-4 w-1.5 animate-pulse rounded-sm bg-primary align-middle" aria-hidden="true" />
+                )}
               </div>
             </div>
           ))}
 
-          {loading && (
+          {loading && !streaming && (
             <div className="flex justify-start">
               <div className="flex items-center gap-2 rounded-2xl bg-muted px-4 py-2.5 text-sm text-muted-foreground">
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />{" "}

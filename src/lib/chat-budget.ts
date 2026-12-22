@@ -97,14 +97,19 @@ type UsageLike = {
   cost?: number | null;
 } | null | undefined;
 
-/** Isang tumpok na tantiya kapag walang usage ang provider. */
+/**
+ * Isang tumpok na tantiya kapag walang usage ang provider. Sa streaming, ang
+ * usage ay dumarating sa huling chunk lang — kung wala talaga, tantiyahin ang
+ * output mula sa haba ng na-generate na text.
+ */
 export function addUsage(
   totals: TokenTotals,
   usage: UsageLike,
   fallbackInput: number,
+  fallbackOutput = 0,
 ): TokenTotals {
   const input = usage?.prompt_tokens ?? fallbackInput;
-  const output = usage?.completion_tokens ?? 0;
+  const output = usage?.completion_tokens ?? fallbackOutput;
   const reasoning = usage?.completion_tokens_details?.reasoning_tokens ?? 0;
   const cost = typeof usage?.cost === "number" ? usage.cost : null;
 

@@ -3,6 +3,7 @@
 import { useCallback, useRef, useState } from "react";
 import { useLanguage } from "@/components/language-provider";
 import { localized } from "@/lib/language";
+import { SseParser, type ChatEvent } from "@/lib/sse";
 import { toRequestMessages, type ChatMsg } from "@/lib/assistant-messages";
 
 export type { ChatMsg } from "@/lib/assistant-messages";
@@ -67,7 +68,7 @@ function parseQuota(json: QuotaPayload): ChatQuota | null {
     ? {
         code: json.plan.plan_code ?? "trial",
         maxChars: json.plan.max_chars ?? 32000,
-        maxInputTokens: json.plan.max_input_tokens ?? 4096,
+        maxInputTokens: json.plan.max_input_tokens ?? 32768,
         maxOutputTokens: json.plan.max_output_tokens ?? 4096,
         report: json.plan.report === true,
         pdf: json.plan.pdf === true,
@@ -100,6 +101,8 @@ export function useAssistantChat({
   const { language } = useLanguage();
   const [messages, setMessages] = useState<ChatMsg[]>(initialMessages);
   const [loading, setLoading] = useState(false);
+  /** True habang dumarating ang tokens — dito lumalabas ang typing cursor. */
+  const [streaming, setStreaming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<ChatNotice | null>(null);
   const [quota, setQuota] = useState<ChatQuota | null>(initialQuota);
@@ -108,6 +111,18 @@ export function useAssistantChat({
 
   const messagesRef = useRef<ChatMsg[]>(initialMessages);
   const loadingRef = useRef(false);
+
+  const refreshQuota = useCallback(async () => {
+    try {
+      const res = await fetch("/api/chat/quota", { cache: "no-store" });
+      if (!res.ok) return;
+      const json = await res.json();
+      const nextQuota = parseQuota(json);
+      if (nextQuota) setQuota(nextQuota);
+    } catch {
+      // Counter lang ito — hindi dapat humarang sa pag-chat.
+    }
+  }, []);
 
   const send = useCallback(
     async (text: string, mode: ChatMode = "standard") => {
@@ -137,6 +152,19 @@ export function useAssistantChat({
       messagesRef.current = next;
       setMessages(next);
 
+      /** Inaalis ang placeholder kapag walang na-generate na text. */
+      const dropUnanswered = (withPlaceholder: boolean) => {
+        messagesRef.current = messagesRef.current.slice(0, withPlaceholder ? -2 : -1);
+        setMessages(messagesRef.current);
+      };
+
+      const replaceLast = (content: string) => {
+        const list = messagesRef.current.slice();
+        list[list.length - 1] = { role: "assistant", content };
+        messagesRef.current = list;
+        setMessages(list);
+      };
+
       try {
         const res = await fetch("/api/chat", {
           method: "POST",
@@ -148,48 +176,98 @@ export function useAssistantChat({
             requestId: crypto.randomUUID(),
           }),
         });
-        const json = await res.json();
-        const nextQuota = parseQuota(json);
-        if (nextQuota) setQuota(nextQuota);
 
-        if (!res.ok) {
+        // Ang mga tanggihan (credits, plan, limit) ay JSON pa rin; ang sagot
+        // lang ang naka-stream.
+        const contentType = res.headers.get("content-type") ?? "";
+        if (!res.ok || !contentType.includes("text/event-stream") || !res.body) {
+          const json = (await res.json().catch(() => ({}))) as QuotaPayload & {
+            error?: string;
+            code?: string;
+          };
+          const nextQuota = parseQuota(json);
+          if (nextQuota) setQuota(nextQuota);
+
           const code = typeof json.code === "string" ? json.code : "";
-          const message = json.error || localized(language, "Something went wrong", "May problema");
+          const message =
+            json.error || localized(language, "Something went wrong", "May problema");
           if (UPGRADE_CODES.has(code)) {
             setNotice({ kind: "upgrade", message });
           } else {
             setError(message);
           }
           // Huwag itago ang tanong na hindi nasagot — bawiin ito.
-          messagesRef.current = messagesRef.current.slice(0, -1);
-          setMessages(messagesRef.current);
+          dropUnanswered(false);
           return;
         }
 
-        const withReply: ChatMsg[] = [
-          ...messagesRef.current,
-          { role: "assistant", content: json.reply },
-        ];
-        messagesRef.current = withReply;
-        setMessages(withReply);
+        // May stream: maglagay muna ng bakanteng sagot na pupunuin.
+        messagesRef.current = [...messagesRef.current, { role: "assistant", content: "" }];
+        setMessages(messagesRef.current);
 
-        if (typeof json.credits?.charged === "number") {
-          setLastCharge(json.credits.charged);
+        const reader = res.body!.getReader();
+        const decoder = new TextDecoder();
+        const parser = new SseParser();
+
+        let assistant = "";
+        let streamError: string | null = null;
+        let charged: number | null = null;
+        let truncated = false;
+        let outputLimit: number | undefined;
+
+        setStreaming(true);
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+
+          const events: ChatEvent[] = parser.push(decoder.decode(value, { stream: true }));
+          for (const event of events) {
+            if (event.type === "delta") {
+              assistant += event.text;
+              replaceLast(assistant);
+            } else if (event.type === "notice") {
+              setNotice({ kind: event.kind, message: event.message });
+            } else if (event.type === "done") {
+              charged = typeof event.credits.charged === "number" ? event.credits.charged : null;
+              truncated = event.truncated === true;
+              outputLimit = event.outputLimit;
+              if (typeof event.credits.available === "number") {
+                const available = event.credits.available;
+                setQuota((previous) => (previous ? { ...previous, available } : previous));
+              }
+            } else if (event.type === "error") {
+              streamError = event.message;
+            }
+          }
         }
 
-        if (json.truncated === true) {
+        setStreaming(false);
+
+        if (streamError) {
+          // Kung may na-generate na, itago iyon at ipakita ang error sa ibaba.
+          if (!assistant) dropUnanswered(true);
+          setError(streamError);
+        }
+
+        if (charged !== null) setLastCharge(charged);
+
+        if (truncated) {
           setNotice({
             kind: "limit",
             message: localized(
               language,
-              `This answer reached the output limit for your plan (${json.outputLimit ?? "—"} tokens). Ask for the next part, or upgrade for longer answers.`,
-              `Naabot ng sagot na ito ang output limit ng plan mo (${json.outputLimit ?? "—"} tokens). Hilingin ang susunod na bahagi, o mag-upgrade para sa mas mahabang sagot.`,
+              `This answer reached the output limit for your plan (${outputLimit ?? "—"} tokens). Ask for the next part, or upgrade for longer answers.`,
+              `Naabot ng sagot na ito ang output limit ng plan mo (${outputLimit ?? "—"} tokens). Hilingin ang susunod na bahagi, o mag-upgrade para sa mas mahabang sagot.`,
             ),
           });
         }
+
+        void refreshQuota();
       } catch (e) {
-        messagesRef.current = messagesRef.current.slice(0, -1);
-        setMessages(messagesRef.current);
+        const last = messagesRef.current[messagesRef.current.length - 1];
+        // Kung may na-generate na, itago iyon; kung bakante pa lang, bawiin.
+        if (last?.role === "assistant" && !last.content) dropUnanswered(true);
         setError(
           (e as Error).message ||
             localized(language, "Something went wrong. Please try again.", "May problema. Subukan ulit."),
@@ -197,22 +275,11 @@ export function useAssistantChat({
       } finally {
         loadingRef.current = false;
         setLoading(false);
+        setStreaming(false);
       }
     },
-    [language, quota?.plan?.maxChars],
+    [language, quota?.plan?.maxChars, refreshQuota],
   );
 
-  const refreshQuota = useCallback(async () => {
-    try {
-      const res = await fetch("/api/chat/quota", { cache: "no-store" });
-      if (!res.ok) return;
-      const json = await res.json();
-      const nextQuota = parseQuota(json);
-      if (nextQuota) setQuota(nextQuota);
-    } catch {
-      // Counter lang ito — hindi dapat humarang sa pag-chat.
-    }
-  }, []);
-
-  return { messages, send, loading, error, notice, quota, lastCharge, refreshQuota };
+  return { messages, send, loading, streaming, error, notice, quota, lastCharge, refreshQuota };
 }

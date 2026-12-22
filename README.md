@@ -90,6 +90,20 @@ credits      = max(1, ceil(budgeted PHP / ₱0.10))
 - If usage cannot be determined, the request stays `unknown` and is **not**
   treated as free.
 
+### Streaming
+
+`/api/chat` answers over SSE: `{"type":"delta"}` frames carry text as the
+provider produces it, and a final `{"type":"done"}` carries the charge, token
+count and truncation flag. The UI renders a typing cursor and keeps whatever
+arrived.
+
+Streaming does not extend `maxDuration` (60s). What changes is the failure
+mode: if the function is stopped mid-answer, the user keeps the text they
+already saw and gets an error, instead of a blank 504. A client that walks away
+aborts the stream; the route stops reading, settles what was generated, and
+skips saving the chat. If the process dies before settling, `0042` releases the
+reservation.
+
 ## Tech stack
 
 Next.js 16 (App Router) · React 19 · Tailwind CSS v4 · Supabase (Auth + Postgres +
