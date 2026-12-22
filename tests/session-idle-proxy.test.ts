@@ -102,4 +102,20 @@ describe("proxy — sliding 24h session", () => {
 
     expect(res.headers.get("location")).toContain("/assistant");
   });
+
+  it("naka-login na pero bumalik sa landing page: papuntang chat", async () => {
+    session(USER);
+    const res = await proxy(request("/"));
+
+    expect(res.headers.get("location")).toContain("/assistant");
+  });
+
+  it("bumalik sa landing page na may tanong: dala pa rin ang tanong", async () => {
+    session(USER);
+    const res = await proxy(request("/?q=ano+ang+photosynthesis"));
+    const url = new URL(res.headers.get("location") ?? "");
+
+    expect(url.pathname).toBe("/assistant");
+    expect(url.searchParams.get("q")).toBe("ano ang photosynthesis");
+  });
 });

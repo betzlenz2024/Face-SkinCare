@@ -7,7 +7,7 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: "Student AI",
     description: "AI chat at image generation para sa estudyanteng Pinoy.",
     lang: "fil-PH",
-    start_url: "/",
+    start_url: "/assistant",
     scope: "/",
     display: "standalone",
     display_override: ["standalone", "minimal-ui"],
