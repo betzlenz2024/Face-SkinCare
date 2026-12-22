@@ -1,17 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { updateSession } from "@/lib/supabase/proxy";
 import { SESSION_IDLE_COOKIE, idleCookieOptions, isIdleExpired } from "@/lib/session-idle";
-
-const PROTECTED_PREFIXES = [
-  "/dashboard",
-  "/scan",
-  "/analysis",
-  "/routine",
-  "/assistant",
-  "/progress",
-  "/profile",
-  "/settings",
-];
+import { HOME_PATH, PROTECTED_PREFIXES } from "@/lib/routes";
 
 const AUTH_PAGES = ["/login", "/signup"];
 
@@ -78,7 +68,7 @@ export async function proxy(request: NextRequest) {
   }
 
   if (isAuthPage && user) {
-    return redirectWithCookies(request, response, "/dashboard");
+    return redirectWithCookies(request, response, HOME_PATH);
   }
 
   return response;

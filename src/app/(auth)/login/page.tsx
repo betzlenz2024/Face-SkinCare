@@ -9,13 +9,14 @@ import { Button } from "@/components/ui/button";
 import { Input, Label, FieldError } from "@/components/ui/input";
 import { useLanguage } from "@/components/language-provider";
 import { localized } from "@/lib/language";
+import { safeNextPath } from "@/lib/routes";
 
 export function LoginForm({ onSwitchToSignup }: { onSwitchToSignup?: () => void } = {}) {
   const { language } = useLanguage();
   const t = (english: string, filipino: string) => localized(language, english, filipino);
   const router = useRouter();
   const searchParams = useSearchParams();
-  const next = searchParams.get("next") || "/dashboard";
+  const next = safeNextPath(searchParams.get("next"));
   const reason = searchParams.get("reason");
   const supabase = createClient();
 

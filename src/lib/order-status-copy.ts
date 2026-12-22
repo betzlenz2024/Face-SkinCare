@@ -1,4 +1,5 @@
 import type { PushPayload } from "@/lib/push";
+import { HOME_PATH } from "@/lib/routes";
 
 export type ReviewedOrder = {
   id: number;
@@ -17,13 +18,13 @@ export function orderStatusCopy(
       ? {
           title: "Naaprubahan ang order",
           body: `Naidagdag ang ${order.credits} credits sa balanse mo. Salamat!`,
-          url: "/dashboard",
+          url: HOME_PATH,
           tag: `order-${order.id}`,
         }
       : {
           title: "Order approved",
           body: `${order.credits} credits were added to your balance. Thank you!`,
-          url: "/dashboard",
+          url: HOME_PATH,
           tag: `order-${order.id}`,
         };
   }
