@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Loader2, Upload } from "lucide-react";
+import { Check, Copy, Loader2, Upload } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -74,6 +74,7 @@ export function GcashCheckout({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   const pesos = (centavos: number) => `₱${(centavos / 100).toLocaleString("en-PH")}`;
 
@@ -89,7 +90,8 @@ export function GcashCheckout({
       });
       const json = await res.json();
       if (!res.ok || !json?.order_id) {
-        throw new Error(json?.error ?? "order failed");
+        // Ang 503 ay nangangahulugang walang GCash number na naka-set.
+        throw new Error(json?.message ?? json?.error ?? "order failed");
       }
       setOrder(json as CreatedOrder);
     } catch (e) {
@@ -252,15 +254,57 @@ export function GcashCheckout({
             <h2 className="font-display text-lg font-semibold">{localized(language, "Send the payment", "Ipadala ang bayad")}</h2>
             <p className="mt-1 text-sm text-muted-foreground">
               {localized(language, "Send exactly", "Ipadala ang eksaktong")}{" "}
-              <span className="font-medium text-foreground">{pesos(order.amount_php_centavos)}</span>{" "}
-              {localized(language, "to", "kay")}{" "}
-              <span className="font-medium text-foreground">
-                {order.receiver?.number ?? "GCash"}
-              </span>
-              {order.receiver?.name ? ` (${order.receiver.name})` : ""}.
+              <span className="font-medium text-foreground">{pesos(order.amount_php_centavos)}</span>.
             </p>
-            {order.receiver?.note && <p className="mt-1 text-xs text-muted-foreground">{order.receiver.note}</p>}
           </div>
+
+          {order.receiver?.number ? (
+            <div className="rounded-xl border border-border bg-muted/60 p-3">
+              <p className="text-xs text-muted-foreground">
+                {localized(language, "GCash number to send to", "GCash number na padadalhan")}
+              </p>
+              <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="font-display text-xl font-semibold tracking-tight">
+                    {order.receiver.number}
+                  </p>
+                  {order.receiver.name && (
+                    <p className="text-xs text-muted-foreground">{order.receiver.name}</p>
+                  )}
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(order.receiver?.number ?? "");
+                      setCopied(true);
+                      setTimeout(() => setCopied(false), 2000);
+                    } catch {
+                      // Walang clipboard: nakikita naman ang numero sa itaas.
+                    }
+                  }}
+                >
+                  {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                  {copied
+                    ? localized(language, "Copied", "Nakopya")
+                    : localized(language, "Copy number", "Kopyahin")}
+                </Button>
+              </div>
+              {order.receiver.note && (
+                <p className="mt-2 text-xs text-muted-foreground">{order.receiver.note}</p>
+              )}
+            </div>
+          ) : (
+            <p className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+              {localized(
+                language,
+                "The GCash number is not set up yet. Do not send money — contact the admin.",
+                "Wala pang naka-set na GCash number. Huwag munang magpadala ng pera — kontakin ang admin.",
+              )}
+            </p>
+          )}
 
           <div className="space-y-2">
             <Label htmlFor="gcash-ref">{localized(language, "GCash reference number", "GCash reference number")}</Label>
@@ -288,7 +332,10 @@ export function GcashCheckout({
             </Button>
           </div>
 
-          <Button onClick={submitReceipt} disabled={busy || !file || reference.trim().length < 4}>
+          <Button
+            onClick={submitReceipt}
+            disabled={busy || !file || reference.trim().length < 4 || !order.receiver?.number}
+          >
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
             {localized(language, "Submit for review", "Ipasa para sa review")}
           </Button>

@@ -79,9 +79,15 @@
     Add your GCash details to the environment so `/buy` can show them:
 
     ```
-    NEXT_PUBLIC_GCASH_NUMBER=09171234567
-    NEXT_PUBLIC_GCASH_NAME=Juan Dela Cruz
+    GCASH_NUMBER=09171234567
+    GCASH_NAME=Juan Dela Cruz
     ```
+
+    The number comes from these variables, not from the database. Without
+    `GCASH_NUMBER` the order is refused with a 503 and `/buy` tells the user not
+    to send money. Redeploy after changing them — Vercel bakes env vars at build
+    time. The older `NEXT_PUBLIC_GCASH_NUMBER` / `NEXT_PUBLIC_GCASH_NAME` names
+    still work.
 
 11. Paste and run [`supabase/migrations/0009_order_alerts.sql`](../supabase/migrations/0009_order_alerts.sql).
     It adds `order_alerts` to `push_subscriptions` and grants `service_role`

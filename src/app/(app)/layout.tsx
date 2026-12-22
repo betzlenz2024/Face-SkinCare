@@ -6,7 +6,7 @@ import { AppNav } from "@/components/app-nav";
 import { SignOutButton } from "@/components/sign-out-button";
 import { NotificationPrompt } from "@/components/notification-prompt";
 import { MobileHeader } from "@/components/mobile-header";
-import { CreditsBadge } from "@/components/credits-badge";
+import { SidebarCredits } from "@/components/sidebar-credits";
 
 export default async function AppLayout({
   children,
@@ -43,7 +43,7 @@ export default async function AppLayout({
         <AppNav />
 
         <div className="mt-4">
-          <CreditsBadge />
+          <SidebarCredits />
         </div>
 
         <div className="mt-auto rounded-2xl border border-border bg-background/70 p-3">
