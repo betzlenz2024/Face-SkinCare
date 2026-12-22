@@ -25,8 +25,8 @@ const provider = {
 describe("planChat", () => {
   it("sinusunod ang plan output cap", () => {
     const plan = planChat({ flags: TRIAL_FLAGS, systemTokens: 900, canSearch: false, ...provider });
-    // 0041: 4,096 na ang trial, kaya kasya ang buong report.
-    expect(plan.maxOutputTokens).toBe(4_096);
+    // 0048: 8,192 na ang trial, kapareho ng Pro.
+    expect(plan.maxOutputTokens).toBe(8_192);
     expect(plan.maxChars).toBe(32_000);
   });
 

@@ -57,13 +57,15 @@ const KEY_ENV: Record<ProviderName, string> = {
 };
 
 /**
- * Gaano karaming input token ang ipapadala kada request. Ang Groq free tier
- * ay 8K tokens kada minuto (input + output), kaya maliit lang ang budget doon.
+ * Gaano karaming input token ang ipapadala kada request. Ang OpenRouter at
+ * OpenAI ay may 1M/128k na context, kaya 64,000 ang sinusunod — hindi ang
+ * kakayahan nila. Ang Groq free tier ay 8K tokens kada minuto (input + output),
+ * kaya maliit lang ang budget doon.
  * `CHAT_INPUT_TOKEN_BUDGET` ang nag-o-override kapag iba ang plan.
  */
 const DEFAULT_INPUT_BUDGET: Record<ProviderName, number> = {
-  openrouter: 24_000,
-  openai: 24_000,
+  openrouter: 64_000,
+  openai: 64_000,
   groq: 4_000,
 };
 

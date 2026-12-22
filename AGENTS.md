@@ -342,7 +342,7 @@ Not built yet: reconciliation against the GCash statement. The blueprint is
   includes it in `reservedInput`. `0047` splits it into ~700-token chunks with
   page ranges (`chunks.ts`), and `selectChunks` (`chunk-search.ts`) picks the
   ones that match the question with BM25 — no embeddings, no extra provider
-  call. Sending the whole file would blow the 24k input budget, so a long PDF
+  call. Sending the whole file would blow the 64k input budget, so a long PDF
   is *retrieved*, not truncated; the notice names the pages that were read.
   `pdf.ts` must stay out of the chat route's bundle: pdfjs is heavy and only
   `/api/chat/documents` needs it.
@@ -363,7 +363,7 @@ Not built yet: reconciliation against the GCash statement. The blueprint is
 - `0040` holds the verified OpenRouter rate card ($0.098/Mtok in, $0.294/Mtok
   out). Holds are sized from it; settlement still uses `usage.cost`.
 - **Credits bound the spend, not the output cap.** `0041` gives every plan
-  32,000 chars / 32,768 input / 4,096 output and report mode; only Pro gets
+  32,000 chars / 65,536 input / 8,192 output and report mode; only Pro gets
   8,192 output, reasoning and HD images. Do not re-introduce a small per-plan
   output cap to "save money" — the reservation already does that, and a 512
   token cap only truncates honest answers.

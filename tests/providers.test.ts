@@ -82,7 +82,7 @@ describe("chat provider", () => {
     delete process.env.GROQ_API_KEY;
 
     process.env.OPENAI_API_KEY = "sk-test";
-    expect(getChatProvider().inputBudgetTokens).toBe(24_000);
+    expect(getChatProvider().inputBudgetTokens).toBe(64_000);
   });
 
   it("CHAT_INPUT_TOKEN_BUDGET ang nag-o-override", () => {

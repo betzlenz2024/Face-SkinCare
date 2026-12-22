@@ -31,10 +31,10 @@ has been removed; historical data and payment records were preserved.
 
 | Plan | Price | Credits | Validity | Message chars | Input tokens | Output tokens |
 |---|---:|---:|---|---:|---:|---:|
-| Free Trial | ₱0 | 30 | 7 days | 2,000 | 4,096 | 512 |
-| Student Basic | ₱49 | 150 | 30 days | 4,000 | 8,192 | 1,024 |
-| Student Plus | ₱99 | 300 | 30 days | 8,000 | 16,384 | 2,048 |
-| Student Pro | ₱399 | 1,200 | 30 days | 32,000 | 32,768 | 8,192 |
+| Free Trial | ₱0 | 30 | 7 days | 32,000 | 65,536 | 8,192 |
+| Student Basic | ₱49 | 150 | 30 days | 32,000 | 65,536 | 8,192 |
+| Student Plus | ₱99 | 300 | 30 days | 32,000 | 65,536 | 8,192 |
+| Student Pro | ₱399 | 1,200 | 30 days | 32,000 | 65,536 | 8,192 |
 
 Trial is 30 credits with no daily cap — they can all be spent in one day — and
 one image for the whole trial.
@@ -50,14 +50,14 @@ provider is called and returns the unused part, so a plan's exposure is its
 credit balance — not the length of one answer. That is why every plan gets the
 same allowance (`0041`):
 
-| Allowance | Trial · Basic · Plus | Pro |
-|---|---:|---:|
-| Message characters | 32,000 | 32,000 |
-| Input tokens | 32,768 | 32,768 |
-| Output tokens | 4,096 (~3,000 words) | 8,192 |
-| Report mode (headings, tables) | ✅ | ✅ |
-| Deep reasoning | — | ✅ |
-| HD images | — | ✅ |
+| Allowance | Trial · Basic · Plus · Pro |
+|---|---:|
+| Message characters | 32,000 |
+| Input tokens | 65,536 (provider budget: 64,000) |
+| Output tokens | 8,192 (~6,000 words) |
+| Report mode (headings, tables) | ✅ |
+| Deep reasoning | Pro only |
+| HD images | Pro only |
 | Credits | 30 / 150 / 300 | 1,200 |
 
 What still differs is anti-abuse pacing, not capability: the trial has a daily
@@ -140,8 +140,8 @@ it too.
 
 ### Chunks and retrieval
 
-A 200-page thesis is 40,000 tokens — more than the 24,000-token input budget.
-Sending the whole thing would either fail or be cut after the first quarter.
+A 600-page book is 120,000 tokens — more than the 64,000-token input budget.
+Sending the whole thing would either fail or be cut after the first half.
 
 So the text is split on upload into ~700-token chunks (`0047`), each carrying
 its page range. Every question scores the chunks with BM25 — keyword overlap,
@@ -154,7 +154,7 @@ no embeddings, no extra provider call — and sends the best ones that fit.
 | Property | Effect |
 |---|---|
 | Same budget per turn | A long file is no longer truncated at the front |
-| Fewer tokens | An 8k selection costs less than a 24k dump |
+| Fewer tokens | A 30k selection costs less than a 64k dump |
 | Page labels | The model can cite "pahina 41–46" |
 | Local scoring | No embedding cost, no second provider |
 | No keyword match | Falls back to the start of the file |

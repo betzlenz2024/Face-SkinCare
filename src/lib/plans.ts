@@ -27,8 +27,8 @@ export type Entitlement = {
 /** Kapag hindi mabasa ang plan, ito ang ipapatupad — ang pinakamababa. */
 export const TRIAL_FLAGS: PlanFlags = {
   max_chars: 32000,
-  max_input_tokens: 32768,
-  max_output_tokens: 4096,
+  max_input_tokens: 65536,
+  max_output_tokens: 8192,
   // Walang daily cap: ang credits ang hangganan, hindi ang oras.
   daily_chat_limit: null,
   images_per_period: 1,
