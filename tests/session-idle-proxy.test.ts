@@ -38,7 +38,7 @@ describe("proxy — sliding 24h session", () => {
   it("nagsasariwa ng oras sa bawat request", async () => {
     session(USER);
     const before = Date.now();
-    const res = await proxy(request("/dashboard"));
+    const res = await proxy(request("/assistant"));
     const cookie = idleCookieFrom(res);
 
     expect(cookie?.value).toBeDefined();
@@ -47,7 +47,7 @@ describe("proxy — sliding 24h session", () => {
 
   it("hindi pa nag-e-expire kahit 23 oras nang walang galaw", async () => {
     session(USER);
-    const res = await proxy(request("/dashboard", { [SESSION_IDLE_COOKIE]: String(Date.now() - 23 * HOUR) }));
+    const res = await proxy(request("/assistant", { [SESSION_IDLE_COOKIE]: String(Date.now() - 23 * HOUR) }));
 
     expect(res.headers.get("location")).toBeNull();
     expect(Number(idleCookieFrom(res)?.value)).toBeGreaterThan(Date.now() - 1000);
@@ -57,7 +57,7 @@ describe("proxy — sliding 24h session", () => {
     const signOut = vi.fn(async () => NextResponse.next());
     updateSession.mockResolvedValue({ response: NextResponse.next(), user: USER, signOut });
 
-    const res = await proxy(request("/dashboard", { [SESSION_IDLE_COOKIE]: String(Date.now() - 25 * HOUR) }));
+    const res = await proxy(request("/assistant", { [SESSION_IDLE_COOKIE]: String(Date.now() - 25 * HOUR) }));
 
     expect(signOut).toHaveBeenCalledOnce();
     expect(res.headers.get("location")).toContain("/login");
@@ -67,24 +67,24 @@ describe("proxy — sliding 24h session", () => {
 
   it("hindi isinasara kapag walang rekord ng huling kilos", async () => {
     session(USER);
-    const res = await proxy(request("/dashboard"));
+    const res = await proxy(request("/assistant"));
 
     expect(res.headers.get("location")).toBeNull();
   });
 
   it("hindi isinasara kapag basura ang cookie", async () => {
     session(USER);
-    const res = await proxy(request("/dashboard", { [SESSION_IDLE_COOKIE]: "basura" }));
+    const res = await proxy(request("/assistant", { [SESSION_IDLE_COOKIE]: "basura" }));
 
     expect(res.headers.get("location")).toBeNull();
   });
 
   it("wala pang login: papuntang /login, at binubura ang lumang rekord", async () => {
     session(null);
-    const res = await proxy(request("/dashboard", { [SESSION_IDLE_COOKIE]: String(Date.now() - 25 * HOUR) }));
+    const res = await proxy(request("/assistant", { [SESSION_IDLE_COOKIE]: String(Date.now() - 25 * HOUR) }));
 
     expect(res.headers.get("location")).toContain("/login");
-    expect(res.headers.get("location")).toContain("next=%2Fdashboard");
+    expect(res.headers.get("location")).toContain("next=%2Fassistant");
     expect(idleCookieFrom(res)?.value).toBe("");
   });
 
@@ -96,10 +96,10 @@ describe("proxy — sliding 24h session", () => {
     expect(idleCookieFrom(res)).toBeUndefined();
   });
 
-  it("naka-login na pero pumunta sa /login: itinataboy sa dashboard", async () => {
+  it("naka-login na pero pumunta sa /login: itinataboy sa home page", async () => {
     session(USER);
     const res = await proxy(request("/login"));
 
-    expect(res.headers.get("location")).toContain("/dashboard");
+    expect(res.headers.get("location")).toContain("/assistant");
   });
 });

@@ -6,6 +6,7 @@ import { Wallet } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useLanguage } from "@/components/language-provider";
 import { localized } from "@/lib/language";
+import { HOME_PATH } from "@/lib/routes";
 import { Button } from "@/components/ui/button";
 
 const CELO_CHAIN_ID = 42220;
@@ -124,7 +125,7 @@ export function WalletConnectCeloSignIn() {
         throw new Error(t("Your account profile could not be prepared. Apply the latest Supabase migration and try again.", "Hindi na-set up ang profile. I-run ang pinakabagong Supabase migration tapos subukan ulit."));
       }
 
-      router.replace("/dashboard");
+      router.replace(HOME_PATH);
       router.refresh();
     } catch (error) {
       console.error("WalletConnect sign-in failed", {

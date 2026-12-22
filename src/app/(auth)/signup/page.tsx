@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Label, FieldError } from "@/components/ui/input";
 import { useLanguage } from "@/components/language-provider";
 import { localized } from "@/lib/language";
+import { HOME_PATH } from "@/lib/routes";
 
 export function SignupForm({ onSwitchToLogin }: { onSwitchToLogin?: () => void } = {}) {
   const { language } = useLanguage();
@@ -47,7 +48,7 @@ export function SignupForm({ onSwitchToLogin }: { onSwitchToLogin?: () => void }
       if (!available) { setErrors({ username: t("That username is already taken", "Nakuha na ang username na iyon") }); return; }
       const { data, error } = await supabase.auth.signUp({ email: form.email, password: form.password, options: { data: { username: form.username, full_name: form.fullName, age_confirmed: true } } });
       if (error) { setErrors({ form: t("Could not create your account. Check your details and try again.", "Hindi nagawa ang account. Check ang mga nilagay mo tapos subukan ulit.") }); return; }
-      if (data.session) { router.push("/dashboard"); router.refresh(); }
+      if (data.session) { router.push(HOME_PATH); router.refresh(); }
       else { setAwaitingEmailConfirmation(true); setMessage(t("A verification code has been sent to your email.", "Naipadala na ang verification code sa email mo.")); }
     } catch (err) {
       const messageText = (err as Error).message;
@@ -63,7 +64,7 @@ export function SignupForm({ onSwitchToLogin }: { onSwitchToLogin?: () => void }
     try {
       const { error } = await supabase.auth.verifyOtp({ email: form.email, token, type: "email" });
       if (error) { setErrors({ code: t("The code is invalid or expired. Try again or request a new code.", "Mali o expired na ang code. Subukan ulit o humingi ng bago.") }); return; }
-      router.replace("/dashboard"); router.refresh();
+      router.replace(HOME_PATH); router.refresh();
     } catch { setErrors({ code: t("Could not verify your email. Please try again.", "Hindi natuloy ang verify. Subukan ulit.") }); }
     finally { setLoading(false); }
   }

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isPushConfigured, sendPush } from "@/lib/push";
+import { HOME_PATH } from "@/lib/routes";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -56,7 +57,7 @@ export async function POST() {
         body: filipino
           ? "Ito ang test push mula sa Student AI."
           : "This is a test push from Student AI.",
-        url: "/dashboard",
+        url: HOME_PATH,
         tag: "push-test",
       },
     );
