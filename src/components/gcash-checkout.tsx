@@ -14,6 +14,14 @@ import { compressImage } from "@/lib/compress-image";
 export type Plan = { code: string; priceCentavos: number; credits: number; days: number };
 export type OrderRow = { id: string; amountCentavos: number; status: string; createdAt: string };
 
+export type CurrentPlan = {
+  code: string;
+  credits: number;
+  priceCentavos: number;
+  expiresAt: string | null;
+  isTrial: boolean;
+};
+
 type CreatedOrder = {
   ok?: boolean;
   order_id: string;
@@ -31,7 +39,29 @@ const STATUS_COPY: Record<string, [string, string]> = {
   expired: ["Expired", "Nag-expire"],
 };
 
-export function GcashCheckout({ plans, orders }: { plans: Plan[]; orders: OrderRow[] }) {
+const PLAN_NAMES: Record<string, [string, string]> = {
+  trial: ["Free Trial", "Free Trial"],
+  basic: ["Student Basic", "Student Basic"],
+  plus: ["Student Plus", "Student Plus"],
+  pro: ["Student Pro", "Student Pro"],
+};
+
+export function GcashCheckout({
+  plans,
+  orders,
+  current,
+  catalogSource,
+  drift,
+  isAdmin,
+}: {
+  plans: Plan[];
+  orders: OrderRow[];
+  current: CurrentPlan;
+  catalogSource: "db" | "fallback";
+  /** Mga plan code na hindi tugma ang presyo sa code at sa database. */
+  drift: string[];
+  isAdmin: boolean;
+}) {
   const supabase = createClient();
   const router = useRouter();
   const { language } = useLanguage();
@@ -128,8 +158,61 @@ export function GcashCheckout({ plans, orders }: { plans: Plan[]; orders: OrderR
     }
   }
 
+  const currentName = PLAN_NAMES[current.code] ?? [current.code, current.code];
+
   return (
     <div className="space-y-6">
+      {/* Ang nabiling plan ay may sariling presyo at credits. Ipinapakita ito
+          nang hiwalay, kung hindi ay mukhang "hindi pa na-apply" ang bagong
+          presyo kahit tama naman ang billing. */}
+      <Card className="space-y-2">
+        <h2 className="font-display text-lg font-semibold">
+          {localized(language, "Your current plan", "Kasalukuyang plan mo")}
+        </h2>
+        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+          <span className="font-medium">
+            {localized(language, currentName[0], currentName[1])}
+          </span>
+          <span className="text-sm text-muted-foreground">
+            {current.isTrial ? localized(language, "free", "libre") : pesos(current.priceCentavos)}
+            {current.credits > 0 ? ` · ${current.credits} credits` : ""}
+          </span>
+        </div>
+        {current.expiresAt && (
+          <p className="text-xs text-muted-foreground">
+            {localized(language, "Valid until", "Valid hanggang")}{" "}
+            {new Date(current.expiresAt).toLocaleDateString(language === "en" ? "en-US" : "fil-PH")}
+          </p>
+        )}
+        <p className="text-xs text-muted-foreground">
+          {localized(
+            language,
+            "The price and credits you already paid for do not change. The prices below apply to your next purchase.",
+            "Hindi nagbabago ang presyo at credits na binayaran mo na. Ang mga presyo sa ibaba ay para sa susunod na bili.",
+          )}
+        </p>
+      </Card>
+
+      {catalogSource === "fallback" && (
+        <p className="rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-400">
+          {localized(
+            language,
+            "The price list could not be loaded from the server. Refresh before paying — the amount charged always comes from the server.",
+            "Hindi mabasa ang presyo mula sa server. I-refresh bago magbayad — ang sisingilin ay laging galing sa server.",
+          )}
+        </p>
+      )}
+
+      {isAdmin && drift.length > 0 && (
+        <p className="rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive">
+          {localized(
+            language,
+            `Admin: the database price differs from the code for ${drift.join(", ")}. Run the pending migration — /api/orders charges the database price.`,
+            `Admin: iba ang presyo sa database kaysa sa code para sa ${drift.join(", ")}. Patakbuhin ang pending migration — ang sisingilin ng /api/orders ay presyo sa database.`,
+          )}
+        </p>
+      )}
+
       <Card>
         <h2 className="font-display text-lg font-semibold">{localized(language, "Choose a plan", "Pumili ng plan")}</h2>
         <div className="mt-4 grid gap-3 sm:grid-cols-3">
@@ -226,16 +309,23 @@ export function GcashCheckout({ plans, orders }: { plans: Plan[]; orders: OrderR
         <Card>
           <h2 className="font-display text-lg font-semibold">{localized(language, "Recent orders", "Mga nakaraang order")}</h2>
           <ul className="mt-3 divide-y divide-border text-sm">
-            {orders.map((o) => {
+            {orders.map((o, index) => {
               const copy = STATUS_COPY[o.status] ?? [o.status, o.status];
+              const isCurrent = index === 0 && o.status === "activated";
               return (
                 <li key={o.id} className="flex items-center justify-between gap-3 py-2">
                   <span className="text-muted-foreground">
                     {new Date(o.createdAt).toLocaleDateString(language === "en" ? "en-US" : "fil-PH")}
                   </span>
                   <span className="font-medium">{pesos(o.amountCentavos)}</span>
-                  <span className="rounded-full bg-muted px-2 py-0.5 text-xs">
-                    {localized(language, copy[0], copy[1])}
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-xs ${
+                      isCurrent ? "bg-primary/10 font-medium text-foreground" : "bg-muted"
+                    }`}
+                  >
+                    {isCurrent
+                      ? localized(language, "Current plan", "Kasalukuyang plan")
+                      : localized(language, copy[0], copy[1])}
                   </span>
                 </li>
               );
