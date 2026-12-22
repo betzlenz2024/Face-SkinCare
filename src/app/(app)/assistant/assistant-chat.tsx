@@ -31,7 +31,7 @@ export function AssistantChat({
   const [input, setInput] = useState("");
   const [mode, setMode] = useState<ChatMode>("standard");
   const endRef = useRef<HTMLDivElement>(null);
-  const { messages, send, loading, error, notice, quota } = useAssistantChat({
+  const { messages, send, loading, error, notice, quota, lastCharge } = useAssistantChat({
     initialMessages,
     initialQuota,
   });
@@ -222,11 +222,22 @@ export function AssistantChat({
               />
               {maxChars !== null && (
                 <p
-                  className={`mt-1 text-right text-xs ${
+                  className={`mt-1 flex items-center justify-between gap-2 text-xs ${
                     overLimit ? "text-destructive" : "text-muted-foreground"
                   }`}
                 >
-                  {input.length.toLocaleString()} / {maxChars.toLocaleString()}
+                  <span>
+                    {lastCharge !== null
+                      ? localized(
+                          language,
+                          `${lastCharge} credit${lastCharge === 1 ? "" : "s"} used for the last answer`,
+                          `${lastCharge} credit ang nagamit sa huling sagot`,
+                        )
+                      : ""}
+                  </span>
+                  <span>
+                    {input.length.toLocaleString()} / {maxChars.toLocaleString()}
+                  </span>
                 </p>
               )}
             </div>

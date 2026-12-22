@@ -299,3 +299,28 @@ Not built yet: reconciliation against the GCash statement. The blueprint is
 - **GoodDollar** is intentionally disabled (`create_gooddollar_order` returns
   `disabled`). Do not "fix" it by accepting a shared receiver address: a G$
   transfer cannot be attributed to an order without a per-order deposit address.
+
+## Student AI — chat enforcement (0040)
+
+- `/api/chat` loads the plan with `loadEntitlement()` and enforces
+  `max_chars` (new user message only — never historical assistant replies),
+  `daily_chat_limit`, `report` for `mode: "extended"`, `reasoning` for Pro
+  long-form, and passes `max_tokens` to the provider. `planChat()` in
+  `src/lib/chat-budget.ts` combines plan flags, the provider input budget and the
+  context window, and reserves room for the tool schema and search results.
+- **Money RPCs need the admin client.** After `0034` revoked them from
+  `authenticated`, `reserve_credits` / `settle_credits` / `release_credits` /
+  `mark_usage_unknown` / `grant_trial_for` only work through
+  `createAdminClient()`. A user-scoped client gets `permission denied` and every
+  chat returns 503.
+- **One reservation per request id.** The client sends `requestId`; it becomes
+  `usage_requests.idempotency_key`, so a retry replays instead of charging twice.
+  `reserve_hold` also enforces `max_concurrent_requests` (1) per account.
+- **Settle once, with every call.** Tool rounds are separate billable provider
+  requests; `addUsage()` sums their usage and `settle_credits_usd` charges the
+  total. Never settle inside the loop.
+- **Uncertain usage is not free.** A failure after the provider was called goes
+  to `mark_usage_unknown`, which keeps the hold and books the full cap; only a
+  failure before the call (or a 4xx) releases the hold.
+- `0040` holds the verified OpenRouter rate card ($0.098/Mtok in, $0.294/Mtok
+  out). Holds are sized from it; settlement still uses `usage.cost`.

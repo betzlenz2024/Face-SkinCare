@@ -1,9 +1,12 @@
 import Link from "next/link";
 import { ArrowRight, BookOpen, Image as ImageIcon, MessageCircle, ShieldCheck, Sparkles, Wallet } from "lucide-react";
 import { LinkButton } from "@/components/ui/link-button";
+import { localized } from "@/lib/language";
 import { HomeInstallGate } from "@/components/home-install-gate";
 import { LanguageSelector } from "@/components/language-selector";
 import { getLanguage } from "@/lib/language-server";
+import { loadPlanCatalog } from "@/lib/plan-catalog";
+import { phpFromCentavos } from "@/lib/money";
 
 export default async function LandingPage() {
   const language = await getLanguage();
@@ -21,12 +24,22 @@ export default async function LandingPage() {
         { icon: BookOpen, title: "Para sa estudyanteng Pinoy", body: "English o Taglish, tugma sa paraan ng pag-aaral natin." },
       ];
 
-  const plans = [
-    { name: isEnglish ? "Trial" : "Trial", price: "₱0", credits: 30, note: isEnglish ? "30 credits, once per account" : "30 credits, isang beses kada account" },
-    { name: "Basic", price: "₱49", credits: 150, note: isEnglish ? "per 30 days" : "kada 30 araw" },
-    { name: "Plus", price: "₱99", credits: 300, note: isEnglish ? "per 30 days" : "kada 30 araw" },
-    { name: "Pro", price: "₱199", credits: 600, note: isEnglish ? "per 30 days" : "kada 30 araw" },
-  ];
+  const names: Record<string, string> = {
+    trial: "Free Trial",
+    basic: "Student Basic",
+    plus: "Student Plus",
+    pro: "Student Pro",
+  };
+
+  const plans = (await loadPlanCatalog()).map((plan) => ({
+    name: names[plan.code] ?? plan.code,
+    price: phpFromCentavos(plan.priceCentavos),
+    credits: plan.credits,
+    note:
+      plan.code === "trial"
+        ? localized(language, `${plan.credits} credits, once per account`, `${plan.credits} credits, isang beses kada account`)
+        : localized(language, `per ${plan.ttlDays} days`, `kada ${plan.ttlDays} araw`),
+  }));
 
   return (
     <HomeInstallGate>

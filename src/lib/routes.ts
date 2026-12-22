@@ -2,8 +2,8 @@
  * Where a signed-in student lands. `/` stays the public landing page, so every
  * post-auth redirect goes here instead of to `/`.
  *
- * Keep this pointed at a real page: after the skincare removal the old
- * `/dashboard` target was left behind and every signup ended on a 404.
+ * Keep this pointed at a real page: a stale target here sends every new
+ * signup to a 404.
  */
 export const HOME_PATH = "/assistant";
 

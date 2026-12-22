@@ -14,8 +14,10 @@ has been removed; historical data and payment records were preserved.
 
 - **Accounts** — email/password signup and login through Supabase Auth, protected
   routes, session handling.
-- **AI chat** — server-side chat with web search, Markdown rendering, and a
-  per-plan character limit, input-token budget and output-token cap.
+- **AI chat** — server-side chat with web search and Markdown rendering. The
+  plan's character limit, input-token budget and output-token cap are enforced
+  in `/api/chat` and passed to the provider as `max_tokens`; the frontend only
+  displays them.
 - **Image generation** — one image at a time, charged in credits before the
   request is sent.
 - **Credits** — a ledger with lots, holds, settlement and expiry. One credit
@@ -41,6 +43,18 @@ Limits live in `plan_versions.feature_flags` and are enforced by the server, not
 by hidden UI. `plan_versions` is append-only: new prices are new versions, so
 existing subscribers keep the terms they bought.
 
+| Check | Where |
+|---|---|
+| Message characters | `checkUserMessage()` on the newest user message only |
+| Total input tokens | `planChat()` — system prompt + tool schema + history + messages |
+| Output tokens | `max_tokens` on every provider call |
+| Daily chat requests (trial) | `chat_requests_today()` before reserving |
+| Report mode, PDF, HD images, reasoning | `flags.report` / `flags.pdf` / `flags.image_quality` / `flags.reasoning` |
+| Images per period (trial) | `images_used()` in `/api/images` |
+
+Historical assistant replies are never checked against the character limit —
+only the message the user is sending now.
+
 ## Credit model
 
 ```
@@ -50,7 +64,8 @@ credits      = max(1, ceil(budgeted PHP / ₱0.10))
 
 - The maximum cost is reserved **before** the provider is called.
 - Settlement uses the provider's reported `usage.cost` when available, otherwise
-  a conservative token estimate.
+  a conservative token estimate. Costs of every model call in a request (tool
+  rounds included) are summed, and reasoning tokens are billed as output.
 - Unused reservation is released. A balance can never go negative.
 - If a verified cost exceeds its reservation, the variance is recorded, the AI is
   paused, and an admin must clear `platform_settings.ai_paused`.
@@ -122,13 +137,20 @@ npm run build
 
 ## Known limitations
 
+- **PDF analysis is not built.** The `pdf` flag is exposed and Plus+ owns it, but
+  there is no upload or extraction endpoint yet.
+- **One text model.** Plan flags describe `basic` / `advanced` / `reasoning`
+  tiers, but the deployment serves a single allowlisted model. Deep reasoning is
+  requested only for Pro in long-form mode.
 - **GoodDollar is disabled.** A direct G$ transfer cannot be attributed to an
   order without a unique deposit address per order. Until an address-generation
   or custody service is in place, the checkout returns `disabled` rather than
   simulating a successful payment. Historical GoodDollar records are untouched.
-- **OpenRouter rate card is provisional.** Holds use placeholder rates; final
-  charges use the provider's reported cost. Update `model_rates` after verifying
-  the invoice.
+- **OpenRouter rate card is verified, not contractual.** `0040` records
+  $0.098/Mtok input and $0.294/Mtok output for
+  `deepseek/deepseek-v4.1-flash-1017`, checked against
+  `https://openrouter.ai/api/v1/models`. Re-check it when the provider changes
+  prices; final charges always use the reported `usage.cost`.
 - **HD images are priced provisionally** at two standard units until the real
   high-quality price is verified.
 - **Chat responses are capped by the 60-second route limit.** Raising output

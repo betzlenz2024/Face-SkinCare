@@ -43,6 +43,30 @@ type Summary = {
   trial_slots?: number;
 };
 
+type AiUsage = {
+  requests?: number;
+  calls?: number;
+  input_tokens?: number;
+  output_tokens?: number;
+  reasoning_tokens?: number;
+  unknown_usage?: number;
+  estimated_php_micros?: number;
+  actual_php_micros?: number;
+  actual_usd_micros?: number;
+  reserved_credits?: number;
+  consumed_credits?: number;
+  released_credits?: number;
+  outstanding_credits?: number;
+  ai_paused?: boolean;
+};
+
+function tokens(n: number | undefined): string {
+  const value = n ?? 0;
+  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(2)}M`;
+  if (value >= 1_000) return `${(value / 1_000).toFixed(1)}K`;
+  return String(value);
+}
+
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
   return (
     <div className="rounded-xl border border-border bg-card p-4">
@@ -65,8 +89,12 @@ export default async function AdminFinancePage() {
   const { data: isAdmin } = await supabase.rpc("is_admin");
   if (isAdmin !== true) redirect("/assistant");
 
-  const { data, error } = await supabase.rpc("finance_summary", { p_days: 30 });
+  const [{ data, error }, { data: usageData }] = await Promise.all([
+    supabase.rpc("finance_summary", { p_days: 30 }),
+    supabase.rpc("ai_usage_summary", { p_days: 30 }),
+  ]);
   const summary = data as Summary | null;
+  const usage = usageData as AiUsage | null;
 
   if (error || !summary) {
     return (
@@ -252,6 +280,61 @@ export default async function AdminFinancePage() {
           </>
         )}
       </div>
+
+      {usage && (
+        <div className="rounded-xl border border-border bg-card p-4">
+          <p className="text-sm font-medium">{localized(language, "AI usage", "Paggamit ng AI")}</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {localized(
+              language,
+              "Estimated is the padded credit budget; actual is what the provider charged.",
+              "Ang estimated ay ang naka-buffer na credit budget; ang actual ang sinisingil ng provider.",
+            )}
+          </p>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Stat
+              label={localized(language, "Input tokens", "Input tokens")}
+              value={tokens(usage.input_tokens)}
+              hint={`${usage.requests ?? 0} ${localized(language, "requests", "request")} · ${usage.calls ?? 0} ${localized(language, "calls", "tawag")}`}
+            />
+            <Stat
+              label={localized(language, "Output tokens", "Output tokens")}
+              value={tokens(usage.output_tokens)}
+              hint={`${tokens(usage.reasoning_tokens)} ${localized(language, "reasoning", "reasoning")}`}
+            />
+            <Stat
+              label={localized(language, "Estimated cost", "Tantiyang gastos")}
+              value={phpFromMicros(usage.estimated_php_micros ?? 0)}
+              hint={localized(language, "padded hold", "may buffer na hold")}
+            />
+            <Stat
+              label={localized(language, "Actual cost", "Totoong gastos")}
+              value={phpFromMicros(usage.actual_php_micros ?? 0)}
+              hint={`$${(((usage.actual_usd_micros ?? 0) / 1_000_000)).toFixed(4)} USD`}
+            />
+            <Stat
+              label={localized(language, "Reserved credits", "Nakareserbang credits")}
+              value={String(usage.reserved_credits ?? 0)}
+              hint={localized(language, "still in flight", "hindi pa settled")}
+            />
+            <Stat
+              label={localized(language, "Consumed credits", "Nagamit na credits")}
+              value={String(usage.consumed_credits ?? 0)}
+              hint={`${usage.released_credits ?? 0} ${localized(language, "released", "naibalik")}`}
+            />
+            <Stat
+              label={localized(language, "Credit obligation", "Obligasyon sa credits")}
+              value={String(usage.outstanding_credits ?? 0)}
+              hint={localized(language, "unspent paid credits", "hindi pa nagagamit")}
+            />
+            <Stat
+              label={localized(language, "Unreconciled", "Hindi pa reconciled")}
+              value={String(usage.unknown_usage ?? 0)}
+              hint={usage.ai_paused ? localized(language, "AI paused", "Naka-pause ang AI") : localized(language, "AI running", "Tumatakbo ang AI")}
+            />
+          </div>
+        </div>
+      )}
 
       <div className="rounded-xl border border-border bg-card p-4">
         <p className="text-sm font-medium">{localized(language, "Daily revenue", "Araw-araw na kita")}</p>

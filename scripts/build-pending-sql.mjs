@@ -25,6 +25,8 @@ const SECTIONS = [
   { file: "0036_student_ai_finance_v2.sql", title: "0036 — Student AI: finance_summary() v2 (kita kada plan, variance)" },
   { file: "0037_student_ai_openrouter_image_rate.sql", title: "0037 — Student AI: rate row para sa OpenRouter image model" },
   { file: "0038_student_ai_groq_rate.sql", title: "0038 — Student AI: rate row para sa Groq (gpt-oss-120b)" },
+  { file: "0039_student_ai_token_usage.sql", title: "0039 — Student AI: token usage sa ledger + ai_usage_summary()" },
+  { file: "0040_student_ai_verified_rates.sql", title: "0040 — Student AI: verified na OpenRouter rate card" },
 ];
 
 const HEADER = `-- ============================================================================

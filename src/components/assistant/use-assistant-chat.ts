@@ -103,6 +103,8 @@ export function useAssistantChat({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<ChatNotice | null>(null);
   const [quota, setQuota] = useState<ChatQuota | null>(initialQuota);
+  /** Credits na aktwal na nabawas sa huling sagot. */
+  const [lastCharge, setLastCharge] = useState<number | null>(null);
 
   const messagesRef = useRef<ChatMsg[]>(initialMessages);
   const loadingRef = useRef(false);
@@ -128,6 +130,7 @@ export function useAssistantChat({
       loadingRef.current = true;
       setError(null);
       setNotice(null);
+      setLastCharge(null);
       setLoading(true);
 
       const next: ChatMsg[] = [...messagesRef.current, { role: "user", content: trimmed }];
@@ -170,6 +173,10 @@ export function useAssistantChat({
         messagesRef.current = withReply;
         setMessages(withReply);
 
+        if (typeof json.credits?.charged === "number") {
+          setLastCharge(json.credits.charged);
+        }
+
         if (json.truncated === true) {
           setNotice({
             kind: "limit",
@@ -207,5 +214,5 @@ export function useAssistantChat({
     }
   }, []);
 
-  return { messages, send, loading, error, notice, quota, refreshQuota };
+  return { messages, send, loading, error, notice, quota, lastCharge, refreshQuota };
 }

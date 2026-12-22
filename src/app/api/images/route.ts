@@ -12,6 +12,8 @@ export const maxDuration = 120;
 const bodySchema = z.object({
   prompt: z.string().trim().min(3).max(1000),
   size: z.enum(["1024x1024", "1024x1536", "1536x1024"]).default("1024x1024"),
+  /** Stable para sa retry: parehong id, parehong reservation. */
+  requestId: z.string().uuid().optional(),
 });
 
 type ReserveResult = {
@@ -48,6 +50,15 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error("image model configuration error:", error);
     return NextResponse.json({ error: "not configured" }, { status: 503 });
+  }
+
+  const { data: paused } = await admin
+    .from("platform_settings")
+    .select("value")
+    .eq("key", "ai_paused")
+    .maybeSingle();
+  if (paused?.value === true) {
+    return NextResponse.json({ error: "ai paused", code: "ai_paused" }, { status: 503 });
   }
 
   const entitlement = await loadEntitlement(admin, user.id);
@@ -115,7 +126,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "cannot accept requests right now" }, { status: 503 });
   }
 
+  let providerCalled = false;
   try {
+    providerCalled = true;
     const result = await imageProvider.client.images.generate({
       model: imageProvider.model,
       prompt: parsed.data.prompt,
@@ -178,10 +191,21 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     console.error("image route error:", error);
-    await admin.rpc("release_credits", {
-      p_usage_id: reservation.usage_id,
-      p_reason: "provider_error",
-    });
+    // Kapag naipadala na sa provider, may gastos na — huwag ipagpalagay na
+    // libre. Ang admin ang magre-reconcile.
+    const status = (error as { status?: unknown } | null)?.status;
+    const beforeCharge = typeof status === "number" && status >= 400 && status < 500 && status !== 429;
+    if (providerCalled && !beforeCharge) {
+      await admin.rpc("mark_usage_unknown", {
+        p_usage_id: reservation.usage_id,
+        p_reason: "image_error_after_call",
+      });
+    } else {
+      await admin.rpc("release_credits", {
+        p_usage_id: reservation.usage_id,
+        p_reason: "provider_error",
+      });
+    }
     return NextResponse.json({ error: "image generation failed" }, { status: 500 });
   }
 }
