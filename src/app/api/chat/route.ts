@@ -29,6 +29,7 @@ import { readCreditSummary } from "@/lib/credits";
 import { DEFAULT_CONVERSATION_TITLE, conversationTitle, isUntitled } from "@/lib/conversations";
 import { chunkPages, type Chunk } from "@/lib/chunks";
 import { selectChunks } from "@/lib/chunk-search";
+import { notesComplete, notesText } from "@/lib/full-read";
 
 export const maxDuration = 60;
 
@@ -325,7 +326,7 @@ export async function POST(request: Request) {
     documentIds.length
       ? supabase
           .from("chat_document_chunks")
-          .select("document_id, idx, page_from, page_to, content, tokens")
+          .select("document_id, idx, page_from, page_to, content, tokens, note")
           .in("document_id", documentIds)
           .order("idx", { ascending: true })
       : Promise.resolve({ data: [] as Record<string, unknown>[] }),
@@ -340,6 +341,7 @@ export async function POST(request: Request) {
       pageTo: row.page_to as number,
       content: row.content as string,
       tokens: row.tokens as number,
+      note: (row.note as string | null) ?? null,
     });
     chunksByDocument.set(row.document_id as string, list);
   }
@@ -370,6 +372,22 @@ export async function POST(request: Request) {
   const documentMessages: ChatCompletionMessageParam[] = [];
 
   for (const document of loadedDocuments) {
+    // Kumpleto na ang note ng lahat ng pahina ("basahin ang buong file"):
+    // iyon ang gamitin, dahil may buong saklaw ito at mas mura sa tokens.
+    if (notesComplete(document.chunks)) {
+      const notes = notesText(document.chunks);
+      const notesSize = estimateChars(notes);
+      if (notesSize <= left) {
+        left -= notesSize;
+        documentTokens += notesSize;
+        documentMessages.push({
+          role: "user" as const,
+          content: `[Attached file: ${document.filename} (whole file, ${document.pages} pages, one note per page)]\n\n${notes}`,
+        });
+        continue;
+      }
+    }
+
     const picked = selectChunks(document.chunks, lastUser.content, left);
     if (!picked.chunks.length) {
       trimmedDocuments = true;

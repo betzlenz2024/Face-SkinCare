@@ -24,6 +24,10 @@ export interface ChatDocument {
   id: string;
   filename: string;
   pages: number;
+  /** Ilang chunk ang nabuo — batayan ng tantya sa "basahin ang buong file". */
+  chunks?: number;
+  /** Kumpleto na ang note ng lahat ng pahina. */
+  notesComplete?: boolean;
 }
 
 export interface PlanInfo {
@@ -126,6 +130,8 @@ export function useAssistantChat({
   const [streaming, setStreaming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<ChatNotice | null>(null);
+  /** Progress ng "basahin ang buong file": ilang note na ang naitala. */
+  const [reading, setReading] = useState<{ notes: number; total: number } | null>(null);
   const [quota, setQuota] = useState<ChatQuota | null>(initialQuota);
   /** Credits na aktwal na nabawas sa huling sagot. */
   const [lastCharge, setLastCharge] = useState<number | null>(null);
@@ -275,6 +281,7 @@ export function useAssistantChat({
         const json = (await res.json().catch(() => ({}))) as {
           document?: ChatDocument;
           truncated?: boolean;
+          chunks?: number;
           error?: string;
           message?: string;
           code?: string;
@@ -289,7 +296,7 @@ export function useAssistantChat({
           return;
         }
 
-        setDocument(json.document);
+        setDocument({ ...json.document, chunks: json.chunks ?? 0, notesComplete: false });
         if (json.truncated) {
           setNotice({
             kind: "limit",
@@ -311,6 +318,67 @@ export function useAssistantChat({
     },
     [language],
   );
+
+  /**
+   * Binabasa ang buong file, anim na chunk kada request. Hindi kayang gawin
+   * sa isang tawag: 200 pahina ay lampas sa 60s na limitasyon ng function.
+   */
+  const readWholeDocument = useCallback(async () => {
+    if (!document) return;
+    setReading({ notes: 0, total: document.chunks ?? 0 });
+    setError(null);
+    setNotice(null);
+
+    try {
+      for (let round = 0; round < 200; round += 1) {
+        const res = await fetch(`/api/chat/documents/${document.id}/read`, { method: "POST" });
+        const json = (await res.json().catch(() => ({}))) as {
+          done?: boolean;
+          processed?: number;
+          notes?: number;
+          total?: number;
+          message?: string;
+          code?: string;
+        };
+
+        if (!res.ok) {
+          setNotice({
+            kind: json.code === "insufficient_credits" ? "upgrade" : "limit",
+            message:
+              json.message ??
+              localized(language, "Could not read the whole file.", "Hindi nabasa ang buong file."),
+          });
+          return;
+        }
+
+        setReading({ notes: json.notes ?? 0, total: json.total ?? 0 });
+
+        if (json.done) {
+          setDocument((current) => (current ? { ...current, notesComplete: true } : current));
+          setNotice({
+            kind: "limit",
+            message: localized(
+              language,
+              "The whole file has been read. Every question now covers all of its pages.",
+              "Nabasa na ang buong file. Saklaw na ng bawat tanong ang lahat ng pahina.",
+            ),
+          });
+          return;
+        }
+
+        // Walang naiproseso: huwag mag-loop nang walang hanggan.
+        if (!json.processed) return;
+      }
+    } catch {
+      setNotice({
+        kind: "limit",
+        message: localized(language, "Could not read the whole file.", "Hindi nabasa ang buong file."),
+      });
+    } finally {
+      setReading(null);
+      void refreshQuota();
+    }
+  }, [document, language, refreshQuota]);
 
   const removeDocument = useCallback(async () => {
     const current = document;
@@ -557,6 +625,8 @@ export function useAssistantChat({
     deleteConversation,
     refreshConversations,
     renameConversation,
+    reading,
+    readWholeDocument,
     document,
     attaching,
     attachDocument,
