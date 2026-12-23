@@ -12,6 +12,8 @@ export type Chunk = {
   pageTo: number;
   content: string;
   tokens: number;
+  /** Buod ng chunk pagkatapos ng "basahin ang buong file" (0049). */
+  note?: string | null;
 };
 
 /**

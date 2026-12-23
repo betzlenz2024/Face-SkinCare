@@ -28,6 +28,7 @@ import { useLanguage } from "@/components/language-provider";
 import { localized } from "@/lib/language";
 import { creditsLevel, shouldShowCharCounter, shouldShowSend } from "@/lib/assistant-ui";
 import { displayTitle } from "@/lib/conversations";
+import { estimateReadCredits } from "@/lib/full-read";
 import { MessageMarkdown } from "@/components/message-markdown";
 import {
   assistantGreeting,
@@ -82,6 +83,8 @@ export function AssistantChat({
     attaching,
     attachDocument,
     removeDocument,
+    reading,
+    readWholeDocument,
   } = useAssistantChat({
     initialMessages,
     initialQuota,
@@ -94,6 +97,8 @@ export function AssistantChat({
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
   const [plusMenu, setPlusMenu] = useState(false);
+  /** Dalawang tapag bago gumastos: "basahin ang buong file" ay maraming credits. */
+  const [confirmRead, setConfirmRead] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
@@ -429,6 +434,52 @@ export function AssistantChat({
                 >
                   <X className="h-3.5 w-3.5" aria-hidden="true" />
                 </button>
+              </div>
+            )}
+
+            {document && !document.notesComplete && (document.chunks ?? 0) > 1 && (
+              <div className="mb-2 flex flex-wrap items-center gap-2 px-1 text-xs text-muted-foreground">
+                {reading ? (
+                  <span>
+                    {localized(language, "Reading the whole file", "Binabasa ang buong file")} ·{" "}
+                    {reading.notes}/{reading.total}
+                  </span>
+                ) : confirmRead ? (
+                  <>
+                    <span>
+                      {localized(language, "Read every page? About", "Basahin ang lahat ng pahina? Mga")}{" "}
+                      {estimateReadCredits(document.chunks ?? 0)}{" "}
+                      {localized(language, "credits", "credits")}.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setConfirmRead(false);
+                        void readWholeDocument();
+                      }}
+                      className="rounded-full bg-primary/10 px-2 py-0.5 font-medium text-primary hover:bg-primary/20"
+                    >
+                      {localized(language, "Start", "Simulan")}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmRead(false)}
+                      className="rounded-full px-2 py-0.5 hover:bg-muted"
+                    >
+                      {localized(language, "Cancel", "Huwag")}
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmRead(true)}
+                    className="rounded-full bg-muted px-2 py-0.5 hover:bg-primary/10 hover:text-primary"
+                  >
+                    {localized(language, "Read the whole file", "Basahin ang buong file")} · ~
+                    {estimateReadCredits(document.chunks ?? 0)}{" "}
+                    {localized(language, "credits", "credits")}
+                  </button>
+                )}
               </div>
             )}
 

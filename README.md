@@ -166,6 +166,28 @@ use, so nothing needs backfilling.
 The chosen chunks are part of the reservation, so a long attachment costs
 credits — it is not free context.
 
+### Reading the whole file
+
+Retrieval answers "what does Chapter 8 say". It cannot answer "summarise the
+whole thesis", because 200 pages never fit in one request. So the user can pay
+to have every page read once:
+
+```
+6 chunks per request  →  one short note per chunk  →  stored in `note` (0049)
+                         ~120 tokens per page
+```
+
+| | Value |
+|---|---|
+| Batch | 6 chunks per request, inside the 60s limit |
+| Estimate shown before starting | `ceil(chunks / 6)` credits (~24 for 200 pages) |
+| Charged | Actual tokens, settled per batch |
+| After it finishes | Every question uses the notes — full coverage, cheaper than retrieval |
+
+The client drives the loop (`POST /api/chat/documents/:id/read`), so a long read
+is resumable: closing the tab keeps the notes already written, and the next
+click continues from the first page without one.
+
 Image reading needs `OPENROUTER_API_KEY`. Without it the endpoint answers
 `image_unavailable` and the UI tells the student to send the text or a PDF.
 

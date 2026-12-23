@@ -2,7 +2,7 @@
 --  RUN_ALL.sql — para sa BAGONG Supabase project
 -- ============================================================================
 --
---  Ito ang LAHAT ng migration, 0001 hanggang 0048, sa tamang
+--  Ito ang LAHAT ng migration, 0001 hanggang 0049, sa tamang
 --  pagkakasunod-sunod. Isang paste lang.
 --
 --  PAANO GAMITIN
@@ -5361,3 +5361,30 @@ select w.plan_code, nv.version, w.price_php_centavos, w.credits, w.ttl_days, w.n
         and existing.feature_flags = w.new_flags
    )
 on conflict (plan_code, version) do nothing;
+
+-- ==========================================================================
+-- 0049_student_ai_chunk_notes.sql
+-- ==========================================================================
+
+-- ---------------------------------------------------------------------------
+-- 0049 — Buong file, hindi lang ang kaugnay na pahina
+--
+-- Ang chunking (0047) ay pumipili ng kaugnay na pahina kada tanong. Iyon ang
+-- tama para sa "ano ang nasa Kabanata 8?", pero mali para sa "ibuod ang buong
+-- thesis" — hindi kayang ipadala ang 200 pahina sa isang tanong.
+--
+-- Dito naka-store ang isang maikling note kada chunk. Kapag kumpleto na ang
+-- lahat ng note, ang buong file ay ~120 tokens kada chunk — kasya sa budget,
+-- at ang bawat susunod na tanong ay may buong saklaw.
+--
+-- Idempotent: ligtas ulitin.
+-- ---------------------------------------------------------------------------
+
+alter table public.chat_document_chunks
+  add column if not exists note text,
+  add column if not exists noted_at timestamptz;
+
+-- Ang paghahanap ng natitirang chunk ay laging "wala pang note".
+create index if not exists chat_document_chunks_pending_idx
+  on public.chat_document_chunks (document_id, idx)
+  where note is null;
