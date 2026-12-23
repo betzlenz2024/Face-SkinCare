@@ -297,6 +297,8 @@ export function useAssistantChat({
         }
 
         setDocument({ ...json.document, chunks: json.chunks ?? 0, notesComplete: false });
+        // May bayad ang OCR, kaya agad na ipakita ang bagong balanse.
+        void refreshQuota();
         if (json.truncated) {
           setNotice({
             kind: "limit",
@@ -316,7 +318,7 @@ export function useAssistantChat({
         setAttaching(false);
       }
     },
-    [language],
+    [language, refreshQuota],
   );
 
   /**

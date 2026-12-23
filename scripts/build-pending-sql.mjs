@@ -36,6 +36,7 @@ const SECTIONS = [
   { file: "0047_student_ai_document_chunks.sql", title: "0047 — Chunks ng file para mabasa ang buo" },
   { file: "0048_student_ai_bigger_context.sql", title: "0048 — 64,000 input at 8,192 output sa lahat ng plan" },
   { file: "0049_student_ai_chunk_notes.sql", title: "0049 — Note kada pahina para mabasa ang buong file" },
+  { file: "0050_student_ai_ocr_rate.sql", title: "0050 — Bayad sa OCR (vision model rates)" },
 ];
 
 const HEADER = `-- ============================================================================

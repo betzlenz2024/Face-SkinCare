@@ -1,9 +1,16 @@
+import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { loadEntitlement } from "@/lib/plans";
 import { PdfError, extractPdf } from "@/lib/pdf";
-import { ImageTextError, extractImageText, visionProvider } from "@/lib/ocr";
+import {
+  ImageTextError,
+  MAX_OCR_OUTPUT_TOKENS,
+  estimateVisionInputTokens,
+  extractImageText,
+  visionProvider,
+} from "@/lib/ocr";
 import { MAX_UPLOAD_BYTES, imageMime, sniffFile } from "@/lib/file-kind";
 import { chunkPages } from "@/lib/chunks";
 
@@ -60,6 +67,9 @@ export async function POST(request: Request) {
   if (!user) return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
 
   const admin = createAdminClient();
+  if (!admin) {
+    return NextResponse.json({ error: "unavailable" }, { status: 503 });
+  }
   const entitlement = await loadEntitlement(admin, user.id);
   if (!entitlement.flags.pdf) {
     return NextResponse.json(
@@ -103,7 +113,78 @@ export async function POST(request: Request) {
       const pdf = await extractPdf(bytes);
       extracted = { ...pdf };
     } else {
-      const image = await extractImageText(bytes, imageMime(bytes, file.type));
+      // Ang OCR ay totoong model call: ₱0.10 kada larawan. Dumaan sa
+      // reserve/settle gaya ng chat, at kung mabigo, ibalik ang hold.
+      const vision = visionProvider();
+      const { data: rate } = vision
+        ? await admin
+            .from("model_rates")
+            .select("id")
+            .eq("provider", vision.name)
+            .eq("model", vision.model)
+            .order("version", { ascending: false })
+            .limit(1)
+            .maybeSingle()
+        : { data: null };
+
+      if (!vision || !rate) {
+        console.error(
+          "no verified rate for the vision model:",
+          vision ? `${vision.name}/${vision.model}` : "no provider",
+        );
+        return fail("image_unavailable", 503);
+      }
+
+      await admin.rpc("reap_stale_reservations", { p_user_id: user.id });
+      const reservation = (
+        await admin.rpc("reserve_credits", {
+          p_user_id: user.id,
+          p_rate_id: rate.id,
+          p_input_tokens: estimateVisionInputTokens(bytes),
+          p_max_output_tokens: MAX_OCR_OUTPUT_TOKENS,
+          p_idempotency_key: randomUUID(),
+        })
+      ).data as { ok: boolean; reason?: string; usage_id?: string } | null;
+
+      if (!reservation?.ok) {
+        const insufficient = reservation?.reason === "insufficient_credits";
+        return NextResponse.json(
+          {
+            error: insufficient ? "Not enough credits to read that image." : "Image reading is unavailable right now.",
+            message: insufficient
+              ? "Kulang ang credits mo para basahin ang larawan. Magpadala ng PDF, o magtanong muna."
+              : "Hindi magamit ang pagbasa ng larawan sa ngayon. Ipadala ang text, o mag-upload ng PDF.",
+            code: insufficient ? "insufficient_credits" : "image_unavailable",
+          },
+          { status: insufficient ? 402 : 503 },
+        );
+      }
+
+      let image: Awaited<ReturnType<typeof extractImageText>>;
+      try {
+        image = await extractImageText(bytes, imageMime(bytes, file.type), fetch, {
+          maxOutputTokens: MAX_OCR_OUTPUT_TOKENS,
+        });
+      } catch (error) {
+        // Walang nabasa, walang babayaran.
+        await admin.rpc("settle_credits", {
+          p_usage_id: reservation.usage_id,
+          p_actual_input_tokens: 0,
+          p_actual_output_tokens: 0,
+          p_provider_request_id: null,
+          p_reasoning_tokens: 0,
+        });
+        throw error;
+      }
+
+      await admin.rpc("settle_credits", {
+        p_usage_id: reservation.usage_id,
+        p_actual_input_tokens: image.usage?.input ?? estimateVisionInputTokens(bytes),
+        p_actual_output_tokens: image.usage?.output ?? 0,
+        p_provider_request_id: null,
+        p_reasoning_tokens: 0,
+      });
+
       extracted = {
         text: image.text,
         chars: image.text.length,
