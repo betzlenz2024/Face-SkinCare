@@ -3,8 +3,8 @@ import { MAX_UPLOAD_BYTES } from "@/lib/file-kind";
 import { cutAtBreak } from "@/lib/text-cut";
 
 export { MAX_UPLOAD_BYTES as MAX_IMAGE_BYTES };
-/** Sapat sa isang buong pahina ng libro; ang tawag ay max_tokens nito. */
-export const MAX_OCR_OUTPUT_TOKENS = 2_048;
+/** ~5,000 characters — isang buong pahina; ang tawag ay max_tokens nito. */
+export const MAX_OCR_OUTPUT_TOKENS = 1_536;
 export const MAX_IMAGE_CHARS = 120_000;
 /** Ang vision model na ginagamit para sa OCR; palitan ng env var kapag kailangan. */
 export const DEFAULT_VISION_MODEL = "google/gemini-2.5-flash";
@@ -34,7 +34,9 @@ const VISION_PROVIDERS: Record<
   },
   groq: {
     baseUrl: "https://api.groq.com/openai/v1",
-    model: "meta-llama/llama-4-scout-17b-16e-instruct",
+    // Groq's vision list: qwen3.8-27b (20 MB, 3 images, 2,048 tokens each).
+    // Llama 4 Scout is still a text model pero hindi na tumatanggap ng larawan.
+    model: "qwen/qwen3.8-27b",
     keyEnv: "GROQ_API_KEY",
     modelEnv: "GROQ_VISION_MODEL",
   },
@@ -111,13 +113,19 @@ export class ImageTextError extends Error {
   }
 }
 
+/** Ang prompt mismo ay ~90 tokens; bahagi ng hold. */
+const PROMPT_TOKENS = 100;
+
 /**
- * Hindi natin alam ang dimensyon ng larawan sa server, kaya base sa laki ng
- * file ang tantya ng input tokens. Sinusukat pa rin ang totoong gastos sa
- * settle, kaya tantya lang ito para sa hold.
+ * Tantya ng input tokens para sa hold. Sinusukat pa rin ang totoong gastos sa
+ * settle, kaya hindi ito ang sisingilin.
+ *
+ * Groq: 2,048 tokens kada larawan, anuman ang laki (nakasaad sa docs). Sa
+ * ibang provider, base sa laki ng file dahil hindi natin alam ang dimensyon.
  */
-export function estimateVisionInputTokens(bytes: Uint8Array): number {
-  return Math.min(4_000, 800 + Math.ceil(bytes.length / 600));
+export function estimateVisionInputTokens(bytes: Uint8Array, provider?: VisionProviderName): number {
+  if (provider === "groq") return 2_048 + PROMPT_TOKENS;
+  return Math.min(4_000, 800 + Math.ceil(bytes.length / 600)) + PROMPT_TOKENS;
 }
 
 export function visionModel(): string {

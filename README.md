@@ -127,7 +127,7 @@ it too.
 | Input | How the text is read |
 |---|---|
 | PDF | `unpdf`, text layer only |
-| PNG / JPG / WEBP / GIF | A vision model from whichever key exists: `OPENROUTER_API_KEY` (`google/gemini-2.5-flash`), then `OPENAI_API_KEY` (`gpt-4o-mini`), then `GROQ_API_KEY` (`llama-4-scout`) |
+| PNG / JPG / WEBP / GIF | A vision model from whichever key exists: `OPENROUTER_API_KEY` (`google/gemini-2.5-flash`), then `OPENAI_API_KEY` (`gpt-4o-mini`), then `GROQ_API_KEY` (`qwen/qwen3.8-27b` — Scout still answers text on Groq but no longer accepts images) |
 | HEIC (iPhone photo) | Rejected with a clear message — take a screenshot or export as JPG |
 | Anything else | Rejected before extraction |
 

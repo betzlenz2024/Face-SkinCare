@@ -143,6 +143,13 @@ describe("visionProvider", () => {
     expect(provider?.baseUrl).toBe("https://api.groq.com/openai/v1");
   });
 
+  it("qwen3.8-27b ang vision model ng Groq, hindi Llama 4 Scout", () => {
+    // Tinatanggap pa ng Groq ang Scout para sa text, pero hindi para sa larawan.
+    const provider = visionProvider(env({ GROQ_API_KEY: "c" }));
+    expect(provider?.model).toBe("qwen/qwen3.8-27b");
+    expect(provider?.model).not.toContain("llama-4-scout");
+  });
+
   it("VISION_PROVIDER ang may huling salita", () => {
     const provider = visionProvider(env({ OPENROUTER_API_KEY: "a", GROQ_API_KEY: "c", VISION_PROVIDER: "groq" }));
     expect(provider?.name).toBe("groq");
@@ -223,12 +230,17 @@ describe("bayad sa OCR", () => {
   });
 
   it("maliit ang hold para sa maliit na larawan", () => {
-    expect(estimateVisionInputTokens(new Uint8Array(0))).toBe(800);
-    expect(estimateVisionInputTokens(new Uint8Array(300_000))).toBe(1_300);
+    expect(estimateVisionInputTokens(new Uint8Array(0))).toBe(900);
+    expect(estimateVisionInputTokens(new Uint8Array(300_000))).toBe(1_400);
   });
 
   it("may kisame ang tantya", () => {
-    expect(estimateVisionInputTokens(new Uint8Array(4_000_000))).toBe(4_000);
+    expect(estimateVisionInputTokens(new Uint8Array(4_000_000))).toBe(4_100);
+  });
+
+  it("2,048 ang larawan sa Groq, anuman ang laki", () => {
+    expect(estimateVisionInputTokens(new Uint8Array(0), "groq")).toBe(2_148);
+    expect(estimateVisionInputTokens(new Uint8Array(2_000_000), "groq")).toBe(2_148);
   });
 });
 

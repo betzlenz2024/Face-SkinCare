@@ -22,7 +22,7 @@ describe("0050 — rate ng OCR", () => {
   it("may rate ang bawat vision provider", async () => {
     const rows = await db.query<{ provider: string; model: string }>(
       `select provider, model from public.model_rates
-        where model in ('google/gemini-2.5-flash', 'gpt-4o-mini', 'meta-llama/llama-4-scout-17b-16e-instruct')
+        where model in ('google/gemini-2.5-flash', 'gpt-4o-mini', 'qwen/qwen3.8-27b')
         order by provider`,
     );
     const providers = rows.rows.map((row) => row.provider);
@@ -50,6 +50,16 @@ describe("0050 — rate ng OCR", () => {
     );
     const after = await db.query<{ count: string }>(`select count(*)::text from public.model_rates`);
     expect(after.rows[0].count).toBe(before.rows[0].count);
+  });
+
+  it("may rate ang tamang Groq vision model", async () => {
+    const row = await db.query<{ input_usd_per_mtok: string; output_usd_per_mtok: string }>(
+      `select input_usd_per_mtok::text, output_usd_per_mtok::text from public.model_rates
+        where provider = 'groq' and model = 'qwen/qwen3.8-27b'`,
+    );
+    expect(row.rows).toHaveLength(1);
+    expect(Number(row.rows[0].input_usd_per_mtok)).toBe(0.8);
+    expect(Number(row.rows[0].output_usd_per_mtok)).toBe(4);
   });
 
   it("token ang binabayaran, hindi image generation", async () => {
