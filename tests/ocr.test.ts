@@ -299,3 +299,58 @@ describe("fallback sa ibang provider", () => {
     expect(error.detail).toContain("openai");
   });
 });
+
+describe("fallback sa model kapag mali ang override", () => {
+  it("sinusubukan ang naka-verify na default kapag 404 ang naka-pin", async () => {
+    vi.stubEnv("GROQ_API_KEY", "key");
+    vi.stubEnv("OPENROUTER_API_KEY", "");
+    vi.stubEnv("OPENAI_API_KEY", "");
+    vi.stubEnv("VISION_PROVIDER", "");
+    // Lumang model na naka-pin sa env, gaya ng nangyari sa produksyon.
+    vi.stubEnv("GROQ_VISION_MODEL", "meta-llama/llama-4-scout-17b-16e-instruct");
+
+    const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
+      const model = JSON.parse(String(init.body)).model as string;
+      return model === "qwen/qwen3.8-27b"
+        ? completion("GWA 1.75")
+        : new Response('{"error":{"message":"does not support image input"}}', { status: 400 });
+    });
+
+    const result = await extractImageText(PNG, "image/png", fetchMock as unknown as typeof fetch);
+
+    expect(result.text).toBe("GWA 1.75");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const second = JSON.parse(String(fetchMock.mock.calls[1][1].body)) as { model: string };
+    expect(second.model).toBe("qwen/qwen3.8-27b");
+  });
+
+  it("hindi na inuulit ang parehong model", async () => {
+    vi.stubEnv("GROQ_API_KEY", "key");
+    vi.stubEnv("OPENROUTER_API_KEY", "");
+    vi.stubEnv("OPENAI_API_KEY", "");
+    vi.stubEnv("VISION_PROVIDER", "");
+    vi.stubEnv("GROQ_VISION_MODEL", "");
+
+    const fetchMock = vi.fn(async () => new Response("nope", { status: 400 }));
+
+    await expect(
+      extractImageText(PNG, "image/png", fetchMock as unknown as typeof fetch),
+    ).rejects.toMatchObject({ reason: "model" });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("hindi sinusubukan ang ibang model kapag 401", async () => {
+    vi.stubEnv("GROQ_API_KEY", "key");
+    vi.stubEnv("OPENROUTER_API_KEY", "");
+    vi.stubEnv("OPENAI_API_KEY", "");
+    vi.stubEnv("VISION_PROVIDER", "");
+    vi.stubEnv("GROQ_VISION_MODEL", "some/other-model");
+
+    const fetchMock = vi.fn(async () => new Response("bad key", { status: 401 }));
+
+    await expect(
+      extractImageText(PNG, "image/png", fetchMock as unknown as typeof fetch),
+    ).rejects.toMatchObject({ reason: "auth" });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});

@@ -28,7 +28,12 @@ export async function GET(request: Request) {
   if (!user) return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
 
   const { data: isAdmin } = await supabase.rpc("is_admin");
-  if (isAdmin !== true) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  const wantsProbe = new URL(request.url).searchParams.get("probe") === "1";
+  // Ang probe ay gumagastos ng totoong tawag, kaya admin lang. Ang config
+  // mismo ay walang sekreto — provider at boolean lang — kaya kahit sino.
+  if (wantsProbe && isAdmin !== true) {
+    return NextResponse.json({ error: "forbidden", hint: "Admin lang ang ?probe=1." }, { status: 403 });
+  }
 
   const admin = createAdminClient();
   if (!admin) return NextResponse.json({ error: "unavailable" }, { status: 503 });
@@ -48,6 +53,7 @@ export async function GET(request: Request) {
     rates.push({
       provider: provider.name,
       model: provider.model,
+      defaultModel: provider.defaultModel,
       rate: data ?? null,
     });
   }
@@ -57,7 +63,7 @@ export async function GET(request: Request) {
   );
 
   let probe: { ok: boolean; detail: string } | null = null;
-  if (new URL(request.url).searchParams.get("probe") === "1") {
+  if (wantsProbe) {
     try {
       const result = await extractImageText(TINY_PNG, "image/png");
       probe = { ok: true, detail: `nabasa: ${result.text.slice(0, 40)}` };
@@ -80,7 +86,8 @@ export async function GET(request: Request) {
     probe,
     hint: [
       providers.length === 0 && "Walang vision key. Maglagay ng OPENROUTER_API_KEY, OPENAI_API_KEY o GROQ_API_KEY.",
-      rates.some((row) => row.rate === null) && "Walang rate row. Patakbuhin ang supabase/RUN_PENDING.sql (0050).",
+      rates.some((row) => row.rate === null) &&
+        "Walang rate row. Patakbuhin ang supabase/RUN_PENDING.sql (0050 at 0051).",
       !probe && "Idagdag ang ?probe=1 para subukan ang totoong tawag.",
     ].filter(Boolean),
   });
