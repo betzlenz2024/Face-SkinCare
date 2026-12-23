@@ -77,28 +77,48 @@ describe("extractImageText", () => {
 
     await expect(
       extractImageText(PNG, "image/png", fetchMock as unknown as typeof fetch),
-    ).rejects.toMatchObject({ reason: "unavailable" });
+    ).rejects.toMatchObject({ reason: "no_key" });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("hindi sumasabog kapag error ang provider", async () => {
+  it("sinasabi ang totoong dahilan kapag error ang provider", async () => {
     vi.stubEnv("OPENROUTER_API_KEY", "test-key");
+    vi.stubEnv("OPENAI_API_KEY", "");
+    vi.stubEnv("GROQ_API_KEY", "");
     const fetchMock = vi.fn(async () => new Response("nope", { status: 502 }));
 
     await expect(
       extractImageText(PNG, "image/png", fetchMock as unknown as typeof fetch),
-    ).rejects.toMatchObject({ reason: "unavailable" });
+    ).rejects.toMatchObject({ reason: "upstream" });
   });
 
-  it("hindi sumasabog kapag bumagsak ang network", async () => {
+  it("may detalye sa error para sa log, walang key sa loob", async () => {
     vi.stubEnv("OPENROUTER_API_KEY", "test-key");
+    vi.stubEnv("OPENAI_API_KEY", "");
+    vi.stubEnv("GROQ_API_KEY", "");
+    const fetchMock = vi.fn(async () => new Response('{"error":"invalid api key"}', { status: 401 }));
+
+    const error = (await extractImageText(PNG, "image/png", fetchMock as unknown as typeof fetch).catch(
+      (caught) => caught,
+    )) as ImageTextError;
+
+    expect(error.reason).toBe("auth");
+    expect(error.detail).toContain("401");
+    expect(error.detail).toContain("invalid api key");
+    expect(error.detail).not.toContain("test-key");
+  });
+
+  it("sinasabing network kapag bumagsak ang koneksyon", async () => {
+    vi.stubEnv("OPENROUTER_API_KEY", "test-key");
+    vi.stubEnv("OPENAI_API_KEY", "");
+    vi.stubEnv("GROQ_API_KEY", "");
     const fetchMock = vi.fn(async () => {
       throw new Error("ECONNRESET");
     });
 
     await expect(
       extractImageText(PNG, "image/png", fetchMock as unknown as typeof fetch),
-    ).rejects.toMatchObject({ reason: "unavailable" });
+    ).rejects.toMatchObject({ reason: "network" });
   });
 });
 
@@ -209,5 +229,61 @@ describe("bayad sa OCR", () => {
 
   it("may kisame ang tantya", () => {
     expect(estimateVisionInputTokens(new Uint8Array(4_000_000))).toBe(4_000);
+  });
+});
+
+describe("fallback sa ibang provider", () => {
+  it("lumilipat sa susunod kapag 401 ang una", async () => {
+    vi.stubEnv("OPENROUTER_API_KEY", "bad-key");
+    vi.stubEnv("OPENAI_API_KEY", "good-key");
+    vi.stubEnv("GROQ_API_KEY", "");
+    vi.stubEnv("VISION_PROVIDER", "");
+
+    const fetchMock = vi.fn(async (url: string) =>
+      String(url).includes("openrouter")
+        ? new Response('{"error":"invalid key"}', { status: 401 })
+        : completion("GWA 1.75"),
+    );
+
+    const result = await extractImageText(PNG, "image/png", fetchMock as unknown as typeof fetch);
+
+    expect(result.text).toBe("GWA 1.75");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(String(fetchMock.mock.calls[1][0])).toContain("api.openai.com");
+  });
+
+  it("hindi lumilipat kapag walang text ang larawan", async () => {
+    vi.stubEnv("OPENROUTER_API_KEY", "a");
+    vi.stubEnv("OPENAI_API_KEY", "b");
+    vi.stubEnv("GROQ_API_KEY", "");
+    vi.stubEnv("VISION_PROVIDER", "");
+
+    const fetchMock = vi.fn(async () => completion("NO_TEXT"));
+
+    await expect(
+      extractImageText(PNG, "image/png", fetchMock as unknown as typeof fetch),
+    ).rejects.toMatchObject({ reason: "unreadable" });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("pinagsasama ang lahat ng dahilan kapag lahat bumagsak", async () => {
+    vi.stubEnv("OPENROUTER_API_KEY", "a");
+    vi.stubEnv("OPENAI_API_KEY", "b");
+    vi.stubEnv("GROQ_API_KEY", "");
+    vi.stubEnv("VISION_PROVIDER", "");
+
+    const fetchMock = vi.fn(async (url: string) =>
+      String(url).includes("openrouter")
+        ? new Response("down", { status: 500 })
+        : new Response("bad key", { status: 401 }),
+    );
+
+    const error = (await extractImageText(PNG, "image/png", fetchMock as unknown as typeof fetch).catch(
+      (caught) => caught,
+    )) as ImageTextError;
+
+    expect(error.reason).toBe("unavailable");
+    expect(error.detail).toContain("openrouter");
+    expect(error.detail).toContain("openai");
   });
 });

@@ -167,6 +167,26 @@ use, so nothing needs backfilling.
 The chosen chunks are part of the reservation, so a long attachment costs
 credits — it is not free context.
 
+### When image reading says "unavailable"
+
+Three things must all be true: a key, a verified rate, and a provider that
+answers. The student sees one sentence either way, so the owner needs the
+detail:
+
+```
+GET /api/chat/documents/vision-check        # config only, free
+GET /api/chat/documents/vision-check?probe=1  # + one tiny paid call
+```
+
+Admin only (`is_admin()`). It reports which keys exist, whether each provider
+has a rate row in `model_rates`, and — with `probe` — the real answer from the
+provider. A 1×1 image returning `unreadable` means the pipeline works.
+
+The upload itself logs `vision read failed: <reason> · <provider, status, body>`
+so Vercel logs name the cause: `no_key`, `auth`, `model`, `quota`,
+`rate_limit`, `upstream`, `network`. A failure in the first provider falls
+through to the next one that has a key.
+
 ### Reading the whole file
 
 Retrieval answers "what does Chapter 8 say". It cannot answer "summarise the

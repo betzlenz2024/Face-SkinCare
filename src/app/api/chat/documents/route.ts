@@ -131,8 +131,16 @@ export async function POST(request: Request) {
         console.error(
           "no verified rate for the vision model:",
           vision ? `${vision.name}/${vision.model}` : "no provider",
+          "— patakbuhin ang migration 0050",
         );
-        return fail("image_unavailable", 503);
+        return NextResponse.json(
+          {
+            error: "Image reading is unavailable right now. Send the text, or upload a PDF.",
+            message: "Hindi magamit ang pagbasa ng larawan sa ngayon. Ipadala ang text, o mag-upload ng PDF.",
+            code: "no_vision_rate",
+          },
+          { status: 503 },
+        );
       }
 
       await admin.rpc("reap_stale_reservations", { p_user_id: user.id });
@@ -199,8 +207,17 @@ export async function POST(request: Request) {
     }
     if (error instanceof ImageTextError) {
       if (error.reason === "unreadable") return fail("image_unreadable", 400);
-      console.error("vision provider call failed:", error.message);
-      return fail("image_unavailable", 502);
+      // Ang dahilan ay nasa log, hindi sa mukha ng estudyante.
+      console.error("vision read failed:", error.reason, "·", error.detail ?? "walang detalye");
+      return NextResponse.json(
+        {
+          error: "Image reading is unavailable right now. Send the text, or upload a PDF.",
+          message: "Hindi magamit ang pagbasa ng larawan sa ngayon. Ipadala ang text, o mag-upload ng PDF.",
+          code: error.reason === "no_key" ? "no_vision_key" : `vision_${error.reason}`,
+          reason: error.reason,
+        },
+        { status: 502 },
+      );
     }
     console.error("document extraction error:", error);
     return NextResponse.json({ error: "unavailable" }, { status: 503 });
