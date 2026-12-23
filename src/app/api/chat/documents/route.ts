@@ -148,7 +148,7 @@ export async function POST(request: Request) {
         await admin.rpc("reserve_credits", {
           p_user_id: user.id,
           p_rate_id: rate.id,
-          p_input_tokens: estimateVisionInputTokens(bytes),
+          p_input_tokens: estimateVisionInputTokens(bytes, vision.name),
           p_max_output_tokens: MAX_OCR_OUTPUT_TOKENS,
           p_idempotency_key: randomUUID(),
         })

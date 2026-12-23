@@ -37,6 +37,7 @@ const SECTIONS = [
   { file: "0048_student_ai_bigger_context.sql", title: "0048 — 64,000 input at 8,192 output sa lahat ng plan" },
   { file: "0049_student_ai_chunk_notes.sql", title: "0049 — Note kada pahina para mabasa ang buong file" },
   { file: "0050_student_ai_ocr_rate.sql", title: "0050 — Bayad sa OCR (vision model rates)" },
+  { file: "0051_student_ai_groq_vision_model.sql", title: "0051 — Tamang vision model ng Groq" },
 ];
 
 const HEADER = `-- ============================================================================
