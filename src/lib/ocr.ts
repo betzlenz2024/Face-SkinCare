@@ -44,24 +44,29 @@ export const VISION_ORDER: VisionProviderName[] = ["openrouter", "openai", "groq
 
 export type VisionProvider = { name: VisionProviderName; baseUrl: string; model: string; key: string };
 
-/** `VISION_PROVIDER` ang may huling salita; kung wala, unang provider na may key. */
-export function visionProvider(env: NodeJS.ProcessEnv = process.env): VisionProvider | null {
+/** Lahat ng provider na may key, sa order ng pagsubok. */
+export function visionProviders(env: NodeJS.ProcessEnv = process.env): VisionProvider[] {
   const forced = env.VISION_PROVIDER?.trim().toLowerCase() as VisionProviderName | undefined;
   const order = forced && VISION_PROVIDERS[forced] ? [forced] : VISION_ORDER;
 
-  for (const name of order) {
+  return order.flatMap((name) => {
     const config = VISION_PROVIDERS[name];
     const key = env[config.keyEnv]?.trim();
-    if (!key) continue;
-    return {
-      name,
-      baseUrl: env[`${name.toUpperCase()}_VISION_BASE_URL`]?.trim() || config.baseUrl,
-      model: env[config.modelEnv]?.trim() || config.model,
-      key,
-    };
-  }
+    if (!key) return [];
+    return [
+      {
+        name,
+        baseUrl: env[`${name.toUpperCase()}_VISION_BASE_URL`]?.trim() || config.baseUrl,
+        model: env[config.modelEnv]?.trim() || config.model,
+        key,
+      },
+    ];
+  });
+}
 
-  return null;
+/** `VISION_PROVIDER` ang may huling salita; kung wala, unang provider na may key. */
+export function visionProvider(env: NodeJS.ProcessEnv = process.env): VisionProvider | null {
+  return visionProviders(env)[0] ?? null;
 }
 
 const NO_TEXT = "NO_TEXT";
@@ -75,11 +80,33 @@ Keep the line breaks and the order of the lines. Do not describe the image, do
 not translate, do not summarise, do not add anything of your own.
 If the image has no readable text at all, reply with ${NO_TEXT} and nothing else.`;
 
-export type ImageTextFailure = "unavailable" | "unreadable";
+export type ImageTextFailure =
+  | "no_key"
+  | "auth"
+  | "model"
+  | "quota"
+  | "rate_limit"
+  | "upstream"
+  | "network"
+  | "unavailable"
+  | "unreadable";
+
+/** Bakit nabigo ang provider — para may masabi ang log, hindi lang "unavailable". */
+export function classifyStatus(status: number): ImageTextFailure {
+  if (status === 401 || status === 403) return "auth";
+  if (status === 402) return "quota";
+  if (status === 429) return "rate_limit";
+  if (status === 400 || status === 404 || status === 422) return "model";
+  return "upstream";
+}
 
 export class ImageTextError extends Error {
-  constructor(readonly reason: ImageTextFailure) {
-    super(reason);
+  constructor(
+    readonly reason: ImageTextFailure,
+    /** Sino ang sumagot at ano ang sinabi — para sa log, hindi sa user. */
+    readonly detail?: string,
+  ) {
+    super(detail ? `${reason}: ${detail}` : reason);
     this.name = "ImageTextError";
   }
 }
@@ -119,9 +146,46 @@ export async function extractImageText(
   fetchImpl: typeof fetch = fetch,
   options: { maxOutputTokens?: number } = {},
 ): Promise<{ text: string; truncated: boolean; usage: VisionUsage | null }> {
-  const provider = visionProvider();
-  if (!provider) throw new ImageTextError("unavailable");
+  const providers = visionProviders();
+  if (!providers.length) {
+    throw new ImageTextError("no_key", "wala sa OPENROUTER_API_KEY, OPENAI_API_KEY, GROQ_API_KEY");
+  }
 
+  const failures: { reason: ImageTextFailure; text: string }[] = [];
+
+  for (const provider of providers) {
+    try {
+      return await readWithProvider(provider, bytes, mime, fetchImpl, options);
+    } catch (error) {
+      // Walang text sa larawan: sagot iyon, hindi pagkabigo ng provider —
+      // pareho lang ang isasabi ng ibang provider.
+      if (error instanceof ImageTextError && error.reason === "unreadable") throw error;
+      failures.push({
+        reason: error instanceof ImageTextError ? error.reason : "network",
+        text:
+          error instanceof ImageTextError
+            ? `${provider.name}/${provider.model}: ${error.message}`
+            : `${provider.name}: ${String(error)}`,
+      });
+    }
+  }
+
+  // Kapag iisa lang ang dahilan, iyon ang isasabi — mas madaling ayusin kaysa
+  // sa pangkalahatang "unavailable".
+  const reasons = new Set(failures.map((failure) => failure.reason));
+  throw new ImageTextError(
+    reasons.size === 1 ? [...reasons][0] : "unavailable",
+    failures.map((failure) => failure.text).join(" | "),
+  );
+}
+
+async function readWithProvider(
+  provider: VisionProvider,
+  bytes: Uint8Array,
+  mime: string,
+  fetchImpl: typeof fetch,
+  options: { maxOutputTokens?: number },
+): Promise<{ text: string; truncated: boolean; usage: VisionUsage | null }> {
   let response: Response;
   try {
     response = await fetchImpl(`${provider.baseUrl}/chat/completions`, {
@@ -146,11 +210,18 @@ export async function extractImageText(
       }),
       signal: AbortSignal.timeout(45_000),
     });
-  } catch {
-    throw new ImageTextError("unavailable");
+  } catch (error) {
+    const timedOut = error instanceof Error && error.name === "TimeoutError";
+    throw new ImageTextError(
+      "network",
+      timedOut ? `${provider.name}: timeout 45sa` : `${provider.name}: ${(error as Error).message}`,
+    );
   }
 
-  if (!response.ok) throw new ImageTextError("unavailable");
+  if (!response.ok) {
+    const body = await response.text().catch(() => "");
+    throw new ImageTextError(classifyStatus(response.status), `${provider.name} ${response.status} ${body.slice(0, 200)}`);
+  }
 
   const body = (await response.json().catch(() => null)) as Completion | null;
   const choice = body?.choices?.[0];
