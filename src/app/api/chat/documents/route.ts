@@ -2,9 +2,9 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { loadEntitlement } from "@/lib/plans";
-import { MAX_PDF_BYTES, PdfError, extractPdf } from "@/lib/pdf";
-import { MAX_IMAGE_BYTES, ImageTextError, extractImageText } from "@/lib/ocr";
-import { imageMime, sniffFile } from "@/lib/file-kind";
+import { PdfError, extractPdf } from "@/lib/pdf";
+import { ImageTextError, extractImageText, visionProvider } from "@/lib/ocr";
+import { MAX_UPLOAD_BYTES, imageMime, sniffFile } from "@/lib/file-kind";
 import { chunkPages } from "@/lib/chunks";
 
 export const runtime = "nodejs";
@@ -16,8 +16,8 @@ const COPY = {
     fil: "Hindi mabasa ang file na iyon bilang PDF. I-export muli at subukan.",
   },
   too_many_pages: {
-    en: "That PDF has too many pages. Send at most 60 pages at a time.",
-    fil: "Sobra sa haba ang PDF na iyon. Hanggang 60 pahina lang kada send.",
+    en: "That PDF has too many pages. Send at most 200 pages at a time.",
+    fil: "Sobra sa haba ang PDF na iyon. Hanggang 200 pahina lang kada send.",
   },
   no_text: {
     en: "No text was found in that PDF. Scanned pages need OCR first — or send a screenshot instead.",
@@ -27,9 +27,13 @@ const COPY = {
     en: "Send a PDF or an image (PNG, JPG, WEBP).",
     fil: "Magpadala ng PDF o larawan (PNG, JPG, WEBP).",
   },
+  heic: {
+    en: "iPhone HEIC photos cannot be read here. Take a screenshot, or export the photo as JPG.",
+    fil: "Hindi mabasa ang HEIC na litrato ng iPhone. Gumawa ng screenshot, o i-export ang litrato bilang JPG.",
+  },
   too_large: {
-    en: "That file is larger than 10 MB.",
-    fil: "Lampas 10 MB ang file na iyon.",
+    en: "That file is larger than 4 MB. Compress it, or send a smaller part.",
+    fil: "Lampas 4 MB ang file na iyon. I-compress, o magpadala ng mas maliit na bahagi.",
   },
   image_unreadable: {
     en: "No readable text was found in that image. Try a clearer screenshot.",
@@ -80,12 +84,18 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "missing file" }, { status: 400 });
   }
 
-  const limit = Math.max(MAX_PDF_BYTES, MAX_IMAGE_BYTES);
-  if (file.size > limit) return fail("too_large", 413);
+  if (file.size > MAX_UPLOAD_BYTES) return fail("too_large", 413);
 
   const bytes = new Uint8Array(await file.arrayBuffer());
   const kind = sniffFile(bytes);
+  if (kind === "heic") return fail("heic", 415);
   if (!kind) return fail("invalid_file", 400);
+
+  // Kapag walang key sa kahit anong provider, walang magbabasa ng larawan.
+  if (kind === "image" && !visionProvider()) {
+    console.error("no vision provider configured: set OPENROUTER_API_KEY, OPENAI_API_KEY or GROQ_API_KEY");
+    return fail("image_unavailable", 503);
+  }
 
   let extracted: { text: string; chars: number; truncated: boolean; pages: number; pageTexts: string[] };
   try {
@@ -107,7 +117,9 @@ export async function POST(request: Request) {
       return fail(error.reason === "invalid" ? "invalid_pdf" : error.reason, 400);
     }
     if (error instanceof ImageTextError) {
-      return fail(error.reason === "unreadable" ? "image_unreadable" : "image_unavailable", 400);
+      if (error.reason === "unreadable") return fail("image_unreadable", 400);
+      console.error("vision provider call failed:", error.message);
+      return fail("image_unavailable", 502);
     }
     console.error("document extraction error:", error);
     return NextResponse.json({ error: "unavailable" }, { status: 503 });

@@ -127,12 +127,13 @@ it too.
 | Input | How the text is read |
 |---|---|
 | PDF | `unpdf`, text layer only |
-| PNG / JPG / WEBP / GIF | A vision model over OpenRouter (`OPENROUTER_VISION_MODEL`, default `google/gemini-2.5-flash`) |
+| PNG / JPG / WEBP / GIF | A vision model from whichever key exists: `OPENROUTER_API_KEY` (`google/gemini-2.5-flash`), then `OPENAI_API_KEY` (`gpt-4o-mini`), then `GROQ_API_KEY` (`llama-4-scout`) |
+| HEIC (iPhone photo) | Rejected with a clear message — take a screenshot or export as JPG |
 | Anything else | Rejected before extraction |
 
 | Limit | Value | Why |
 |---|---|---|
-| File size | 10 MB | Request body and memory |
+| File size | 4 MB | Vercel rejects a larger request body before it reaches us |
 | Pages | 200 | Extraction time inside the 60s function limit |
 | Stored text | 2,000,000 chars | Storage only; what is sent per turn is much smaller |
 | Scanned PDFs | Rejected | No text layer — send a screenshot instead |

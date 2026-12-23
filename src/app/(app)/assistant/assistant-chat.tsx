@@ -544,11 +544,18 @@ export function AssistantChat({
                     >
                       {attaching ? (
                         <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                      ) : (
+                      ) : canAttach ? (
                         <Paperclip className="h-4 w-4" aria-hidden="true" />
+                      ) : (
+                        <Lock className="h-4 w-4" aria-hidden="true" />
                       )}
                       <span className="flex-1">
                         {localized(language, "Attach a file", "Maglakip ng file")}
+                        {!canAttach && (
+                          <span className="block text-xs text-muted-foreground">
+                            {localized(language, "Not in your plan", "Wala sa plan mo")}
+                          </span>
+                        )}
                       </span>
                     </button>
                     <button

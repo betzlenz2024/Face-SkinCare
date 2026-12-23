@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { imageMime, sniffFile } from "@/lib/file-kind";
+import { MAX_UPLOAD_BYTES, imageMime, sniffFile } from "@/lib/file-kind";
 
 const bytes = (...values: number[]) => new Uint8Array(values);
 const text = (value: string) => new Uint8Array(Buffer.from(value, "latin1"));
@@ -20,6 +20,26 @@ describe("sniffFile", () => {
     webp.set(Buffer.from("RIFF", "latin1"), 0);
     webp.set(Buffer.from("WEBP", "latin1"), 8);
     expect(sniffFile(webp)).toBe("image");
+  });
+
+  it("nakikilala ang HEIC ng iPhone", () => {
+    const heic = new Uint8Array(12);
+    heic.set(Buffer.from("ftypheic", "latin1"), 4);
+    expect(sniffFile(heic)).toBe("heic");
+
+    const heif = new Uint8Array(12);
+    heif.set(Buffer.from("ftypmif1", "latin1"), 4);
+    expect(sniffFile(heif)).toBe("heic");
+  });
+
+  it("hindi napagkakamalang HEIC ang MP4", () => {
+    const mp4 = new Uint8Array(12);
+    mp4.set(Buffer.from("ftypisom", "latin1"), 4);
+    expect(sniffFile(mp4)).toBeNull();
+  });
+
+  it("4 MB ang limit, sakto sa request body ng Vercel", () => {
+    expect(MAX_UPLOAD_BYTES).toBe(4 * 1024 * 1024);
   });
 
   it("tinatanggihan ang file na hindi PDF at hindi larawan", () => {

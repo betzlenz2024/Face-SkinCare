@@ -1,4 +1,11 @@
-export type FileKind = "pdf" | "image";
+export type FileKind = "pdf" | "image" | "heic";
+
+/**
+ * Ang Vercel ay 4.5 MB lang ang tinatanggap na request body. Kapag mas malaki,
+ * hindi na umaabot sa atin ang request at generic ang error — kaya mas mabuting
+ * tayo ang magsabi.
+ */
+export const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
 
 const IMAGE_MIME: Record<string, string> = {
   "image/jpeg": "image/jpeg",
@@ -6,6 +13,8 @@ const IMAGE_MIME: Record<string, string> = {
   "image/webp": "image/webp",
   "image/gif": "image/gif",
 };
+
+const HEIC_BRANDS = new Set(["heic", "heix", "hevc", "hevx", "heif", "mif1", "msf1"]);
 
 function ascii(bytes: Uint8Array, start: number, end: number): string {
   return String.fromCharCode(...bytes.slice(start, end));
@@ -18,6 +27,8 @@ export function sniffFile(bytes: Uint8Array): FileKind | null {
   if (bytes[0] === 0x89 && ascii(bytes, 1, 4) === "PNG") return "image";
   if (ascii(bytes, 0, 4) === "RIFF" && ascii(bytes, 8, 12) === "WEBP") return "image";
   if (ascii(bytes, 0, 4) === "GIF8") return "image";
+  // Litrato ng iPhone: `ftyp` sa byte 4, brand sa byte 8.
+  if (ascii(bytes, 4, 8) === "ftyp" && HEIC_BRANDS.has(ascii(bytes, 8, 12))) return "heic";
   return null;
 }
 

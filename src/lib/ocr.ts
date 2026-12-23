@@ -1,11 +1,67 @@
 import { OPENROUTER_DEFAULT_BASE_URL } from "@/lib/openrouter";
+import { MAX_UPLOAD_BYTES } from "@/lib/file-kind";
 import { cutAtBreak } from "@/lib/text-cut";
 
-export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+export { MAX_UPLOAD_BYTES as MAX_IMAGE_BYTES };
 /** Pareho sa PDF: 120k characters ≈ 37k tokens, lampas na sa pinakamaliit na plan. */
 export const MAX_IMAGE_CHARS = 120_000;
 /** Ang vision model na ginagamit para sa OCR; palitan ng env var kapag kailangan. */
 export const DEFAULT_VISION_MODEL = "google/gemini-2.5-flash";
+
+export type VisionProviderName = "openrouter" | "openai" | "groq";
+
+/**
+ * Hindi lang OpenRouter ang marunong magbasa ng larawan. Kung OpenAI o Groq ang
+ * may key, iyon ang gagamitin — kung hindi, hindi gagana ang screenshot kahit
+ * may gumaganang chat provider.
+ */
+const VISION_PROVIDERS: Record<
+  VisionProviderName,
+  { baseUrl: string; model: string; keyEnv: string; modelEnv: string }
+> = {
+  openrouter: {
+    baseUrl: OPENROUTER_DEFAULT_BASE_URL,
+    model: DEFAULT_VISION_MODEL,
+    keyEnv: "OPENROUTER_API_KEY",
+    modelEnv: "OPENROUTER_VISION_MODEL",
+  },
+  openai: {
+    baseUrl: "https://api.openai.com/v1",
+    model: "gpt-4o-mini",
+    keyEnv: "OPENAI_API_KEY",
+    modelEnv: "OPENAI_VISION_MODEL",
+  },
+  groq: {
+    baseUrl: "https://api.groq.com/openai/v1",
+    model: "meta-llama/llama-4-scout-17b-16e-instruct",
+    keyEnv: "GROQ_API_KEY",
+    modelEnv: "GROQ_VISION_MODEL",
+  },
+};
+
+export const VISION_ORDER: VisionProviderName[] = ["openrouter", "openai", "groq"];
+
+export type VisionProvider = { name: VisionProviderName; baseUrl: string; model: string; key: string };
+
+/** `VISION_PROVIDER` ang may huling salita; kung wala, unang provider na may key. */
+export function visionProvider(env: NodeJS.ProcessEnv = process.env): VisionProvider | null {
+  const forced = env.VISION_PROVIDER?.trim().toLowerCase() as VisionProviderName | undefined;
+  const order = forced && VISION_PROVIDERS[forced] ? [forced] : VISION_ORDER;
+
+  for (const name of order) {
+    const config = VISION_PROVIDERS[name];
+    const key = env[config.keyEnv]?.trim();
+    if (!key) continue;
+    return {
+      name,
+      baseUrl: env[`${name.toUpperCase()}_VISION_BASE_URL`]?.trim() || config.baseUrl,
+      model: env[config.modelEnv]?.trim() || config.model,
+      key,
+    };
+  }
+
+  return null;
+}
 
 const NO_TEXT = "NO_TEXT";
 
@@ -28,7 +84,7 @@ export class ImageTextError extends Error {
 }
 
 export function visionModel(): string {
-  return process.env.OPENROUTER_VISION_MODEL?.trim() || DEFAULT_VISION_MODEL;
+  return visionProvider()?.model ?? DEFAULT_VISION_MODEL;
 }
 
 export function imageDataUrl(bytes: Uint8Array, mime: string): string {
@@ -36,32 +92,32 @@ export function imageDataUrl(bytes: Uint8Array, mime: string): string {
 }
 
 type Completion = {
-  choices?: { message?: { content?: string | null } }[];
+  choices?: { message?: { content?: string | null }; finish_reason?: string | null }[];
 };
 
 /**
  * Text mula sa larawan (screenshot, litrato ng papel) gamit ang vision model.
- * Walang OCR engine sa loob ng app: isang maliit na modelo ang nagbabasa, kaya
- * kailangan ng OpenRouter key. Kapag wala ito, malinaw ang sasabihin sa user.
+ * Walang OCR engine sa loob ng app: isang maliit na modelo ang nagbabasa.
+ * Kapag walang key sa kahit anong provider, malinaw ang sasabihin sa user.
  */
 export async function extractImageText(
   bytes: Uint8Array,
   mime: string,
   fetchImpl: typeof fetch = fetch,
 ): Promise<{ text: string; truncated: boolean }> {
-  const key = process.env.OPENROUTER_API_KEY?.trim();
-  if (!key) throw new ImageTextError("unavailable");
+  const provider = visionProvider();
+  if (!provider) throw new ImageTextError("unavailable");
 
   let response: Response;
   try {
-    response = await fetchImpl(`${OPENROUTER_DEFAULT_BASE_URL}/chat/completions`, {
+    response = await fetchImpl(`${provider.baseUrl}/chat/completions`, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${key}`,
+        Authorization: `Bearer ${provider.key}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: visionModel(),
+        model: provider.model,
         temperature: 0,
         max_tokens: 4096,
         messages: [
@@ -83,11 +139,12 @@ export async function extractImageText(
   if (!response.ok) throw new ImageTextError("unavailable");
 
   const body = (await response.json().catch(() => null)) as Completion | null;
-  const raw = body?.choices?.[0]?.message?.content ?? "";
+  const choice = body?.choices?.[0];
+  const raw = choice?.message?.content ?? "";
   const text = raw.replace(/\u0000/g, "").replace(/\r\n?/g, "\n").trim();
 
   if (!text || text === NO_TEXT) throw new ImageTextError("unreadable");
 
-  const truncated = text.length > MAX_IMAGE_CHARS;
+  const truncated = choice?.finish_reason === "length" || text.length > MAX_IMAGE_CHARS;
   return { text: truncated ? cutAtBreak(text, MAX_IMAGE_CHARS) : text, truncated };
 }

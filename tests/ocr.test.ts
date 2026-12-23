@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ImageTextError, extractImageText, imageDataUrl, visionModel } from "@/lib/ocr";
+import { ImageTextError, extractImageText, imageDataUrl, visionModel, visionProvider } from "@/lib/ocr";
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
@@ -60,8 +60,11 @@ describe("extractImageText", () => {
     ).rejects.toBeInstanceOf(ImageTextError);
   });
 
-  it("hindi tumatawag kapag walang OpenRouter key", async () => {
+  it("hindi tumatawag kapag walang key sa kahit anong provider", async () => {
     vi.stubEnv("OPENROUTER_API_KEY", "");
+    vi.stubEnv("OPENAI_API_KEY", "");
+    vi.stubEnv("GROQ_API_KEY", "");
+    vi.stubEnv("VISION_PROVIDER", "");
     const fetchMock = vi.fn(async () => completion("text"));
 
     await expect(
@@ -88,5 +91,70 @@ describe("extractImageText", () => {
     await expect(
       extractImageText(PNG, "image/png", fetchMock as unknown as typeof fetch),
     ).rejects.toMatchObject({ reason: "unavailable" });
+  });
+});
+
+describe("visionProvider", () => {
+  const env = (values: Record<string, string>) => values as unknown as NodeJS.ProcessEnv;
+
+  it("OpenRouter ang una kapag may tatlong key", () => {
+    const provider = visionProvider(env({ OPENROUTER_API_KEY: "a", OPENAI_API_KEY: "b", GROQ_API_KEY: "c" }));
+    expect(provider?.name).toBe("openrouter");
+    expect(provider?.model).toBe("google/gemini-2.5-flash");
+  });
+
+  it("lumilipat sa OpenAI kapag wala ang OpenRouter key", () => {
+    const provider = visionProvider(env({ OPENAI_API_KEY: "b" }));
+    expect(provider).toMatchObject({ name: "openai", baseUrl: "https://api.openai.com/v1" });
+    expect(provider?.model).toBe("gpt-4o-mini");
+  });
+
+  it("lumilipat sa Groq kapag iyon lang ang may key", () => {
+    const provider = visionProvider(env({ GROQ_API_KEY: "c" }));
+    expect(provider?.name).toBe("groq");
+    expect(provider?.baseUrl).toBe("https://api.groq.com/openai/v1");
+  });
+
+  it("VISION_PROVIDER ang may huling salita", () => {
+    const provider = visionProvider(env({ OPENROUTER_API_KEY: "a", GROQ_API_KEY: "c", VISION_PROVIDER: "groq" }));
+    expect(provider?.name).toBe("groq");
+  });
+
+  it("sinusunod ang model override", () => {
+    const provider = visionProvider(env({ GROQ_API_KEY: "c", GROQ_VISION_MODEL: "custom-vision" }));
+    expect(provider?.model).toBe("custom-vision");
+  });
+
+  it("walang provider kapag walang key", () => {
+    expect(visionProvider(env({}))).toBeNull();
+  });
+});
+
+describe("extractImageText sa ibang provider", () => {
+  it("ginagamit ang OpenAI kapag wala ang OpenRouter key", async () => {
+    vi.stubEnv("OPENROUTER_API_KEY", "");
+    vi.stubEnv("OPENAI_API_KEY", "sk-openai");
+    const fetchMock = vi.fn(async () => completion("GWA 1.75"));
+
+    await extractImageText(PNG, "image/png", fetchMock as unknown as typeof fetch);
+
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://api.openai.com/v1/chat/completions");
+    expect((init.headers as Record<string, string>).Authorization).toBe("Bearer sk-openai");
+    expect(JSON.parse(init.body as string).model).toBe("gpt-4o-mini");
+  });
+
+  it("sinasabing putol kapag umabot sa max_tokens", async () => {
+    vi.stubEnv("OPENROUTER_API_KEY", "test-key");
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({ choices: [{ message: { content: "mahabang text" }, finish_reason: "length" }] }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+    );
+
+    const result = await extractImageText(PNG, "image/png", fetchMock as unknown as typeof fetch);
+    expect(result.truncated).toBe(true);
   });
 });
