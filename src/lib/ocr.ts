@@ -44,7 +44,15 @@ const VISION_PROVIDERS: Record<
 
 export const VISION_ORDER: VisionProviderName[] = ["openrouter", "openai", "groq"];
 
-export type VisionProvider = { name: VisionProviderName; baseUrl: string; model: string; key: string };
+export type VisionProvider = {
+  name: VisionProviderName;
+  baseUrl: string;
+  /** Ang model na gagamitin — env override kung mayroon, default kung wala. */
+  model: string;
+  /** Ang naka-verify na model, para may mahuhulugan kapag mali ang override. */
+  defaultModel: string;
+  key: string;
+};
 
 /** Lahat ng provider na may key, sa order ng pagsubok. */
 export function visionProviders(env: NodeJS.ProcessEnv = process.env): VisionProvider[] {
@@ -60,6 +68,7 @@ export function visionProviders(env: NodeJS.ProcessEnv = process.env): VisionPro
         name,
         baseUrl: env[`${name.toUpperCase()}_VISION_BASE_URL`]?.trim() || config.baseUrl,
         model: env[config.modelEnv]?.trim() || config.model,
+        defaultModel: config.model,
         key,
       },
     ];
@@ -162,19 +171,32 @@ export async function extractImageText(
   const failures: { reason: ImageTextFailure; text: string }[] = [];
 
   for (const provider of providers) {
-    try {
-      return await readWithProvider(provider, bytes, mime, fetchImpl, options);
-    } catch (error) {
-      // Walang text sa larawan: sagot iyon, hindi pagkabigo ng provider —
-      // pareho lang ang isasabi ng ibang provider.
-      if (error instanceof ImageTextError && error.reason === "unreadable") throw error;
-      failures.push({
-        reason: error instanceof ImageTextError ? error.reason : "network",
-        text:
-          error instanceof ImageTextError
-            ? `${provider.name}/${provider.model}: ${error.message}`
-            : `${provider.name}: ${String(error)}`,
-      });
+    // Naka-pin na lumang model sa env? Subukan din ang naka-verify na default.
+    const models =
+      provider.model === provider.defaultModel
+        ? [provider.model]
+        : [provider.model, provider.defaultModel];
+
+    for (const model of models) {
+      try {
+        return await readWithProvider({ ...provider, model }, bytes, mime, fetchImpl, options);
+      } catch (error) {
+        // Walang text sa larawan: sagot iyon, hindi pagkabigo ng provider —
+        // pareho lang ang isasabi ng ibang provider.
+        if (error instanceof ImageTextError && error.reason === "unreadable") throw error;
+
+        failures.push({
+          reason: error instanceof ImageTextError ? error.reason : "network",
+          text:
+            error instanceof ImageTextError
+              ? `${provider.name}/${model}: ${error.message}`
+              : `${provider.name}: ${String(error)}`,
+        });
+
+        // Iba ang model, pareho pa rin ang key: sa maling model lang may
+        // saysay ang pagsubok ng pangalawa.
+        if (!(error instanceof ImageTextError) || error.reason !== "model") break;
+      }
     }
   }
 

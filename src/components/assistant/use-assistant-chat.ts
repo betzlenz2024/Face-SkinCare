@@ -288,6 +288,8 @@ export function useAssistantChat({
         };
 
         if (!res.ok || !json.document) {
+          // Nasa console ang teknikal na dahilan; nasa notice ang para sa user.
+          console.warn("[vision]", json.code ?? res.status, json.error ?? "");
           const message =
             localized(language, json.message ?? json.error ?? "", json.message ?? json.error ?? "") ||
             localized(language, "Could not read that file.", "Hindi mabasa ang file na iyon.");
