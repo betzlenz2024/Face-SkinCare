@@ -3,7 +3,8 @@ import { MAX_UPLOAD_BYTES } from "@/lib/file-kind";
 import { cutAtBreak } from "@/lib/text-cut";
 
 export { MAX_UPLOAD_BYTES as MAX_IMAGE_BYTES };
-/** Pareho sa PDF: 120k characters ≈ 37k tokens, lampas na sa pinakamaliit na plan. */
+/** Sapat sa isang buong pahina ng libro; ang tawag ay max_tokens nito. */
+export const MAX_OCR_OUTPUT_TOKENS = 2_048;
 export const MAX_IMAGE_CHARS = 120_000;
 /** Ang vision model na ginagamit para sa OCR; palitan ng env var kapag kailangan. */
 export const DEFAULT_VISION_MODEL = "google/gemini-2.5-flash";
@@ -83,6 +84,15 @@ export class ImageTextError extends Error {
   }
 }
 
+/**
+ * Hindi natin alam ang dimensyon ng larawan sa server, kaya base sa laki ng
+ * file ang tantya ng input tokens. Sinusukat pa rin ang totoong gastos sa
+ * settle, kaya tantya lang ito para sa hold.
+ */
+export function estimateVisionInputTokens(bytes: Uint8Array): number {
+  return Math.min(4_000, 800 + Math.ceil(bytes.length / 600));
+}
+
 export function visionModel(): string {
   return visionProvider()?.model ?? DEFAULT_VISION_MODEL;
 }
@@ -93,7 +103,10 @@ export function imageDataUrl(bytes: Uint8Array, mime: string): string {
 
 type Completion = {
   choices?: { message?: { content?: string | null }; finish_reason?: string | null }[];
+  usage?: { prompt_tokens?: number | null; completion_tokens?: number | null };
 };
+
+export type VisionUsage = { input: number; output: number };
 
 /**
  * Text mula sa larawan (screenshot, litrato ng papel) gamit ang vision model.
@@ -104,7 +117,8 @@ export async function extractImageText(
   bytes: Uint8Array,
   mime: string,
   fetchImpl: typeof fetch = fetch,
-): Promise<{ text: string; truncated: boolean }> {
+  options: { maxOutputTokens?: number } = {},
+): Promise<{ text: string; truncated: boolean; usage: VisionUsage | null }> {
   const provider = visionProvider();
   if (!provider) throw new ImageTextError("unavailable");
 
@@ -119,7 +133,7 @@ export async function extractImageText(
       body: JSON.stringify({
         model: provider.model,
         temperature: 0,
-        max_tokens: 4096,
+        max_tokens: options.maxOutputTokens ?? MAX_OCR_OUTPUT_TOKENS,
         messages: [
           {
             role: "user",
@@ -146,5 +160,13 @@ export async function extractImageText(
   if (!text || text === NO_TEXT) throw new ImageTextError("unreadable");
 
   const truncated = choice?.finish_reason === "length" || text.length > MAX_IMAGE_CHARS;
-  return { text: truncated ? cutAtBreak(text, MAX_IMAGE_CHARS) : text, truncated };
+
+  const usage: VisionUsage | null = body?.usage
+    ? {
+        input: body.usage.prompt_tokens ?? estimateVisionInputTokens(bytes),
+        output: body.usage.completion_tokens ?? 0,
+      }
+    : null;
+
+  return { text: truncated ? cutAtBreak(text, MAX_IMAGE_CHARS) : text, truncated, usage };
 }

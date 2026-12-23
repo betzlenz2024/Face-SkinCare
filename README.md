@@ -138,6 +138,7 @@ it too.
 | Stored text | 2,000,000 chars | Storage only; what is sent per turn is much smaller |
 | Scanned PDFs | Rejected | No text layer — send a screenshot instead |
 | Images with no text | Rejected | Nothing to send to the model |
+| Reading an image | Charged | A vision call costs real money (~₱0.10); settled from its tokens. A failure costs nothing |
 
 ### Chunks and retrieval
 

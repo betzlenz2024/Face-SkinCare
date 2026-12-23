@@ -1,5 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ImageTextError, extractImageText, imageDataUrl, visionModel, visionProvider } from "@/lib/ocr";
+import {
+  ImageTextError,
+  MAX_OCR_OUTPUT_TOKENS,
+  estimateVisionInputTokens,
+  extractImageText,
+  imageDataUrl,
+  visionModel,
+  visionProvider,
+} from "@/lib/ocr";
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
@@ -156,5 +164,50 @@ describe("extractImageText sa ibang provider", () => {
 
     const result = await extractImageText(PNG, "image/png", fetchMock as unknown as typeof fetch);
     expect(result.truncated).toBe(true);
+  });
+});
+
+describe("bayad sa OCR", () => {
+  it("ibinabalik ang totoong usage para sa settle", async () => {
+    vi.stubEnv("OPENROUTER_API_KEY", "test-key");
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            choices: [{ message: { content: "GWA 1.75" }, finish_reason: "stop" }],
+            usage: { prompt_tokens: 1_311, completion_tokens: 42 },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+    );
+
+    const result = await extractImageText(PNG, "image/png", fetchMock as unknown as typeof fetch);
+    expect(result.usage).toEqual({ input: 1_311, output: 42 });
+  });
+
+  it("walang usage, walang sagot — tantya ang gagamitin", async () => {
+    vi.stubEnv("OPENROUTER_API_KEY", "test-key");
+    const fetchMock = vi.fn(async () => completion("text"));
+
+    const result = await extractImageText(PNG, "image/png", fetchMock as unknown as typeof fetch);
+    expect(result.usage).toBeNull();
+  });
+
+  it("2,048 ang max_tokens ng OCR", async () => {
+    vi.stubEnv("OPENROUTER_API_KEY", "test-key");
+    const fetchMock = vi.fn(async () => completion("text"));
+
+    await extractImageText(PNG, "image/png", fetchMock as unknown as typeof fetch);
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(init.body as string).max_tokens).toBe(MAX_OCR_OUTPUT_TOKENS);
+  });
+
+  it("maliit ang hold para sa maliit na larawan", () => {
+    expect(estimateVisionInputTokens(new Uint8Array(0))).toBe(800);
+    expect(estimateVisionInputTokens(new Uint8Array(300_000))).toBe(1_300);
+  });
+
+  it("may kisame ang tantya", () => {
+    expect(estimateVisionInputTokens(new Uint8Array(4_000_000))).toBe(4_000);
   });
 });
