@@ -164,8 +164,18 @@ export async function POST(request: Request) {
     provider = getChatProvider();
   } catch (error) {
     console.error("chat model configuration error:", error);
+    // Ang admin ang nag-aayos nito, kaya siya lang ang nakakakita ng dahilan —
+    // kung hindi, generic na pangungusap lang ang makikita at walang susunod.
+    const { data: isAdmin } = await supabase.rpc("is_admin");
+    const detail = error instanceof Error ? error.message : String(error);
     return NextResponse.json(
-      { error: english ? "The AI assistant is not configured right now." : "Hindi pa naka-configure ang katulong na AI sa ngayon." },
+      {
+        error:
+          (english
+            ? "The AI assistant is not configured right now."
+            : "Hindi pa naka-configure ang katulong na AI sa ngayon.") +
+          (isAdmin === true ? ` — ${detail}` : ""),
+      },
       { status: 500 },
     );
   }

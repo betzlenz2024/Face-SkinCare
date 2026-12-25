@@ -96,17 +96,18 @@ function key(name: ProviderName): string | null {
  * Ang Antseed ay kailangan ng host, hindi lang key. Kung wala ang host,
  * ituturing na hindi naka-configure — hindi puwedeng maghula.
  */
-function configured(name: ProviderName): string | null {
+/**
+ * Bakit hindi magagamit ang provider? Ang dahilan ay isinasama sa error kapag
+ * wala nang natira — doon lang ito kailangan, at doon lang ito nakikita.
+ */
+function usableKey(name: ProviderName): { apiKey: string } | { problem: string } {
   const apiKey = key(name);
-  if (!apiKey) return null;
+  if (!apiKey) return { problem: `${KEY_ENV[name]} is not set` };
   if (name === "antseed") {
     const problem = antseedBaseUrlProblem();
-    if (problem) {
-      console.error(`ANTSEED_API_KEY is set but ${problem}; skipping Antseed.`);
-      return null;
-    }
+    if (problem) return { problem };
   }
-  return apiKey;
+  return { apiKey };
 }
 
 export type ProviderCheck = {
@@ -198,9 +199,15 @@ function groqClient(apiKey: string): OpenAI {
 }
 
 export function getChatProvider(): ChatProvider {
+  const skipped: string[] = [];
+
   for (const name of candidates("CHAT_PROVIDER", CHAT_ORDER)) {
-    const apiKey = configured(name);
-    if (!apiKey) continue;
+    const usable = usableKey(name);
+    if ("problem" in usable) {
+      skipped.push(`${name}: ${usable.problem}`);
+      continue;
+    }
+    const apiKey = usable.apiKey;
 
     if (name === "openrouter") {
       return {
@@ -251,14 +258,21 @@ export function getChatProvider(): ChatProvider {
 
   throw new Error(
     "No chat provider configured. Set OPENROUTER_API_KEY, OPENAI_API_KEY, GROQ_API_KEY, " +
-      "or ANTSEED_API_KEY with ANTSEED_BASE_URL.",
+      "or ANTSEED_API_KEY with ANTSEED_BASE_URL." +
+      (skipped.length > 0 ? ` Skipped — ${skipped.join("; ")}.` : ""),
   );
 }
 
 export function getImageProvider(): ImageProvider {
+  const skipped: string[] = [];
+
   for (const name of candidates("IMAGE_PROVIDER", IMAGE_ORDER)) {
-    const apiKey = configured(name);
-    if (!apiKey) continue;
+    const usable = usableKey(name);
+    if ("problem" in usable) {
+      skipped.push(`${name}: ${usable.problem}`);
+      continue;
+    }
+    const apiKey = usable.apiKey;
 
     if (name === "antseed") {
       return { name, model: antseedImageModel(), client: getAntseed(apiKey) };
@@ -279,6 +293,7 @@ export function getImageProvider(): ImageProvider {
 
   throw new Error(
     "No image provider configured. Set OPENAI_API_KEY, OPENROUTER_API_KEY, " +
-      "or ANTSEED_API_KEY with ANTSEED_BASE_URL.",
+      "or ANTSEED_API_KEY with ANTSEED_BASE_URL." +
+      (skipped.length > 0 ? ` Skipped — ${skipped.join("; ")}.` : ""),
   );
 }
