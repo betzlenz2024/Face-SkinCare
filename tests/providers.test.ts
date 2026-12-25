@@ -10,6 +10,12 @@ const KEYS = [
   "CHAT_PROVIDER",
   "CHAT_INPUT_TOKEN_BUDGET",
   "IMAGE_PROVIDER",
+  "ANTSEED_API_KEY",
+  "ANTSEED_BASE_URL",
+  "ANTSEED_CHAT_MODEL",
+  "ANTSEED_IMAGE_MODEL",
+  "ANTSEED_CONTEXT_WINDOW",
+  "ANTSEED_MAX_OUTPUT_TOKENS",
 ];
 let saved: Record<string, string | undefined> = {};
 
@@ -98,7 +104,87 @@ describe("chat provider", () => {
   });
 
   it("malinaw ang error kapag walang key", () => {
-    expect(() => getChatProvider()).toThrow(/OPENROUTER_API_KEY, OPENAI_API_KEY, or GROQ_API_KEY/);
+    expect(() => getChatProvider()).toThrow(/ANTSEED_API_KEY with ANTSEED_BASE_URL/);
+  });
+});
+
+describe("Antseed", () => {
+  const BASE = "https://gateway.example.test/v1";
+
+  it("DeepSeek V4.1 Flash ang chat model", () => {
+    process.env.ANTSEED_API_KEY = "as-test";
+    process.env.ANTSEED_BASE_URL = BASE;
+
+    const provider = getChatProvider();
+    expect(provider.name).toBe("antseed");
+    expect(provider.model).toBe("deepseek-v4.1-flash");
+    expect(provider.reportsCost).toBe(false);
+    expect(provider.client.baseURL).toBe(BASE);
+  });
+
+  it("configurable ang base URL at model id", () => {
+    process.env.ANTSEED_API_KEY = "as-test";
+    process.env.ANTSEED_BASE_URL = "https://proxy.example.test/openai/v1/";
+    process.env.ANTSEED_CHAT_MODEL = "deepseek/deepseek-v4.1-flash-1017";
+
+    const provider = getChatProvider();
+    expect(provider.model).toBe("deepseek/deepseek-v4.1-flash-1017");
+    // Tinatanggal ang trailing slash para hindi maging `//chat/completions`.
+    expect(provider.client.baseURL).toBe("https://proxy.example.test/openai/v1");
+  });
+
+  it("configurable ang context window at output cap", () => {
+    process.env.ANTSEED_API_KEY = "as-test";
+    process.env.ANTSEED_BASE_URL = BASE;
+    process.env.ANTSEED_CONTEXT_WINDOW = "32768";
+    process.env.ANTSEED_MAX_OUTPUT_TOKENS = "4096";
+
+    const provider = getChatProvider();
+    expect(provider.contextWindow).toBe(32_768);
+    expect(provider.maxOutputTokens).toBe(4_096);
+  });
+
+  it("hindi ginagamit kapag may key pero walang base URL", () => {
+    process.env.ANTSEED_API_KEY = "as-test";
+    process.env.OPENAI_API_KEY = "sk-test";
+
+    expect(getChatProvider().name).toBe("openai");
+  });
+
+  it("huli sa pila — hindi nang-aagaw sa OpenRouter", () => {
+    process.env.ANTSEED_API_KEY = "as-test";
+    process.env.ANTSEED_BASE_URL = BASE;
+    process.env.OPENROUTER_API_KEY = "sk-or-test";
+
+    expect(getChatProvider().name).toBe("openrouter");
+  });
+
+  it("CHAT_PROVIDER=antseed pinipilit ito", () => {
+    process.env.ANTSEED_API_KEY = "as-test";
+    process.env.ANTSEED_BASE_URL = BASE;
+    process.env.OPENROUTER_API_KEY = "sk-or-test";
+    process.env.CHAT_PROVIDER = "antseed";
+
+    expect(getChatProvider().name).toBe("antseed");
+  });
+
+  it("GPT Image 2 ang image model", () => {
+    process.env.ANTSEED_API_KEY = "as-test";
+    process.env.ANTSEED_BASE_URL = BASE;
+
+    const provider = getImageProvider();
+    expect(provider.name).toBe("antseed");
+    expect(provider.model).toBe("gpt-image-2");
+    expect(provider.client.baseURL).toBe(BASE);
+  });
+
+  it("IMAGE_PROVIDER=antseed pinipilit ito kahit may OpenAI key", () => {
+    process.env.ANTSEED_API_KEY = "as-test";
+    process.env.ANTSEED_BASE_URL = BASE;
+    process.env.OPENAI_API_KEY = "sk-test";
+    process.env.IMAGE_PROVIDER = "antseed";
+
+    expect(getImageProvider().name).toBe("antseed");
   });
 });
 
@@ -125,10 +211,10 @@ describe("image provider", () => {
 
   it("Groq lang ang naka-set — walang image provider", () => {
     process.env.GROQ_API_KEY = "gsk-test";
-    expect(() => getImageProvider()).toThrow(/OPENAI_API_KEY or OPENROUTER_API_KEY/);
+    expect(() => getImageProvider()).toThrow(/No image provider configured/);
   });
 
   it("malinaw ang error kapag walang key", () => {
-    expect(() => getImageProvider()).toThrow(/OPENAI_API_KEY or OPENROUTER_API_KEY/);
+    expect(() => getImageProvider()).toThrow(/ANTSEED_API_KEY with ANTSEED_BASE_URL/);
   });
 });
