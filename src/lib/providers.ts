@@ -1,5 +1,13 @@
 import OpenAI from "openai";
 
+import {
+  ANTSEED_DEFAULT_CHAT_MODEL,
+  ANTSEED_DEFAULT_IMAGE_MODEL,
+  antseedBaseUrl,
+  antseedChatModel,
+  antseedImageModel,
+  getAntseed,
+} from "./antseed";
 import { getOpenAI, OPENAI_IMAGE_MODEL, OPENAI_MODEL } from "./openai";
 import {
   ALLOWED_OPENROUTER_MODELS,
@@ -11,7 +19,7 @@ import {
  * Kung anong key ang naka-set, iyon ang gagamitin — hindi kailangang ilagay
  * ang dalawa. Nasa code ang mga default na modelo; ang env var ang nag-o-override.
  */
-export type ProviderName = "openrouter" | "openai" | "groq";
+export type ProviderName = "openrouter" | "openai" | "groq" | "antseed";
 
 export type ChatProvider = {
   name: ProviderName;
@@ -33,12 +41,14 @@ export const CHAT_MODEL_DEFAULTS: Record<ProviderName, string> = {
   openrouter: OPENROUTER_DEFAULT_MODEL,
   openai: OPENAI_MODEL,
   groq: "openai/gpt-oss-120b",
+  antseed: ANTSEED_DEFAULT_CHAT_MODEL,
 };
 
 export const IMAGE_MODEL_DEFAULTS: Record<ProviderName, string> = {
   openai: OPENAI_IMAGE_MODEL,
   openrouter: "google/gemini-2.5-flash-image",
   groq: "",
+  antseed: ANTSEED_DEFAULT_IMAGE_MODEL,
 };
 
 /**
@@ -46,14 +56,15 @@ export const IMAGE_MODEL_DEFAULTS: Record<ProviderName, string> = {
  * Nasa huli ang Groq dahil limitado ang free tier (10 RPM / 100 RPD / 200K
  * tokens kada araw) — kapag maraming estudyante, maubos agad.
  */
-const CHAT_ORDER: ProviderName[] = ["openrouter", "openai", "groq"];
+const CHAT_ORDER: ProviderName[] = ["openrouter", "openai", "groq", "antseed"];
 /** Images: OpenAI muna (na-verify na), OpenRouter ang fallback. */
-const IMAGE_ORDER: ProviderName[] = ["openai", "openrouter"];
+const IMAGE_ORDER: ProviderName[] = ["openai", "openrouter", "antseed"];
 
 const KEY_ENV: Record<ProviderName, string> = {
   openrouter: "OPENROUTER_API_KEY",
   openai: "OPENAI_API_KEY",
   groq: "GROQ_API_KEY",
+  antseed: "ANTSEED_API_KEY",
 };
 
 /**
@@ -67,6 +78,7 @@ const DEFAULT_INPUT_BUDGET: Record<ProviderName, number> = {
   openrouter: 64_000,
   openai: 64_000,
   groq: 4_000,
+  antseed: 64_000,
 };
 
 function inputBudget(name: ProviderName): number {
@@ -77,6 +89,20 @@ function inputBudget(name: ProviderName): number {
 function key(name: ProviderName): string | null {
   const trimmed = process.env[KEY_ENV[name]]?.trim();
   return trimmed ? trimmed : null;
+}
+
+/**
+ * Ang Antseed ay kailangan ng host, hindi lang key. Kung wala ang host,
+ * ituturing na hindi naka-configure — hindi puwedeng maghula.
+ */
+function configured(name: ProviderName): string | null {
+  const apiKey = key(name);
+  if (!apiKey) return null;
+  if (name === "antseed" && !antseedBaseUrl()) {
+    console.error("ANTSEED_API_KEY is set but ANTSEED_BASE_URL is missing; skipping Antseed.");
+    return null;
+  }
+  return apiKey;
 }
 
 /** `CHAT_PROVIDER`/`IMAGE_PROVIDER` ang may huling salita kapag naka-set. */
@@ -115,7 +141,7 @@ function groqClient(apiKey: string): OpenAI {
 
 export function getChatProvider(): ChatProvider {
   for (const name of candidates("CHAT_PROVIDER", CHAT_ORDER)) {
-    const apiKey = key(name);
+    const apiKey = configured(name);
     if (!apiKey) continue;
 
     if (name === "openrouter") {
@@ -127,6 +153,18 @@ export function getChatProvider(): ChatProvider {
         maxOutputTokens: Number(process.env.OPENROUTER_MAX_OUTPUT_TOKENS) || 8192,
         inputBudgetTokens: inputBudget(name),
         reportsCost: true,
+      };
+    }
+
+    if (name === "antseed") {
+      return {
+        name,
+        model: antseedChatModel(),
+        client: getAntseed(apiKey),
+        contextWindow: Number(process.env.ANTSEED_CONTEXT_WINDOW) || 1_048_576,
+        maxOutputTokens: Number(process.env.ANTSEED_MAX_OUTPUT_TOKENS) || 8192,
+        inputBudgetTokens: inputBudget(name),
+        reportsCost: false,
       };
     }
 
@@ -154,14 +192,19 @@ export function getChatProvider(): ChatProvider {
   }
 
   throw new Error(
-    "No chat provider configured. Set OPENROUTER_API_KEY, OPENAI_API_KEY, or GROQ_API_KEY.",
+    "No chat provider configured. Set OPENROUTER_API_KEY, OPENAI_API_KEY, GROQ_API_KEY, " +
+      "or ANTSEED_API_KEY with ANTSEED_BASE_URL.",
   );
 }
 
 export function getImageProvider(): ImageProvider {
   for (const name of candidates("IMAGE_PROVIDER", IMAGE_ORDER)) {
-    const apiKey = key(name);
+    const apiKey = configured(name);
     if (!apiKey) continue;
+
+    if (name === "antseed") {
+      return { name, model: antseedImageModel(), client: getAntseed(apiKey) };
+    }
 
     if (name === "openrouter") {
       return {
@@ -176,5 +219,8 @@ export function getImageProvider(): ImageProvider {
     }
   }
 
-  throw new Error("No image provider configured. Set OPENAI_API_KEY or OPENROUTER_API_KEY.");
+  throw new Error(
+    "No image provider configured. Set OPENAI_API_KEY, OPENROUTER_API_KEY, " +
+      "or ANTSEED_API_KEY with ANTSEED_BASE_URL.",
+  );
 }

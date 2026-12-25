@@ -254,7 +254,17 @@ Open http://localhost:3000.
 | `OPENROUTER_MODEL` | no | Must be in the verified allowlist |
 | `OPENAI_API_KEY` | yes* | Image generation; text fallback |
 | `OPENAI_IMAGE_MODEL` | no | Defaults to `gpt-image-1` |
+| `ANTSEED_API_KEY` | no | OpenAI-compatible gateway; last in the chat and image order |
+| `ANTSEED_BASE_URL` | with the key | Required — no default, so a typo cannot send the key to another host |
+| `ANTSEED_CHAT_MODEL` | no | Defaults to `deepseek-v4.1-flash` |
+| `ANTSEED_IMAGE_MODEL` | no | Defaults to `gpt-image-2` |
 | `BRAVE_SEARCH_API_KEY` | no | Enables web search |
+
+Antseed joins both orders last, so adding its key never changes which provider
+serves an existing request. Force it with `CHAT_PROVIDER=antseed` or
+`IMAGE_PROVIDER=antseed`. Like every other model, it needs a rate row in
+`model_rates` (migration `0052`) — an unrated model answers 503 rather than
+spending money with no price on record.
 
 \* At least one chat provider is required. `OPENROUTER_MODEL` is rejected if it
 is not in `src/lib/openrouter.ts`'s allowlist — this prevents silent fallbacks to
