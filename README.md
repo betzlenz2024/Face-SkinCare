@@ -190,6 +190,25 @@ so Vercel logs name the cause: `no_key`, `auth`, `model`, `quota`,
 `rate_limit`, `upstream`, `network`. A failure in the first provider falls
 through to the next one that has a key.
 
+### When chat says "The AI assistant is not configured right now"
+
+That sentence means `getChatProvider()` threw — no provider could be resolved.
+It is never about credits, the plan, or the database. Three causes:
+
+| Cause | What to check |
+|---|---|
+| No key at all | `OPENROUTER_API_KEY`, `OPENAI_API_KEY`, `GROQ_API_KEY`, `ANTSEED_API_KEY` |
+| `CHAT_PROVIDER` names a provider without a usable key | A forced provider with no key leaves nothing to fall back to |
+| `ANTSEED_API_KEY` without a valid `ANTSEED_BASE_URL` | Antseed needs the host too, and it must start with `http://` or `https://` |
+
+```
+GET /api/chat/provider-check
+```
+
+Reports the resolved chat and image provider, their models, which key
+environment variables exist, the Antseed base-URL problem if any, and whether
+each model has a rate row. No provider call, no secret, no cost.
+
 ### Reading the whole file
 
 Retrieval answers "what does Chapter 8 say". It cannot answer "summarise the

@@ -13,6 +13,16 @@ export function antseedBaseUrl(): string | null {
   return value ? value.replace(/\/+$/, "") : null;
 }
 
+/** Kailangan ng scheme: `api.antseed.com/v1` ay binabasa ng SDK bilang path. */
+export function antseedBaseUrlProblem(): string | null {
+  const value = antseedBaseUrl();
+  if (!value) return "ANTSEED_BASE_URL is not set";
+  if (!/^https?:\/\/[^/\s]+/i.test(value)) {
+    return `ANTSEED_BASE_URL must start with http:// or https:// (got ${value})`;
+  }
+  return null;
+}
+
 export function antseedChatModel(): string {
   return process.env.ANTSEED_CHAT_MODEL?.trim() || ANTSEED_DEFAULT_CHAT_MODEL;
 }
@@ -22,9 +32,7 @@ export function antseedImageModel(): string {
 }
 
 export function getAntseed(apiKey: string): OpenAI {
-  const baseURL = antseedBaseUrl();
-  if (!baseURL) {
-    throw new Error("ANTSEED_BASE_URL is not set. Add it to your environment to use Antseed.");
-  }
-  return new OpenAI({ apiKey, baseURL });
+  const problem = antseedBaseUrlProblem();
+  if (problem) throw new Error(`${problem}. Add it to your environment to use Antseed.`);
+  return new OpenAI({ apiKey, baseURL: antseedBaseUrl() as string });
 }

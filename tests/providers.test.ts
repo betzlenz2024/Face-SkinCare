@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { getChatProvider, getImageProvider } from "@/lib/providers";
+import { getChatProvider, getImageProvider, providerReport } from "@/lib/providers";
 
 const KEYS = [
   "OPENAI_API_KEY",
@@ -216,5 +216,46 @@ describe("image provider", () => {
 
   it("malinaw ang error kapag walang key", () => {
     expect(() => getImageProvider()).toThrow(/ANTSEED_API_KEY with ANTSEED_BASE_URL/);
+  });
+});
+
+describe("providerReport", () => {
+  it("sinasabi kung aling provider at modelo ang napili", () => {
+    process.env.ANTSEED_API_KEY = "as-test";
+    process.env.ANTSEED_BASE_URL = "https://gateway.example.test/v1";
+
+    const report = providerReport();
+    expect(report.ok).toBe(true);
+    expect(report.chat?.name).toBe("antseed");
+    expect(report.chat?.model).toBe("deepseek-v4.1-flash");
+    expect(report.error).toBeNull();
+  });
+
+  it("ipinapakita ang dahilan kapag walang provider", () => {
+    const report = providerReport();
+    expect(report.ok).toBe(false);
+    expect(report.chat).toBeNull();
+    expect(report.error).toMatch(/No chat provider configured/);
+    expect(report.missing).toContain("ANTSEED_API_KEY");
+  });
+
+  it("ipinapakita ang maling base URL", () => {
+    process.env.ANTSEED_API_KEY = "as-test";
+    process.env.ANTSEED_BASE_URL = "api.antseed.com/v1";
+
+    const report = providerReport();
+    expect(report.ok).toBe(false);
+    expect(report.antseed.problem).toMatch(/must start with http/);
+  });
+
+  it("hindi naghuhula kapag may key pero wala ang host", () => {
+    process.env.ANTSEED_API_KEY = "as-test";
+    process.env.OPENAI_API_KEY = "sk-test";
+
+    const report = providerReport();
+    expect(report.chat?.name).toBe("openai");
+    expect(report.keys.antseed).toBe(true);
+    expect(report.antseed.baseUrlSet).toBe(false);
+    expect(report.antseed.problem).toMatch(/ANTSEED_BASE_URL is not set/);
   });
 });
