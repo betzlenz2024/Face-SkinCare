@@ -19,7 +19,10 @@ has been removed; historical data and payment records were preserved.
   in `/api/chat` and passed to the provider as `max_tokens`; the frontend only
   displays them.
 - **Image generation** — one image at a time, charged in credits before the
-  request is sent.
+  request is sent. It lives on `/create`, not in the chat: the chat prompt tells
+  the assistant to hand the user a prompt for Create and never to recommend an
+  outside generator. A plan with `images_per_period = 0` gets a note pointing at
+  `/buy` instead of a promise.
 - **Credits** — a ledger with lots, holds, settlement and expiry. One credit
   represents at most PHP 0.10 of budgeted provider cost.
 - **GCash payments** — manual review: choose a plan, upload the receipt, enter

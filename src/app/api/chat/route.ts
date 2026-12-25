@@ -8,7 +8,7 @@ import { OPENROUTER_ROUTING } from "@/lib/openrouter";
 import { normalizeLanguage } from "@/lib/language";
 import { getLanguage } from "@/lib/language-server";
 import { trimHistory } from "@/lib/tokens";
-import { buildSystemPrompt } from "@/lib/chat-prompt";
+import { buildSystemPrompt, imageLimitNote } from "@/lib/chat-prompt";
 import { loadEntitlement } from "@/lib/plans";
 import {
   MAX_TOOL_ROUNDS,
@@ -290,7 +290,8 @@ export async function POST(request: Request) {
       ? "\n\nLong-form mode: the user asked for a full report. Use a short heading, numbered sections, bullet lists and tables where they make the answer easier to read. These override the brevity and no-table rules above. Write as much as the output limit allows, and finish cleanly at the end of a section."
       : "";
 
-  const system = buildSystemPrompt(language) + modeNote + searchLimitNote;
+  const system =
+    buildSystemPrompt(language) + modeNote + searchLimitNote + imageLimitNote(flags.images_per_period);
   const systemTokens = estimateChars(system);
   const budget = planChat({
     flags,
