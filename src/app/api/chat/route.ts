@@ -285,8 +285,19 @@ export async function POST(request: Request) {
     .maybeSingle();
 
   if (!rate) {
+    // Pangalawang gate ito: may provider, walang presyo. Iba ang dahilan sa
+    // "not configured", kaya iba rin ang dapat ituro sa admin.
+    const { data: isAdmin } = await supabase.rpc("is_admin");
     return NextResponse.json(
-      { error: english ? "The assistant is not configured right now." : "Hindi pa naka-configure ang katulong sa ngayon." },
+      {
+        error:
+          (english
+            ? "The assistant is not configured right now."
+            : "Hindi pa naka-configure ang katulong sa ngayon.") +
+          (isAdmin === true
+            ? ` — no model_rates row for ${provider.name}/${provider.model}; run supabase/RUN_PENDING.sql (0046–0052).`
+            : ""),
+      },
       { status: 503 },
     );
   }
