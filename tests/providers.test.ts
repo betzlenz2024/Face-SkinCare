@@ -106,6 +106,12 @@ describe("chat provider", () => {
   it("malinaw ang error kapag walang key", () => {
     expect(() => getChatProvider()).toThrow(/ANTSEED_API_KEY with ANTSEED_BASE_URL/);
   });
+
+  it("pinapangalanan kung bakit na-skip ang isang provider", () => {
+    process.env.ANTSEED_API_KEY = "as-test";
+
+    expect(() => getChatProvider()).toThrow(/antseed: ANTSEED_BASE_URL is not set/);
+  });
 });
 
 describe("Antseed", () => {
