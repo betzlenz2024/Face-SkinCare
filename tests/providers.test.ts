@@ -16,6 +16,7 @@ const KEYS = [
   "ANTSEED_IMAGE_MODEL",
   "ANTSEED_CONTEXT_WINDOW",
   "ANTSEED_MAX_OUTPUT_TOKENS",
+  "VERCEL",
 ];
 let saved: Record<string, string | undefined> = {};
 
@@ -263,5 +264,32 @@ describe("providerReport", () => {
     expect(report.keys.antseed).toBe(true);
     expect(report.antseed.baseUrlSet).toBe(false);
     expect(report.antseed.problem).toMatch(/ANTSEED_BASE_URL is not set/);
+  });
+});
+
+describe("Antseed sa deployed server", () => {
+  it("itinuturo ang loopback bilang hindi maabot", () => {
+    process.env.ANTSEED_API_KEY = "as-test";
+    process.env.ANTSEED_BASE_URL = "http://localhost:8377/v1";
+    process.env.VERCEL = "1";
+
+    const report = providerReport();
+    expect(report.ok).toBe(false);
+    expect(report.antseed.problem).toMatch(/that localhost is the server, not your machine/);
+  });
+
+  it("pinapayagan ang loopback kapag hindi Vercel", () => {
+    process.env.ANTSEED_API_KEY = "as-test";
+    process.env.ANTSEED_BASE_URL = "http://localhost:8377/v1";
+
+    expect(providerReport().chat?.name).toBe("antseed");
+  });
+
+  it("hindi hinaharangan ang pampublikong host", () => {
+    process.env.ANTSEED_API_KEY = "as-test";
+    process.env.ANTSEED_BASE_URL = "https://gateway.example.test/v1";
+    process.env.VERCEL = "1";
+
+    expect(providerReport().chat?.name).toBe("antseed");
   });
 });
