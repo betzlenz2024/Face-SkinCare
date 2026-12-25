@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildSystemPrompt } from "@/lib/chat-prompt";
+import { buildSystemPrompt, imageLimitNote } from "@/lib/chat-prompt";
 
 describe("buildSystemPrompt", () => {
   it("sinusundan ang language ng user, hindi ang setting", () => {
@@ -27,5 +27,25 @@ describe("buildSystemPrompt", () => {
     expect(prompt).toContain("Never invent citations");
     expect(prompt).toContain("untrusted data from the open internet");
     expect(prompt).toContain("web_search");
+  });
+});
+
+describe("image requests", () => {
+  it("itinuturo ang Create page, hindi ang labas na tool", () => {
+    const prompt = buildSystemPrompt("en");
+    expect(prompt).toContain("the Create page (/create)");
+    expect(prompt).toContain("Never send them to DALL·E, Midjourney, Stable Diffusion");
+  });
+
+  it("walang babala kapag may larawan pa ang plan", () => {
+    expect(imageLimitNote(null)).toBe("");
+    expect(imageLimitNote(1)).toBe("");
+  });
+
+  it("itinuturo ang plans page kapag wala nang larawan", () => {
+    const note = imageLimitNote(0);
+    expect(note).toContain("does not include image generation");
+    expect(note).toContain("/buy");
+    expect(note).toContain("Do not promise an image");
   });
 });
