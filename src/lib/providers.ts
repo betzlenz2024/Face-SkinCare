@@ -4,6 +4,7 @@ import {
   ANTSEED_DEFAULT_CHAT_MODEL,
   ANTSEED_DEFAULT_IMAGE_MODEL,
   antseedBaseUrl,
+  antseedBaseUrlProblem,
   antseedChatModel,
   antseedImageModel,
   getAntseed,
@@ -98,11 +99,68 @@ function key(name: ProviderName): string | null {
 function configured(name: ProviderName): string | null {
   const apiKey = key(name);
   if (!apiKey) return null;
-  if (name === "antseed" && !antseedBaseUrl()) {
-    console.error("ANTSEED_API_KEY is set but ANTSEED_BASE_URL is missing; skipping Antseed.");
-    return null;
+  if (name === "antseed") {
+    const problem = antseedBaseUrlProblem();
+    if (problem) {
+      console.error(`ANTSEED_API_KEY is set but ${problem}; skipping Antseed.`);
+      return null;
+    }
   }
   return apiKey;
+}
+
+export type ProviderCheck = {
+  name: ProviderName;
+  model: string;
+  keyEnv: string;
+  keySet: boolean;
+};
+
+/**
+ * Bakit "not configured"? Isang tawag lang, walang network, walang sekreto:
+ * aling provider ang napili, anong modelo, at anong error kung nabigo.
+ */
+export function providerReport() {
+  const keys = Object.fromEntries(
+    (Object.keys(KEY_ENV) as ProviderName[]).map((name) => [name, key(name) !== null]),
+  ) as Record<ProviderName, boolean>;
+
+  const missing = Object.entries(KEY_ENV)
+    .filter(([name]) => !keys[name as ProviderName])
+    .map(([, envName]) => envName);
+
+  const antseedProblem = antseedBaseUrlProblem();
+
+  let chat: ProviderCheck | null = null;
+  let image: ProviderCheck | null = null;
+  const errors: string[] = [];
+
+  try {
+    const resolved = getChatProvider();
+    chat = { name: resolved.name, model: resolved.model, keyEnv: KEY_ENV[resolved.name], keySet: true };
+  } catch (error) {
+    errors.push(`chat: ${error instanceof Error ? error.message : String(error)}`);
+  }
+
+  try {
+    const resolved = getImageProvider();
+    image = { name: resolved.name, model: resolved.model, keyEnv: KEY_ENV[resolved.name], keySet: true };
+  } catch (error) {
+    errors.push(`image: ${error instanceof Error ? error.message : String(error)}`);
+  }
+
+  return {
+    ok: chat !== null,
+    chat,
+    image,
+    keys,
+    missing,
+    antseed: {
+      baseUrlSet: antseedBaseUrl() !== null,
+      problem: keys.antseed ? antseedProblem : null,
+    },
+    error: errors.length > 0 ? errors.join(" | ") : null,
+  };
 }
 
 /** `CHAT_PROVIDER`/`IMAGE_PROVIDER` ang may huling salita kapag naka-set. */
