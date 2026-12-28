@@ -32,6 +32,7 @@ import { chunkPages, type Chunk } from "@/lib/chunks";
 import { selectChunks } from "@/lib/chunk-search";
 import { notesComplete, notesText } from "@/lib/full-read";
 import { buildChatImageMessage } from "@/lib/chat-image";
+import { imageDeliveryWarning, type ImageDeliveryIssue } from "@/lib/chat-image-status";
 
 export const maxDuration = 60;
 
@@ -324,22 +325,35 @@ export async function POST(request: Request) {
     );
   }
 
-  const [{ data: documentRows }, { data: chunkRows }] = await Promise.all([
+  const [{ data: documentRows, error: documentError }, { data: chunkRows }] = await Promise.all([
     documentIds.length
       ? supabase
           .from("chat_documents")
           .select("id, filename, pages, content, image_path, image_mime")
           .in("id", documentIds)
           .eq("user_id", user.id)
-      : Promise.resolve({ data: [] as Record<string, unknown>[] }),
+      : Promise.resolve({ data: [] as Record<string, unknown>[], error: null }),
     documentIds.length
       ? supabase
           .from("chat_document_chunks")
           .select("document_id, idx, page_from, page_to, content, tokens, note")
           .in("document_id", documentIds)
           .order("idx", { ascending: true })
-      : Promise.resolve({ data: [] as Record<string, unknown>[] }),
+      : Promise.resolve({ data: [] as Record<string, unknown>[], error: null }),
   ]);
+
+  if (documentIds.length && (documentError || (documentRows ?? []).length !== new Set(documentIds).size)) {
+    console.error("chat attachment lookup error:", documentError ?? "requested attachment not found");
+    return NextResponse.json(
+      {
+        error: english
+          ? "I couldn't load the attached file, so I haven't sent your question without it. Please try again; if this keeps happening, ask the administrator to apply database migration 0054."
+          : "Hindi ko ma-load ang kalakip na file, kaya hindi ko ipinadala ang tanong mo nang wala ito. Subukan ulit; kung maulit, ipalapat sa administrator ang database migration 0054.",
+        code: "attachment_unavailable",
+      },
+      { status: 503 },
+    );
+  }
 
   const chunksByDocument = new Map<string, Chunk[]>();
   for (const row of chunkRows ?? []) {
@@ -378,15 +392,26 @@ export async function POST(request: Request) {
   let trimmedDocuments = false;
   const pagesRead: string[] = [];
   const droppedDocuments: string[] = [];
+  const imageDeliveryIssues: { filename: string; issue: ImageDeliveryIssue }[] = [];
   const documentMessages: ChatCompletionMessageParam[] = [];
 
   for (const document of loadedDocuments) {
+    if (document.pages === 0) {
+      if (!document.imagePath || !document.imageMime) {
+        imageDeliveryIssues.push({ filename: document.filename, issue: "original_missing" });
+      }
+      if (!provider.supportsImages) {
+        imageDeliveryIssues.push({ filename: document.filename, issue: "model_unsupported" });
+      }
+    }
+
     if (document.imagePath && document.imageMime && provider.supportsImages) {
       const { data: imageFile, error: imageError } = await admin.storage
         .from("chat-images")
         .download(document.imagePath);
       if (imageError || !imageFile) {
         console.error("chat image download error:", document.id, imageError);
+        imageDeliveryIssues.push({ filename: document.filename, issue: "storage_unavailable" });
       } else {
         const bytes = new Uint8Array(await imageFile.arrayBuffer());
         const built = buildChatImageMessage(document.filename, bytes, document.imageMime);
@@ -610,6 +635,14 @@ export async function POST(request: Request) {
           message: english
             ? `${droppedDocuments.join(", ")} was not attached — there was no room left for it in this answer. Ask a shorter question, or one page at a time.`
             : `Hindi naipadala ang ${droppedDocuments.join(", ")} — wala nang natirang espasyo para rito sa sagot na ito. Magtanong nang mas maikli, o isang pahina lang kada tanong.`,
+        });
+      }
+
+      for (const { filename, issue } of imageDeliveryIssues) {
+        send({
+          type: "notice",
+          kind: "limit",
+          message: imageDeliveryWarning(filename, issue, language),
         });
       }
 
