@@ -367,3 +367,9 @@ Not built yet: reconciliation against the GCash statement. The blueprint is
   8,192 output, reasoning and HD images. Do not re-introduce a small per-plan
   output cap to "save money" — the reservation already does that, and a 512
   token cap only truncates honest answers.
+- **Isang listahan lang ng usapan.** `ConversationList`
+  (`src/components/conversation-list.tsx`) ang gumagalaw sa desktop sidebar at
+  mobile drawer. Kung may idadagdag na aksyon sa usapan, ilagay doon — huwag
+  gumawa ng pangalawang listahan, dahil doon nagsimula ang hover-only na button
+  na hindi lumalabas sa phone. Ang drawer ay may focus trap
+  (`src/lib/use-focus-trap.ts`), kaya Esc at Tab ay kailangang dumaan doon.
