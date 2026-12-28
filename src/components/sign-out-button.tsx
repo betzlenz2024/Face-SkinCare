@@ -3,6 +3,7 @@
 import { LogOut, Loader2 } from "lucide-react";
 import { useFormStatus } from "react-dom";
 import { useLanguage } from "@/components/language-provider";
+import { forgetDrafts } from "@/lib/chat-drafts";
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -25,7 +26,7 @@ function SubmitButton() {
 
 export function SignOutButton() {
   return (
-    <form action="/auth/signout" method="post">
+    <form action="/auth/signout" method="post" onSubmit={() => forgetDrafts()}>
       <SubmitButton />
     </form>
   );

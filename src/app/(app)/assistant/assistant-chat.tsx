@@ -30,7 +30,9 @@ import { displayTitle } from "@/lib/conversations";
 import { estimateReadCredits } from "@/lib/full-read";
 import { MessageMarkdown } from "@/components/message-markdown";
 import { ConversationList } from "@/components/conversation-list";
+import { CopyButton } from "@/components/copy-button";
 import { useFocusTrap } from "@/lib/use-focus-trap";
+import { clearDraft, readDraft, saveDraft } from "@/lib/chat-drafts";
 import {
   assistantGreeting,
   useAssistantChat,
@@ -62,7 +64,7 @@ export function AssistantChat({
   userName: string | null;
 }) {
   const { language } = useLanguage();
-  const [input, setInput] = useState("");
+  const [input, setInput] = useState(() => readDraft(initialConversationId));
   const [mode, setMode] = useState<ChatMode>("standard");
   const {
     messages,
@@ -120,9 +122,16 @@ export function AssistantChat({
   const firstQuestion = messages.find((message) => message.role === "user")?.content ?? null;
   const headerTitle = displayTitle(storedTitle, firstQuestion);
 
+  // Habang sumasagot, nakapako sa itaas ang tanong — kapag nag-scroll pataas
+  // ang estudyante sa gitna ng mahabang sagot, alam pa rin niya ang sinasagot.
+  const lastQuestion = messages.reduce<string | null>(
+    (found, message) => (message.role === "user" ? message.content : found),
+    null,
+  );
+
   const startNewChat = () => {
     newChat();
-    setInput("");
+    setInput(readDraft(null));
     setShowList(false);
     requestAnimationFrame(() => inputRef.current?.focus());
   };
@@ -171,6 +180,9 @@ export function AssistantChat({
       setAnnouncement(localized(language, "Answer finished.", "Tapos na ang sagot."));
     });
     setInput("");
+    // Naipadala na — huwag nang bumalik ang lumang draft.
+    clearDraft(activeId);
+    clearDraft(null);
     setPlusMenu(false);
     inputRef.current?.focus();
   };
@@ -216,6 +228,7 @@ export function AssistantChat({
             activeId={activeId}
             disabled={loading}
             onOpen={(id) => {
+              setInput(readDraft(id));
               setPinned(true);
               void openConversation(id);
               setShowList(false);
@@ -334,6 +347,15 @@ export function AssistantChat({
               }}
               className="h-full space-y-4 overflow-y-auto p-5 [scrollbar-gutter:stable]"
             >
+              {streaming && lastQuestion && (
+                <div className="sticky top-0 z-10 -mx-5 -mt-5 mb-1 flex items-baseline gap-2 border-b border-border bg-card/95 px-5 py-2 backdrop-blur">
+                  <span className="shrink-0 text-xs font-medium text-muted-foreground">
+                    {localized(language, "Answering:", "Sinasagot:")}
+                  </span>
+                  <span className="truncate text-xs text-foreground">{lastQuestion}</span>
+                </div>
+              )}
+
               {messages.length === 0 && (
                 <div className="flex justify-start">
                   <div className="max-w-[85%] rounded-2xl bg-muted px-4 py-2.5 text-sm leading-relaxed text-foreground">
@@ -345,11 +367,12 @@ export function AssistantChat({
 
               {messages.map((m, i) => (
                 <div key={i} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
-                  <div
-                    className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
-                      m.role === "user" ? "bg-primary text-primary-foreground" : "bg-muted text-foreground"
-                    }`}
-                  >
+                  <div className="group max-w-[85%]">
+                    <div
+                      className={`rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
+                        m.role === "user" ? "bg-primary text-primary-foreground" : "bg-muted text-foreground"
+                      }`}
+                    >
                     {m.role === "assistant" && (
                       <Sparkles className="mb-1 inline h-3.5 w-3.5 text-primary" aria-hidden="true" />
                     )}{" "}
@@ -363,6 +386,13 @@ export function AssistantChat({
                         className="ml-0.5 inline-block h-4 w-1.5 animate-pulse rounded-sm bg-primary align-middle"
                         aria-hidden="true"
                       />
+                    )}
+                    </div>
+
+                    {m.content.trim() && !(streaming && i === messages.length - 1) && (
+                      <div className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
+                        <CopyButton text={m.content} />
+                      </div>
                     )}
                   </div>
                 </div>
@@ -527,7 +557,10 @@ export function AssistantChat({
               <textarea
                 ref={inputRef}
                 value={input}
-                onChange={(event) => setInput(event.target.value)}
+                onChange={(event) => {
+                  setInput(event.target.value);
+                  saveDraft(activeId, event.target.value);
+                }}
                 onKeyDown={(event) => {
                   if (event.key === "Enter" && !event.shiftKey) {
                     event.preventDefault();

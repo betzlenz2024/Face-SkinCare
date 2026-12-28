@@ -373,3 +373,7 @@ Not built yet: reconciliation against the GCash statement. The blueprint is
   gumawa ng pangalawang listahan, dahil doon nagsimula ang hover-only na button
   na hindi lumalabas sa phone. Ang drawer ay may focus trap
   (`src/lib/use-focus-trap.ts`), kaya Esc at Tab ay kailangang dumaan doon.
+- **Ang draft ay sessionStorage, hindi localStorage.** Nasa
+  `src/lib/chat-drafts.ts` ang isang draft kada usapan (at isa para sa bagong
+  chat). Sinasadya itong sessionStorage: kapag may nag-log out sa shared PC,
+  wala nang maiiwang text para sa susunod — binubura ito ng sign-out button.
