@@ -112,7 +112,8 @@ export function AppNav({ variant = "sidebar" }: AppNavProps) {
         aria-current={active ? "page" : undefined}
         onClick={isMobileMenu ? () => setMenuOpen(false) : undefined}
         className={cn(
-          "flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
+          "flex items-center gap-2.5 rounded-xl px-3 text-sm font-medium transition-colors",
+          isMobileMenu ? "py-2.5" : "py-2",
           active ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-muted hover:text-foreground",
         )}
       >
@@ -155,8 +156,7 @@ export function AppNav({ variant = "sidebar" }: AppNavProps) {
 
   return (
     <>
-      <nav className="mt-6 flex flex-col gap-1" aria-label={localized(language, "Main navigation", "Main navigation")}>{links}</nav>
-      <div className="mt-4"><LanguageSelector compact /></div>
+      <nav className="mt-4 flex flex-col gap-0.5" aria-label={localized(language, "Main navigation", "Main navigation")}>{links}</nav>
     </>
   );
 }

@@ -91,11 +91,11 @@ export function ConversationMenu() {
   };
 
   return (
-    <div className="mt-4 min-h-0 flex-1 overflow-y-auto">
+    <div className="mt-3 flex min-h-0 flex-1 flex-col">
       <Link
         href="/assistant?new=1"
         aria-current={wantsNew ? "page" : undefined}
-        className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium transition-colors ${
+        className={`flex shrink-0 items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium transition-colors ${
           wantsNew
             ? "border-primary/30 bg-primary/10 text-foreground"
             : "border-border hover:bg-muted"
@@ -105,7 +105,7 @@ export function ConversationMenu() {
         {localized(language, "New chat", "Bagong chat")}
       </Link>
 
-      <div className="mt-2">
+      <div className="mt-2 flex min-h-0 flex-1 flex-col">
         <ConversationList
           conversations={conversations}
           activeId={activeId}

@@ -6,8 +6,9 @@ import { MessageSquare, MoreVertical, Pencil, Search, Trash2, X } from "lucide-r
 import { useLanguage } from "@/components/language-provider";
 import { localized } from "@/lib/language";
 import { filterConversations } from "@/lib/conversation-search";
+import { exactTime, relativeTime } from "@/lib/relative-time";
 
-export type ConversationRow = { id: string; title: string };
+export type ConversationRow = { id: string; title: string; updated_at?: string | null };
 
 type Props = {
   conversations: ConversationRow[];
@@ -115,7 +116,15 @@ export function ConversationList({
           className="min-w-0 flex-1 rounded border border-border bg-background px-1.5 py-0.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
       ) : (
-        <span className="truncate">{conversation.title}</span>
+        <span className="min-w-0 flex-1 truncate">{conversation.title}</span>
+      )}
+      {renamingId !== conversation.id && conversation.updated_at && (
+        <span
+          className="shrink-0 text-[11px] tabular-nums text-muted-foreground"
+          title={exactTime(conversation.updated_at, language)}
+        >
+          {relativeTime(conversation.updated_at, language)}
+        </span>
       )}
     </>
   );
@@ -125,9 +134,9 @@ export function ConversationList({
   const showSearch = conversations.length > 4;
 
   return (
-    <div>
+    <div className="flex min-h-0 flex-1 flex-col">
       {showSearch && (
-        <div className="relative mb-1">
+        <div className="sticky top-0 z-10 -mx-1 mb-1 bg-card/95 px-1 pb-1 backdrop-blur">
           <Search
             className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
             aria-hidden="true"
@@ -159,7 +168,17 @@ export function ConversationList({
         </p>
       )}
 
-      <ul className="space-y-0.5">
+      {visible.length === 0 && !query && (
+        <p className="px-2 py-3 text-xs text-muted-foreground">
+          {localized(
+            language,
+            "No conversations yet. Ask something to start one.",
+            "Wala pang usapan. Magtanong para makapagsimula.",
+          )}
+        </p>
+      )}
+
+      <ul className="min-h-0 flex-1 space-y-0.5 overflow-y-auto pb-1">
         {visible.map((conversation) => {
           const active = conversation.id === activeId;
           const open = () => {
