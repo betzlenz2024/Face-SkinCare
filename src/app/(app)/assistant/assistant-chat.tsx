@@ -31,6 +31,8 @@ import { displayTitle } from "@/lib/conversations";
 import { estimateReadCredits } from "@/lib/full-read";
 import { MessageMarkdown } from "@/components/message-markdown";
 import { ConversationList } from "@/components/conversation-list";
+import { UndoToast } from "@/components/undo-toast";
+import { useUndoDelete } from "@/lib/use-undo-delete";
 import { CopyButton } from "@/components/copy-button";
 import { useFocusTrap } from "@/lib/use-focus-trap";
 import { clearDraft, readDraft, saveDraft } from "@/lib/chat-drafts";
@@ -97,6 +99,13 @@ export function AssistantChat({
     initialConversationId,
     initialDocument,
   });
+
+  const {
+    pending: pendingDelete,
+    hiddenIds,
+    requestDelete,
+    undo: undoDelete,
+  } = useUndoDelete(deleteConversation);
 
   const [showList, setShowList] = useState(false);
   const drawerRef = useRef<HTMLDivElement>(null);
@@ -227,7 +236,7 @@ export function AssistantChat({
           )
         : (
           <ConversationList
-            conversations={conversations}
+            conversations={conversations.filter((conversation) => !hiddenIds.includes(conversation.id))}
             activeId={activeId}
             disabled={loading}
             onOpen={(id) => {
@@ -237,7 +246,7 @@ export function AssistantChat({
               setShowList(false);
             }}
             onRename={renameConversation}
-            onDelete={deleteConversation}
+            onDelete={requestDelete}
           />
         )}
     </>
@@ -701,6 +710,8 @@ export function AssistantChat({
           </div>
         </div>
       </div>
+
+      {pendingDelete && <UndoToast title={pendingDelete.title} onUndo={undoDelete} />}
     </div>
   );
 }
