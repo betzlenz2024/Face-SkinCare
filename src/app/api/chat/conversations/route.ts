@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { DEFAULT_CONVERSATION_TITLE } from "@/lib/conversations";
+import { normalizeConversationRows, type ConversationListRow } from "@/lib/conversation-rows";
 
 export const maxDuration = 15;
 
@@ -21,19 +22,37 @@ export async function GET() {
   } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
+  const columns = "id, title, created_at, updated_at";
   const { data, error } = await supabase
     .from("chat_conversations")
-    .select("id, title, created_at, updated_at, pinned")
+    .select(`${columns}, pinned`)
     .order("pinned", { ascending: false })
     .order("updated_at", { ascending: false })
     .limit(200);
 
-  if (error) {
-    console.error("conversation list error:", error);
+  if (!error) {
+    return NextResponse.json({
+      conversations: normalizeConversationRows((data ?? []) as ConversationListRow[]),
+    });
+  }
+
+  // Kulang pa ang migration 0053. Huwag nating gawing "walang usapan" ang
+  // buong kasaysayan dahil lang sa isang kolum na wala pa.
+  console.warn("conversation list: walang pinned column — patakbuhin ang 0053:", error.message);
+  const fallback = await supabase
+    .from("chat_conversations")
+    .select(columns)
+    .order("updated_at", { ascending: false })
+    .limit(200);
+
+  if (fallback.error) {
+    console.error("conversation list error:", fallback.error);
     return NextResponse.json({ error: "unavailable" }, { status: 503 });
   }
 
-  return NextResponse.json({ conversations: data ?? [] });
+  return NextResponse.json({
+    conversations: normalizeConversationRows((fallback.data ?? []) as ConversationListRow[]),
+  });
 }
 
 export async function POST(request: Request) {

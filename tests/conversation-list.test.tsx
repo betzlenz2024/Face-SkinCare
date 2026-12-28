@@ -291,3 +291,17 @@ describe("Pin at piliin-ng-marami", () => {
     expect(onBulkDelete).toHaveBeenCalledWith(["a", "b"]);
   });
 });
+
+describe("Kapag hindi na-load ang listahan", () => {
+  it("hindi sinasabing walang usapan — may subukan-ulit", async () => {
+    const user = userEvent.setup();
+    const onRetry = vi.fn();
+    renderList({ conversations: [], loadError: true, onRetry });
+
+    expect(screen.queryByText(/Wala pang usapan/)).toBeNull();
+    expect(screen.getByText("Hindi ma-load ang mga usapan.")).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "Subukan ulit" }));
+    expect(onRetry).toHaveBeenCalled();
+  });
+});

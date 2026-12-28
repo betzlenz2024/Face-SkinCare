@@ -32,10 +32,16 @@ export function ConversationMenu() {
   const { language } = useLanguage();
   const [conversations, setConversations] = useState<ConversationRow[]>([]);
   const [busy, setBusy] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   const reload = async () => {
     const list = await fetchConversations();
-    if (list) setConversations(list);
+    if (list) {
+      setConversations(list);
+      setLoadFailed(false);
+    } else {
+      setLoadFailed(true);
+    }
   };
 
   useEffect(() => {
@@ -44,7 +50,13 @@ export function ConversationMenu() {
 
     const run = async () => {
       const list = await fetchConversations();
-      if (!cancelled && list) setConversations(list);
+      if (cancelled) return;
+      if (list) {
+        setConversations(list);
+        setLoadFailed(false);
+      } else {
+        setLoadFailed(true);
+      }
     };
 
     void run();
@@ -154,6 +166,8 @@ export function ConversationMenu() {
           onDelete={requestDelete}
           onTogglePin={togglePin}
           onBulkDelete={bulkDelete}
+          loadError={loadFailed}
+          onRetry={() => void reload()}
         />
       </div>
 

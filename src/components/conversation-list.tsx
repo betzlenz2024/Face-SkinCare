@@ -48,6 +48,9 @@ type Props = {
   onTogglePin?: (id: string, pinned: boolean) => void | Promise<void>;
   /** Kapag binigay, may piliin-ng-marami na mode. */
   onBulkDelete?: (ids: string[]) => void | Promise<void>;
+  /** Hindi nakarating ang listahan — huwag sabihing "walang usapan". */
+  loadError?: boolean;
+  onRetry?: () => void;
   /** Idinadagdag sa dulo ng ⋯ menu, hal. export at import. */
   menuExtras?: ReactNode;
 };
@@ -67,6 +70,8 @@ export function ConversationList({
   onDelete,
   onTogglePin,
   onBulkDelete,
+  loadError = false,
+  onRetry,
   menuExtras,
 }: Props) {
   const { language } = useLanguage();
@@ -325,7 +330,24 @@ export function ConversationList({
         </p>
       )}
 
-      {visible.length === 0 && !query && (
+      {visible.length === 0 && !query && loadError && (
+        <div className="px-2 py-3 text-xs text-muted-foreground">
+          <p>
+            {localized(language, "Could not load your chats.", "Hindi ma-load ang mga usapan.")}
+          </p>
+          {onRetry && (
+            <button
+              type="button"
+              onClick={onRetry}
+              className="mt-1 rounded-lg px-2 py-1 text-xs font-semibold text-primary hover:bg-primary/10"
+            >
+              {localized(language, "Try again", "Subukan ulit")}
+            </button>
+          )}
+        </div>
+      )}
+
+      {visible.length === 0 && !query && !loadError && (
         <p className="px-2 py-3 text-xs text-muted-foreground">
           {localized(
             language,
