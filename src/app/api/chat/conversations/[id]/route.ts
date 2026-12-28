@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sanitizeTitle } from "@/lib/conversations";
+import { getChatProvider } from "@/lib/providers";
 
 export const maxDuration = 15;
 
@@ -52,7 +53,7 @@ export async function GET(_request: Request, { params }: Params) {
       .limit(200),
     supabase
       .from("chat_documents")
-      .select("id, filename, pages, chars")
+      .select("id, filename, pages, chars, image_path")
       .eq("conversation_id", id)
       .order("created_at", { ascending: false })
       .limit(1),
@@ -63,10 +64,38 @@ export async function GET(_request: Request, { params }: Params) {
     return NextResponse.json({ error: "unavailable" }, { status: 503 });
   }
 
+  const documentRow = documents?.[0];
+  let document: Record<string, unknown> | null = documentRow ?? null;
+  if (documentRow?.pages === 0) {
+    let modelSupportsImages: boolean | null = null;
+    try {
+      modelSupportsImages = getChatProvider().supportsImages;
+    } catch {
+      // Unknown is safer than implying the original image will be sent.
+    }
+    const safeDocument = {
+      id: documentRow.id,
+      filename: documentRow.filename,
+      pages: documentRow.pages,
+      chars: documentRow.chars,
+    };
+    document = {
+      ...safeDocument,
+      imageStatus: { originalStored: Boolean(documentRow.image_path), modelSupportsImages },
+    };
+  } else if (documentRow) {
+    document = {
+      id: documentRow.id,
+      filename: documentRow.filename,
+      pages: documentRow.pages,
+      chars: documentRow.chars,
+    };
+  }
+
   return NextResponse.json({
     conversation,
     messages: data ?? [],
-    document: documents?.[0] ?? null,
+    document,
   });
 }
 

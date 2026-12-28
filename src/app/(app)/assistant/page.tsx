@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { chatHistoryCutoff, CHAT_SEARCH_DAILY_LIMIT, startOfManilaDay } from "@/lib/chat-limit";
 import { readCreditSummary } from "@/lib/credits";
+import { getChatProvider } from "@/lib/providers";
 import { AssistantChat } from "./assistant-chat";
 import type { ChatQuota } from "@/components/assistant/use-assistant-chat";
 
@@ -38,7 +39,12 @@ export default async function AssistantPage({
   let quota: ChatQuota | null = null;
   let conversations: { id: string; title: string; updated_at: string }[] = [];
   let activeConversationId: string | null = null;
-  let activeDocument: { id: string; filename: string; pages: number } | null = null;
+  let activeDocument: {
+    id: string;
+    filename: string;
+    pages: number;
+    imageStatus?: { originalStored: boolean; modelSupportsImages: boolean | null };
+  } | null = null;
   let conversationsUnavailable = false;
 
   if (user) {
@@ -81,11 +87,27 @@ export default async function AssistantPage({
 
       const { data: documents } = await supabase
         .from("chat_documents")
-        .select("id, filename, pages")
+        .select("id, filename, pages, image_path")
         .eq("conversation_id", activeConversationId)
         .order("created_at", { ascending: false })
         .limit(1);
-      activeDocument = documents?.[0] ?? null;
+      const row = documents?.[0];
+      if (row) {
+        let modelSupportsImages: boolean | null = null;
+        try {
+          modelSupportsImages = getChatProvider().supportsImages;
+        } catch {
+          // Unknown is safer than suggesting the original image will be sent.
+        }
+        activeDocument = {
+          id: row.id,
+          filename: row.filename,
+          pages: row.pages,
+          ...(row.pages === 0
+            ? { imageStatus: { originalStored: Boolean(row.image_path), modelSupportsImages } }
+            : {}),
+        };
+      }
     }
 
     // Hinihingi ang trial dito, bago basahin ang balanse: kung sa unang

@@ -29,6 +29,7 @@ import { creditsLevel, shouldShowCharCounter, shouldShowSend } from "@/lib/assis
 import { isNearBottom } from "@/lib/chat-scroll";
 import { displayTitle } from "@/lib/conversations";
 import { estimateReadCredits } from "@/lib/full-read";
+import { imageDeliveryMode } from "@/lib/image-delivery";
 import { MessageMarkdown } from "@/components/message-markdown";
 import { ConversationList } from "@/components/conversation-list";
 import { UndoToast } from "@/components/undo-toast";
@@ -538,13 +539,44 @@ export function AssistantChat({
             )}
 
             {document && document.pages === 0 && (
-              <p className="mb-2 px-1 text-[11px] text-muted-foreground">
-                {localized(
-                  language,
-                  "The image goes with every question until you remove it.",
-                  "Kasama ang larawan sa bawat tanong hanggang alisin mo.",
-                )}
-              </p>
+              (() => {
+                const delivery = imageDeliveryMode(document.imageStatus);
+                const copy = {
+                  direct: localized(
+                    language,
+                    "The original image will be sent with each question while attached.",
+                    "Ipapadala ang mismong larawan kasama ng bawat tanong habang naka-attach.",
+                  ),
+                  ocr_only: localized(
+                    language,
+                    "OCR text only will be sent. This chat model cannot receive the original image.",
+                    "OCR text lang ang ipapadala. Hindi kayang tumanggap ng mismong larawan ang kasalukuyang model.",
+                  ),
+                  reupload: localized(
+                    language,
+                    "The original image is unavailable. Remove this attachment and upload the image again; OCR text alone may be used.",
+                    "Wala ang orihinal na larawan. Alisin ang attachment at i-upload muli; OCR text lang ang maaaring magamit.",
+                  ),
+                  unknown: localized(
+                    language,
+                    "Image delivery is unverified. Do not assume the original image will be sent; only extracted text may be available.",
+                    "Hindi pa beripikado ang pagpapadala ng larawan. Huwag ipagpalagay na maipapadala ang orihinal; maaaring extracted text lang ang magamit.",
+                  ),
+                }[delivery];
+                return (
+                  <p
+                    className={`mb-2 rounded-md px-2 py-1.5 text-xs ${
+                      delivery === "direct"
+                        ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                        : "bg-amber-500/10 text-amber-700 dark:text-amber-400"
+                    }`}
+                    role="status"
+                    aria-live="polite"
+                  >
+                    {copy}
+                  </p>
+                );
+              })()
             )}
 
             {document && !document.notesComplete && (document.chunks ?? 0) > 1 && (
