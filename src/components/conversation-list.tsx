@@ -1,11 +1,19 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import {
+  Fragment,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+} from "react";
 import Link from "next/link";
 import { MessageSquare, MoreVertical, Pencil, Search, Trash2, X } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import { localized } from "@/lib/language";
 import { filterConversations } from "@/lib/conversation-search";
+import { groupByDay } from "@/lib/conversation-groups";
 import { exactTime, relativeTime } from "@/lib/relative-time";
 
 export type ConversationRow = { id: string; title: string; updated_at?: string | null };
@@ -117,6 +125,15 @@ export function ConversationList({
   const visible = filterConversations(conversations, query);
   // Sa ilang usapan lang sulit ang search box; sa lima, kalat lang.
   const showSearch = conversations.length > 4;
+  // Kapag naghahanap, patag ang resulta — mas madaling ihambing ang tugma.
+  const groups: {
+    key: string;
+    label: { en: string; fil: string } | null;
+    items: ConversationRow[];
+  }[] =
+    query || !visible.some((conversation) => conversation.updated_at)
+      ? [{ key: "results", label: null, items: visible }]
+      : groupByDay(visible);
   const searchRef = useRef<HTMLInputElement>(null);
   const rowRefs = useRef(new Map<string, HTMLLIElement>());
 
@@ -244,7 +261,14 @@ export function ConversationList({
         className="min-h-0 flex-1 space-y-0.5 overflow-y-auto pb-1"
         onKeyDown={onListKeyDown}
       >
-        {visible.map((conversation) => {
+        {groups.map((group) => (
+          <Fragment key={group.key}>
+            {group.label && (
+              <li className="sticky top-0 z-[5] -mx-1 bg-card/95 px-2 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground backdrop-blur">
+                {localized(language, group.label.en, group.label.fil)}
+              </li>
+            )}
+            {group.items.map((conversation) => {
           const active = conversation.id === activeId;
           const open = () => {
             setMenuId(null);
@@ -345,7 +369,9 @@ export function ConversationList({
               </div>
             </li>
           );
-        })}
+            })}
+          </Fragment>
+        ))}
       </ul>
     </div>
   );
