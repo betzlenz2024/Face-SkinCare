@@ -9,6 +9,10 @@ const createSchema = z.object({
   title: z.string().trim().min(1).max(60).optional(),
 });
 
+const bulkDeleteSchema = z.object({
+  ids: z.array(z.string().uuid()).min(1).max(100),
+});
+
 /** Listahan ng usapan, pinakabago muna. */
 export async function GET() {
   const supabase = await createClient();
@@ -19,9 +23,10 @@ export async function GET() {
 
   const { data, error } = await supabase
     .from("chat_conversations")
-    .select("id, title, created_at, updated_at")
+    .select("id, title, created_at, updated_at, pinned")
+    .order("pinned", { ascending: false })
     .order("updated_at", { ascending: false })
-    .limit(50);
+    .limit(200);
 
   if (error) {
     console.error("conversation list error:", error);
@@ -58,4 +63,30 @@ export async function POST(request: Request) {
   }
 
   return NextResponse.json({ conversation: data }, { status: 201 });
+}
+
+/** Burahin ang marami nang sabay — isang request, hindi isa-isa. */
+export async function DELETE(request: Request) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+
+  let ids: string[];
+  try {
+    ids = bulkDeleteSchema.parse(await request.json()).ids;
+  } catch {
+    return NextResponse.json({ error: "invalid" }, { status: 400 });
+  }
+
+  // Sinasala ng RLS ang hindi pag-aari ng user, kaya ligtas kahit anong id.
+  const { data, error } = await supabase.from("chat_conversations").delete().in("id", ids).select("id");
+
+  if (error) {
+    console.error("conversation bulk delete error:", error);
+    return NextResponse.json({ error: "unavailable" }, { status: 503 });
+  }
+
+  return NextResponse.json({ deleted: data?.length ?? 0 });
 }

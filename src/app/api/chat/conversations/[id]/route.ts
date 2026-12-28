@@ -5,9 +5,14 @@ import { sanitizeTitle } from "@/lib/conversations";
 
 export const maxDuration = 15;
 
-const patchSchema = z.object({
-  title: z.string().max(400),
-});
+const patchSchema = z
+  .object({
+    title: z.string().max(400).optional(),
+    pinned: z.boolean().optional(),
+  })
+  .refine((value) => value.title !== undefined || value.pinned !== undefined, {
+    message: "walang babaguhin",
+  });
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -64,7 +69,7 @@ export async function GET(_request: Request, { params }: Params) {
   });
 }
 
-/** Palitan ang pamagat. */
+/** Palitan ang pamagat, o i-pin sa taas. */
 export async function PATCH(request: Request, { params }: Params) {
   const { id } = await params;
   if (!UUID.test(id)) return NextResponse.json({ error: "invalid" }, { status: 400 });
@@ -75,21 +80,24 @@ export async function PATCH(request: Request, { params }: Params) {
   } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
-  let title: string;
+  const update: { title?: string; pinned?: boolean } = {};
   try {
     const parsed = patchSchema.parse(await request.json());
-    const cleaned = sanitizeTitle(parsed.title);
-    if (!cleaned) return NextResponse.json({ error: "invalid" }, { status: 400 });
-    title = cleaned;
+    if (parsed.title !== undefined) {
+      const cleaned = sanitizeTitle(parsed.title);
+      if (!cleaned) return NextResponse.json({ error: "invalid" }, { status: 400 });
+      update.title = cleaned;
+    }
+    if (parsed.pinned !== undefined) update.pinned = parsed.pinned;
   } catch {
     return NextResponse.json({ error: "invalid" }, { status: 400 });
   }
 
   const { data, error } = await supabase
     .from("chat_conversations")
-    .update({ title })
+    .update(update)
     .eq("id", id)
-    .select("id, title, updated_at")
+    .select("id, title, updated_at, pinned")
     .maybeSingle();
 
   if (error) {

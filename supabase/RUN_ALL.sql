@@ -2,7 +2,7 @@
 --  RUN_ALL.sql — para sa BAGONG Supabase project
 -- ============================================================================
 --
---  Ito ang LAHAT ng migration, 0001 hanggang 0052, sa tamang
+--  Ito ang LAHAT ng migration, 0001 hanggang 0053, sa tamang
 --  pagkakasunod-sunod. Isang paste lang.
 --
 --  PAANO GAMITIN
@@ -5466,3 +5466,15 @@ insert into public.model_rates (
   ('antseed', 'deepseek-v4.1-flash', 1, 'text', 0.098, 0.294, null, 8192, 60, 0.25, 100000),
   ('antseed', 'gpt-image-2', 1, 'image', 0, 0, 0.04, 1, 60, 0.25, 100000)
 on conflict (provider, model, version) do nothing;
+
+-- ==========================================================================
+-- 0053_student_ai_pinned_conversations.sql
+-- ==========================================================================
+
+-- Pin: ang mga usapang palaging binabalikan ay nananatili sa taas, kahit
+-- matabunan na sila ng mas bagong usapan.
+alter table public.chat_conversations
+  add column if not exists pinned boolean not null default false;
+
+create index if not exists chat_conversations_pinned_idx
+  on public.chat_conversations (user_id, pinned desc, updated_at desc);

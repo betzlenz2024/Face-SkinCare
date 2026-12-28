@@ -251,3 +251,43 @@ describe("Pangkat ayon sa petsa", () => {
     expect(screen.getByText("Photosynthesis")).toBeTruthy();
   });
 });
+
+describe("Pin at piliin-ng-marami", () => {
+  it("may 'I-pin sa taas' sa ⋯ menu", async () => {
+    const user = userEvent.setup();
+    const onTogglePin = vi.fn();
+    renderList({ onTogglePin });
+
+    await user.click(screen.getAllByRole("button", { name: "Mga opsyon sa usapan" })[0]);
+    await user.click(screen.getByText("I-pin sa taas"));
+
+    expect(onTogglePin).toHaveBeenCalledWith("a", true);
+  });
+
+  it("may sariling pangkat ang mga naka-pin", () => {
+    renderList({
+      conversations: [
+        { id: "a", title: "Mahalagang usapan", pinned: true },
+        { id: "b", title: "Karaniwang usapan" },
+      ],
+    });
+
+    expect(screen.getByText("Naka-pin")).toBeTruthy();
+    expect(screen.getByText("Mahalagang usapan")).toBeTruthy();
+  });
+
+  it("nakakapili ng marami at nabubura silang lahat", async () => {
+    const user = userEvent.setup();
+    const onBulkDelete = vi.fn();
+    renderList({ onBulkDelete });
+
+    await user.click(screen.getByRole("button", { name: "Pumili ng maraming usapan" }));
+    await user.click(screen.getByRole("button", { name: /Chapter 8/ }));
+    await user.click(screen.getByRole("button", { name: /Kabanata 3/ }));
+    expect(screen.getByText("2 ang napili")).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "Burahin" }));
+
+    expect(onBulkDelete).toHaveBeenCalledWith(["a", "b"]);
+  });
+});
