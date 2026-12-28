@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { MessageSquare, MoreVertical, Pencil, Search, Trash2, X } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
@@ -18,7 +18,7 @@ type Props = {
   hrefFor?: (id: string) => string;
   onOpen?: (id: string) => void;
   onRename: (id: string, title: string) => void | Promise<void>;
-  onDelete: (id: string) => void | Promise<void>;
+  onDelete: (id: string, title: string) => void | Promise<void>;
   /** Idinadagdag sa dulo ng ⋯ menu, hal. export at import. */
   menuExtras?: ReactNode;
 };
@@ -71,26 +71,11 @@ export function ConversationList({
     setRenamingId(null);
   };
 
-  const confirmDelete = (id: string) => {
-    setMenuId(null);
-    if (
-      window.confirm(
-        localized(
-          language,
-          "Delete this conversation and its messages?",
-          "Burahin ang usapan na ito at ang mga mensahe?",
-        ),
-      )
-    ) {
-      void onDelete(id);
-    }
-  };
-
   const rowClass = (active: boolean) =>
-    `flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-2 text-left text-sm transition-colors ${
+    `flex min-w-0 flex-1 items-center gap-2 rounded-lg border-l-2 py-2 pl-2 pr-2 text-left text-sm transition-colors ${
       active
-        ? "bg-primary/10 font-medium text-foreground"
-        : "text-muted-foreground hover:bg-muted hover:text-foreground"
+        ? "border-primary bg-primary/10 font-medium text-foreground"
+        : "border-transparent text-muted-foreground hover:bg-muted hover:text-foreground"
     }`;
 
   const rowBody = (conversation: ConversationRow) => (
@@ -132,6 +117,76 @@ export function ConversationList({
   const visible = filterConversations(conversations, query);
   // Sa ilang usapan lang sulit ang search box; sa lima, kalat lang.
   const showSearch = conversations.length > 4;
+  const searchRef = useRef<HTMLInputElement>(null);
+  const rowRefs = useRef(new Map<string, HTMLLIElement>());
+
+  // ⌘K / Ctrl+K / "/" — ang kamay ay nasa keyboard kapag maraming usapan.
+  useEffect(() => {
+    if (!showSearch) return;
+    const onShortcut = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const typing =
+        !!target &&
+        (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable);
+      const palette = (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k";
+      if (!palette && !(event.key === "/" && !typing)) return;
+      event.preventDefault();
+      searchRef.current?.focus();
+      searchRef.current?.select();
+    };
+    window.addEventListener("keydown", onShortcut);
+    return () => window.removeEventListener("keydown", onShortcut);
+  }, [showSearch]);
+
+  const focusRow = (index: number) => {
+    if (visible.length === 0) return;
+    const bounded = Math.max(0, Math.min(visible.length - 1, index));
+    rowRefs.current.get(visible[bounded].id)?.querySelector<HTMLElement>("a,button")?.focus();
+  };
+
+  const onListKeyDown = (event: ReactKeyboardEvent<HTMLUListElement>) => {
+    const target = event.target as HTMLElement;
+    if (target.tagName === "INPUT" || target.tagName === "TEXTAREA") return;
+
+    const entry = Array.from(rowRefs.current.entries()).find(([, node]) =>
+      node.contains(document.activeElement),
+    );
+    const index = entry ? visible.findIndex((conversation) => conversation.id === entry[0]) : -1;
+
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      focusRow(index + 1);
+      return;
+    }
+    if (event.key === "ArrowUp") {
+      event.preventDefault();
+      focusRow(index - 1);
+      return;
+    }
+    if (event.key === "Home") {
+      event.preventDefault();
+      focusRow(0);
+      return;
+    }
+    if (event.key === "End") {
+      event.preventDefault();
+      focusRow(visible.length - 1);
+      return;
+    }
+    if (index < 0) return;
+
+    const row = visible[index];
+    if (event.key === "Delete" || event.key === "Backspace") {
+      event.preventDefault();
+      void onDelete(row.id, row.title);
+    } else if (event.key === "F2") {
+      event.preventDefault();
+      setMenuId(null);
+      renameDone.current = null;
+      setRenamingId(row.id);
+      setRenameValue(row.title);
+    }
+  };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -142,9 +197,16 @@ export function ConversationList({
             aria-hidden="true"
           />
           <input
+            ref={searchRef}
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") {
+                event.preventDefault();
+                setQuery("");
+              }
+            }}
             placeholder={localized(language, "Search chats", "Hanapin sa mga usapan")}
             aria-label={localized(language, "Search chats", "Hanapin sa mga usapan")}
             className="h-9 w-full rounded-lg border border-border bg-background pl-7 pr-8 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-search-cancel-button]:hidden"
@@ -178,7 +240,10 @@ export function ConversationList({
         </p>
       )}
 
-      <ul className="min-h-0 flex-1 space-y-0.5 overflow-y-auto pb-1">
+      <ul
+        className="min-h-0 flex-1 space-y-0.5 overflow-y-auto pb-1"
+        onKeyDown={onListKeyDown}
+      >
         {visible.map((conversation) => {
           const active = conversation.id === activeId;
           const open = () => {
@@ -187,7 +252,14 @@ export function ConversationList({
           };
 
           return (
-            <li key={conversation.id} className="flex items-center gap-1">
+            <li
+              key={conversation.id}
+              ref={(node) => {
+                if (node) rowRefs.current.set(conversation.id, node);
+                else rowRefs.current.delete(conversation.id);
+              }}
+              className="flex items-center gap-1"
+            >
               {hrefFor ? (
                 <Link
                   href={hrefFor(conversation.id)}
@@ -257,7 +329,10 @@ export function ConversationList({
                       <button
                         type="button"
                         role="menuitem"
-                        onClick={() => confirmDelete(conversation.id)}
+                        onClick={() => {
+                          setMenuId(null);
+                          void onDelete(conversation.id, conversation.title);
+                        }}
                         className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm text-destructive hover:bg-destructive/10"
                       >
                         <Trash2 className="h-4 w-4" aria-hidden="true" />

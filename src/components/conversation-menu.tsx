@@ -5,6 +5,8 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { MessageSquarePlus } from "lucide-react";
 import { ConversationList, type ConversationRow } from "@/components/conversation-list";
+import { UndoToast } from "@/components/undo-toast";
+import { useUndoDelete } from "@/lib/use-undo-delete";
 import { useLanguage } from "@/components/language-provider";
 import { localized } from "@/lib/language";
 
@@ -55,8 +57,6 @@ export function ConversationMenu() {
     };
   }, [pathname]);
 
-  if (pathname !== "/assistant") return null;
-
   const wantsNew = searchParams.get("new") === "1";
   const activeId = wantsNew ? null : searchParams.get("c") ?? conversations[0]?.id ?? null;
 
@@ -90,6 +90,11 @@ export function ConversationMenu() {
     }
   };
 
+  // Burahin agad sa listahan, pero may 5 segundo para bawiin.
+  const { pending, hiddenIds, requestDelete, undo } = useUndoDelete(remove);
+
+  if (pathname !== "/assistant") return null;
+
   return (
     <div className="mt-3 flex min-h-0 flex-1 flex-col">
       <Link
@@ -107,14 +112,16 @@ export function ConversationMenu() {
 
       <div className="mt-2 flex min-h-0 flex-1 flex-col">
         <ConversationList
-          conversations={conversations}
+          conversations={conversations.filter((conversation) => !hiddenIds.includes(conversation.id))}
           activeId={activeId}
           disabled={busy}
           hrefFor={(id) => `/assistant?c=${id}`}
           onRename={rename}
-          onDelete={remove}
+          onDelete={requestDelete}
         />
       </div>
+
+      {pending && <UndoToast title={pending.title} onUndo={undo} />}
     </div>
   );
 }

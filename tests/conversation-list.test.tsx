@@ -105,31 +105,15 @@ describe("ConversationList", () => {
     expect(onRename).not.toHaveBeenCalled();
   });
 
-  it("nagbubura pagkatapos ng kumpirmasyon", async () => {
+  it("nagbubura agad — walang modal, may undo sa toast", async () => {
     const user = userEvent.setup();
     const onDelete = vi.fn();
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     renderList({ onDelete });
 
     await user.click(screen.getAllByRole("button", { name: "Mga opsyon sa usapan" })[0]);
     await user.click(screen.getByText("Burahin"));
 
-    expect(confirm).toHaveBeenCalled();
-    expect(onDelete).toHaveBeenCalledWith("a");
-    confirm.mockRestore();
-  });
-
-  it("hindi nagbubura kapag kinansela", async () => {
-    const user = userEvent.setup();
-    const onDelete = vi.fn();
-    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
-    renderList({ onDelete });
-
-    await user.click(screen.getAllByRole("button", { name: "Mga opsyon sa usapan" })[0]);
-    await user.click(screen.getByText("Burahin"));
-
-    expect(onDelete).not.toHaveBeenCalled();
-    confirm.mockRestore();
+    expect(onDelete).toHaveBeenCalledWith("a", "Chapter 8: Photosynthesis");
   });
 });
 
@@ -184,5 +168,55 @@ describe("ConversationList — oras at walang laman", () => {
     renderList({ conversations: [] });
 
     expect(screen.getByText(/Wala pang usapan/)).toBeTruthy();
+  });
+});
+
+describe("Keyboard sa listahan", () => {
+  it("lumilipat ang focus pataas at pababa", async () => {
+    const user = userEvent.setup();
+    renderList();
+
+    const first = screen.getByRole("button", { name: /Chapter 8/ });
+    first.focus();
+
+    await user.keyboard("{ArrowDown}");
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: /Kabanata 3/ }));
+
+    await user.keyboard("{ArrowUp}");
+    expect(document.activeElement).toBe(first);
+  });
+
+  it("binubura ng Delete key ang nakapokos na usapan", async () => {
+    const user = userEvent.setup();
+    const onDelete = vi.fn();
+    renderList({ onDelete });
+
+    screen.getByRole("button", { name: /Chapter 8/ }).focus();
+    await user.keyboard("{Delete}");
+
+    expect(onDelete).toHaveBeenCalledWith("a", "Chapter 8: Photosynthesis");
+  });
+
+  it("binubuksan ng F2 ang rename", async () => {
+    const user = userEvent.setup();
+    renderList();
+
+    screen.getByRole("button", { name: /Chapter 8/ }).focus();
+    await user.keyboard("{F2}");
+
+    expect(screen.getByLabelText("Pamagat ng usapan")).toBeTruthy();
+  });
+
+  it("inilalagay ng ⌘K ang focus sa search", async () => {
+    const user = userEvent.setup();
+    const many = Array.from({ length: 6 }, (_, index) => ({
+      id: `id-${index}`,
+      title: `Kabanata ${index}`,
+    }));
+    renderList({ conversations: many });
+
+    await user.keyboard("{Meta>}k{/Meta}");
+
+    expect(document.activeElement).toBe(screen.getByRole("searchbox"));
   });
 });
