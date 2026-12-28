@@ -1,0 +1,217 @@
+"use client";
+
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { MessageSquare, MoreVertical, Pencil, Trash2 } from "lucide-react";
+import { useLanguage } from "@/components/language-provider";
+import { localized } from "@/lib/language";
+
+export type ConversationRow = { id: string; title: string };
+
+type Props = {
+  conversations: ConversationRow[];
+  activeId: string | null;
+  disabled?: boolean;
+  /** Kapag binigay, <Link> ang row; kung wala, <button> na tumatawag sa onOpen. */
+  hrefFor?: (id: string) => string;
+  onOpen?: (id: string) => void;
+  onRename: (id: string, title: string) => void | Promise<void>;
+  onDelete: (id: string) => void | Promise<void>;
+  /** Idinadagdag sa dulo ng ⋯ menu, hal. export at import. */
+  menuExtras?: ReactNode;
+};
+
+/**
+ * Isang listahan lang para sa desktop sidebar at mobile drawer, para hindi
+ * nag-iiba ang ugali nila. Ang ⋯ ay laging nakikita — ang hover-only na icon
+ * ay hindi lumalabas sa phone, kaya invisible pa rin ang rename at delete.
+ */
+export function ConversationList({
+  conversations,
+  activeId,
+  disabled = false,
+  hrefFor,
+  onOpen,
+  onRename,
+  onDelete,
+  menuExtras,
+}: Props) {
+  const { language } = useLanguage();
+  const [menuId, setMenuId] = useState<string | null>(null);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameValue, setRenameValue] = useState("");
+  const renameDone = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!menuId) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setMenuId(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [menuId]);
+
+  // Isang save lang: ang Enter ay nag-trigger din ng blur sa ilang browser.
+  const commitRename = (id: string) => {
+    if (renameDone.current === id) return;
+    renameDone.current = id;
+    const title = renameValue.trim();
+    setRenamingId(null);
+    if (title) void onRename(id, title);
+  };
+
+  const cancelRename = (id: string) => {
+    renameDone.current = id;
+    setRenamingId(null);
+  };
+
+  const confirmDelete = (id: string) => {
+    setMenuId(null);
+    if (
+      window.confirm(
+        localized(
+          language,
+          "Delete this conversation and its messages?",
+          "Burahin ang usapan na ito at ang mga mensahe?",
+        ),
+      )
+    ) {
+      void onDelete(id);
+    }
+  };
+
+  const rowClass = (active: boolean) =>
+    `flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-2 text-left text-sm transition-colors ${
+      active
+        ? "bg-primary/10 font-medium text-foreground"
+        : "text-muted-foreground hover:bg-muted hover:text-foreground"
+    }`;
+
+  const rowBody = (conversation: ConversationRow) => (
+    <>
+      <MessageSquare className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+      {renamingId === conversation.id ? (
+        <input
+          autoFocus
+          value={renameValue}
+          onChange={(event) => setRenameValue(event.target.value)}
+          onClick={(event) => event.stopPropagation()}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              commitRename(conversation.id);
+            } else if (event.key === "Escape") {
+              event.preventDefault();
+              cancelRename(conversation.id);
+            }
+          }}
+          onBlur={() => commitRename(conversation.id)}
+          aria-label={localized(language, "Chat title", "Pamagat ng usapan")}
+          className="min-w-0 flex-1 rounded border border-border bg-background px-1.5 py-0.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        />
+      ) : (
+        <span className="truncate">{conversation.title}</span>
+      )}
+    </>
+  );
+
+  return (
+    <ul className="space-y-0.5">
+      {conversations.map((conversation) => {
+        const active = conversation.id === activeId;
+        const open = () => {
+          setMenuId(null);
+          onOpen?.(conversation.id);
+        };
+
+        return (
+          <li key={conversation.id} className="flex items-center gap-1">
+            {hrefFor ? (
+              <Link
+                href={hrefFor(conversation.id)}
+                aria-current={active ? "page" : undefined}
+                title={conversation.title}
+                className={rowClass(active)}
+              >
+                {rowBody(conversation)}
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={open}
+                disabled={disabled}
+                aria-current={active ? "true" : undefined}
+                title={conversation.title}
+                className={rowClass(active)}
+              >
+                {rowBody(conversation)}
+              </button>
+            )}
+
+            <div className="relative shrink-0">
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setMenuId((current) => (current === conversation.id ? null : conversation.id));
+                }}
+                disabled={disabled}
+                aria-label={localized(language, "Chat options", "Mga opsyon sa usapan")}
+                aria-haspopup="menu"
+                aria-expanded={menuId === conversation.id}
+                className="grid h-11 w-11 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <MoreVertical className="h-4 w-4" aria-hidden="true" />
+              </button>
+
+              {menuId === conversation.id && (
+                <>
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    aria-hidden="true"
+                    className="fixed inset-0 z-10 cursor-default"
+                    onClick={() => setMenuId(null)}
+                  />
+                  <div
+                    role="menu"
+                    aria-label={localized(language, "Chat options", "Mga opsyon sa usapan")}
+                    className="absolute right-0 top-full z-20 mt-1 w-44 overflow-hidden rounded-xl border border-border bg-card py-1 shadow-xl"
+                  >
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenuId(null);
+                        renameDone.current = null;
+                        setRenamingId(conversation.id);
+                        setRenameValue(conversation.title);
+                      }}
+                      className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm hover:bg-muted"
+                    >
+                      <Pencil className="h-4 w-4" aria-hidden="true" />
+                      {localized(language, "Rename", "Palitan ang pamagat")}
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => confirmDelete(conversation.id)}
+                      className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm text-destructive hover:bg-destructive/10"
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      {localized(language, "Delete", "Burahin")}
+                    </button>
+                    {menuExtras}
+                  </div>
+                </>
+              )}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

@@ -12,15 +12,11 @@ import {
   Loader2,
   Lock,
   Menu,
-  MessageSquare,
   MessageSquarePlus,
-  MoreVertical,
   Paperclip,
-  Pencil,
   Plus,
   Sparkles,
   Square,
-  Trash2,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -33,6 +29,8 @@ import { isNearBottom } from "@/lib/chat-scroll";
 import { displayTitle } from "@/lib/conversations";
 import { estimateReadCredits } from "@/lib/full-read";
 import { MessageMarkdown } from "@/components/message-markdown";
+import { ConversationList } from "@/components/conversation-list";
+import { useFocusTrap } from "@/lib/use-focus-trap";
 import {
   assistantGreeting,
   useAssistantChat,
@@ -96,12 +94,10 @@ export function AssistantChat({
   });
 
   const [showList, setShowList] = useState(false);
-  const [menuId, setMenuId] = useState<string | null>(null);
+  const drawerRef = useRef<HTMLDivElement>(null);
   const [pinned, setPinned] = useState(true);
   const [announcement, setAnnouncement] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
-  const [renamingId, setRenamingId] = useState<string | null>(null);
-  const [renameValue, setRenameValue] = useState("");
   const [plusMenu, setPlusMenu] = useState(false);
   /** Dalawang tapag bago gumastos: "basahin ang buong file" ay maraming credits. */
   const [confirmRead, setConfirmRead] = useState(false);
@@ -151,13 +147,13 @@ export function AssistantChat({
     if (!loading) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      if (showList || menuId || renamingId) return;
+      if (showList) return;
       event.preventDefault();
       stop();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [loading, stop, showList, menuId, renamingId]);
+  }, [loading, stop, showList]);
 
   // Isang linya kapag blangko, umaangat hanggang limang linya.
   useEffect(() => {
@@ -178,6 +174,10 @@ export function AssistantChat({
     setPlusMenu(false);
     inputRef.current?.focus();
   };
+
+  // Drawer: nakakulong ang focus sa loob, Esc ay nagsasara, at bumabalik ang
+  // focus sa button na nagbukas nito.
+  useFocusTrap(showList, drawerRef, () => setShowList(false));
 
   const conversationList = (
     <>
@@ -211,132 +211,18 @@ export function AssistantChat({
             </p>
           )
         : (
-          <ul className="space-y-1">
-            {conversations.map((conversation) => {
-              const active = conversation.id === activeId;
-              return (
-                <li key={conversation.id} className="group flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMenuId(null);
-                      setPinned(true);
-                      void openConversation(conversation.id);
-                      setShowList(false);
-                    }}
-                    disabled={loading}
-                    className={`flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-2 text-left text-sm ${
-                      active
-                        ? "bg-primary/10 font-medium text-foreground"
-                        : "text-muted-foreground hover:bg-muted"
-                    }`}
-                    title={conversation.title}
-                  >
-                    <MessageSquare className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    {renamingId === conversation.id ? (
-                      <input
-                        autoFocus
-                        value={renameValue}
-                        onChange={(event) => setRenameValue(event.target.value)}
-                        onClick={(event) => event.stopPropagation()}
-                        onKeyDown={(event) => {
-                          if (event.key === "Enter") {
-                            event.preventDefault();
-                            void renameConversation(conversation.id, renameValue);
-                            setRenamingId(null);
-                          } else if (event.key === "Escape") {
-                            event.preventDefault();
-                            setRenamingId(null);
-                          }
-                        }}
-                        onBlur={() => {
-                          void renameConversation(conversation.id, renameValue);
-                          setRenamingId(null);
-                        }}
-                        aria-label={localized(language, "Chat title", "Pamagat ng usapan")}
-                        className="min-w-0 flex-1 rounded border border-border bg-background px-1.5 py-0.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      />
-                    ) : (
-                      <span className="truncate">{conversation.title}</span>
-                    )}
-                  </button>
-                  {/* Kebab: nakikita sa touch, 44px ang target. Ang dating
-                      hover-only na icon ay hindi lumalabas sa phone. */}
-                  <div className="relative shrink-0">
-                    <button
-                      type="button"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        setMenuId((current) =>
-                          current === conversation.id ? null : conversation.id,
-                        );
-                      }}
-                      disabled={loading}
-                      aria-label={localized(language, "Chat options", "Mga opsyon sa usapan")}
-                      aria-haspopup="menu"
-                      aria-expanded={menuId === conversation.id}
-                      className="grid h-11 w-11 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <MoreVertical className="h-4 w-4" aria-hidden="true" />
-                    </button>
-
-                    {menuId === conversation.id && (
-                      <>
-                        <button
-                          type="button"
-                          tabIndex={-1}
-                          aria-hidden="true"
-                          className="fixed inset-0 z-10 cursor-default"
-                          onClick={() => setMenuId(null)}
-                        />
-                        <div
-                          role="menu"
-                          aria-label={localized(language, "Chat options", "Mga opsyon sa usapan")}
-                          className="absolute right-0 top-full z-20 mt-1 w-44 overflow-hidden rounded-xl border border-border bg-card py-1 shadow-xl"
-                        >
-                          <button
-                            type="button"
-                            role="menuitem"
-                            onClick={() => {
-                              setMenuId(null);
-                              setRenamingId(conversation.id);
-                              setRenameValue(conversation.title);
-                            }}
-                            className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm hover:bg-muted"
-                          >
-                            <Pencil className="h-4 w-4" aria-hidden="true" />
-                            {localized(language, "Rename", "Palitan ang pamagat")}
-                          </button>
-                          <button
-                            type="button"
-                            role="menuitem"
-                            onClick={() => {
-                              setMenuId(null);
-                              if (
-                                window.confirm(
-                                  localized(
-                                    language,
-                                    "Delete this conversation and its messages?",
-                                    "Burahin ang usapan na ito at ang mga mensahe?",
-                                  ),
-                                )
-                              ) {
-                                void deleteConversation(conversation.id);
-                              }
-                            }}
-                            className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm text-destructive hover:bg-destructive/10"
-                          >
-                            <Trash2 className="h-4 w-4" aria-hidden="true" />
-                            {localized(language, "Delete", "Burahin")}
-                          </button>
-                        </div>
-                      </>
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+          <ConversationList
+            conversations={conversations}
+            activeId={activeId}
+            disabled={loading}
+            onOpen={(id) => {
+              setPinned(true);
+              void openConversation(id);
+              setShowList(false);
+            }}
+            onRename={renameConversation}
+            onDelete={deleteConversation}
+          />
         )}
     </>
   );
@@ -344,21 +230,31 @@ export function AssistantChat({
   return (
     <div className="mx-auto flex h-[calc(100dvh-5rem)] max-w-5xl gap-4 lg:h-[calc(100vh-8rem)]">
       {showList && (
-        <div className="fixed inset-0 z-50 lg:hidden">
+        <div
+          className="fixed inset-0 z-50 lg:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label={localized(language, "Chats and menu", "Mga usapan at menu")}
+        >
           <button
             type="button"
+            tabIndex={-1}
+            aria-hidden="true"
             aria-label={localized(language, "Close menu", "Isara ang menu")}
             className="absolute inset-0 bg-black/40"
             onClick={() => setShowList(false)}
           />
-          <aside className="absolute inset-y-0 left-0 flex w-[85%] max-w-xs flex-col overflow-y-auto bg-card p-3 shadow-xl">
+          <div
+            ref={drawerRef}
+            className="absolute inset-y-0 left-0 flex w-[85%] max-w-xs flex-col overflow-y-auto bg-card p-3 shadow-xl"
+          >
             <div className="flex items-start justify-between gap-2">
               <CreditsBadge />
               <button
                 type="button"
                 onClick={() => setShowList(false)}
                 aria-label={localized(language, "Close menu", "Isara ang menu")}
-                className="rounded-full p-2 text-muted-foreground hover:bg-muted"
+                className="grid h-11 w-11 place-items-center rounded-full text-muted-foreground hover:bg-muted"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -382,7 +278,7 @@ export function AssistantChat({
             <div className="mt-3 border-t border-border pt-2">
               <AppNav />
             </div>
-          </aside>
+          </div>
         </div>
       )}
 
@@ -402,7 +298,7 @@ export function AssistantChat({
           <button
             type="button"
             onClick={() => setShowList(true)}
-            className="ml-auto rounded-full p-2 text-muted-foreground transition-colors hover:bg-muted lg:hidden"
+            className="ml-auto grid h-11 w-11 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-muted lg:hidden"
             aria-label={localized(language, "Open menu", "Buksan ang menu")}
             aria-expanded={showList}
           >
