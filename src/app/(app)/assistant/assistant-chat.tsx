@@ -14,11 +14,11 @@ import {
   Lock,
   Menu,
   MessageSquarePlus,
+  MoreHorizontal,
   Paperclip,
   Plus,
   Sparkles,
   Square,
-  Trash2,
   Upload,
   X,
 } from "lucide-react";
@@ -104,6 +104,7 @@ export function AssistantChat({
   const [pinned, setPinned] = useState(true);
   const [announcement, setAnnouncement] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [moreMenu, setMoreMenu] = useState(false);
   const [importing, setImporting] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
@@ -283,31 +284,68 @@ export function AssistantChat({
         )}
 
       <div className="mt-3 border-t border-border pt-2">
-        <div className="flex gap-2">
+        <div className="relative">
           <button
             type="button"
-            onClick={exportChats}
-            className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-border px-2 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            onClick={() => setMoreMenu((open) => !open)}
+            aria-haspopup="menu"
+            aria-expanded={moreMenu}
+            className="flex w-full items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            {localized(language, "Export all", "I-export lahat")}
+            <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+            {localized(language, "More", "Iba pa")}
           </button>
-          <button
-            type="button"
-            onClick={() => importInputRef.current?.click()}
-            disabled={importing}
-            className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-border px-2 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-60"
-          >
-            {importing ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-            ) : (
-              <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-            )}
-            {importing
-              ? localized(language, "Importing…", "Ini-import…")
-              : localized(language, "Import", "I-import")}
-          </button>
+
+          {moreMenu && (
+            <>
+              <button
+                type="button"
+                tabIndex={-1}
+                aria-hidden="true"
+                className="fixed inset-0 z-10 cursor-default"
+                onClick={() => setMoreMenu(false)}
+              />
+              <div
+                role="menu"
+                aria-label={localized(language, "Chat backup", "Backup ng mga usapan")}
+                className="absolute inset-x-0 bottom-full z-20 mb-1 overflow-hidden rounded-xl border border-border bg-card p-1 shadow-lg"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMoreMenu(false);
+                    exportChats();
+                  }}
+                  className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-xs font-medium transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                  {localized(language, "Export all chats", "I-export lahat ng usapan")}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMoreMenu(false);
+                    importInputRef.current?.click();
+                  }}
+                  disabled={importing}
+                  className="flex w-full items-center gap-2 rounded-lg px-2 py-2 text-left text-xs font-medium transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+                >
+                  {importing ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  {importing
+                    ? localized(language, "Importing…", "Ini-import…")
+                    : localized(language, "Import a backup", "I-import ang backup")}
+                </button>
+              </div>
+            </>
+          )}
         </div>
+
         <input
           ref={importInputRef}
           type="file"
