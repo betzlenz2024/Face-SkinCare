@@ -131,6 +131,7 @@ export default async function AssistantPage({
       initialDocument={activeDocument}
       conversationsUnavailable={conversationsUnavailable}
       userName={profile?.full_name || profile?.username || null}
+      ownerId={user?.id ?? null}
     />
   );
 }

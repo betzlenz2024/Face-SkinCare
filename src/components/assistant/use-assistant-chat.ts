@@ -2,6 +2,14 @@
 
 import { useCallback, useRef, useState } from "react";
 import { useLanguage } from "@/components/language-provider";
+import {
+  loadConversationDocument,
+  loadConversations,
+  loadMessages,
+  replaceConversations,
+  replaceMessages,
+  saveConversationDocument,
+} from "@/lib/local-history";
 import { localized } from "@/lib/language";
 import { SseParser, type ChatEvent } from "@/lib/sse";
 import { toRequestMessages, type ChatMsg } from "@/lib/assistant-messages";
@@ -116,12 +124,15 @@ export function useAssistantChat({
   initialConversations = [],
   initialConversationId = null,
   initialDocument = null,
+  ownerId = null,
 }: {
   initialMessages?: ChatMsg[];
   initialQuota?: ChatQuota | null;
   initialConversations?: Conversation[];
   initialConversationId?: string | null;
   initialDocument?: ChatDocument | null;
+  /** Susi ng lokal na kopya — isang database bawat estudyante. */
+  ownerId?: string | null;
 }) {
   const { language } = useLanguage();
   const [messages, setMessages] = useState<ChatMsg[]>(initialMessages);
@@ -171,13 +182,19 @@ export function useAssistantChat({
   const refreshConversations = useCallback(async () => {
     try {
       const res = await fetch("/api/chat/conversations", { cache: "no-store" });
-      if (!res.ok) return;
+      if (!res.ok) throw new Error("conversation list unavailable");
       const json = (await res.json()) as { conversations?: Conversation[] };
-      if (Array.isArray(json.conversations)) setConversations(json.conversations);
+      if (Array.isArray(json.conversations)) {
+        setConversations(json.conversations);
+        if (ownerId) void replaceConversations(ownerId, json.conversations);
+      }
     } catch {
-      // Ang listahan ay hindi kritikal sa pagsagot.
+      // Walang koneksyon: ang huling nakita ng estudyante ang ipakita.
+      if (!ownerId) return;
+      const cached = await loadConversations(ownerId);
+      if (cached.length > 0) setConversations(cached);
     }
-  }, []);
+  }, [ownerId]);
 
   /** Bagong chat: walang mensahe at walang usapan sa DB hanggang sa unang tanong. */
   const newChat = useCallback(() => {
@@ -200,6 +217,14 @@ export function useAssistantChat({
       try {
         const res = await fetch(`/api/chat/conversations/${id}`, { cache: "no-store" });
         if (!res.ok) {
+          const cached = ownerId ? await loadMessages(ownerId, id) : [];
+          if (cached.length > 0) {
+            messagesRef.current = cached;
+            setMessages(cached);
+            setDocument(await loadConversationDocument(ownerId as string, id));
+            setActive(id);
+            return;
+          }
           setError(
             localized(
               language,
@@ -221,15 +246,26 @@ export function useAssistantChat({
         setMessages(loaded);
         setDocument(json.document ?? null);
         setActive(id);
+        if (ownerId) {
+          void replaceMessages(ownerId, id, loaded);
+          void saveConversationDocument(ownerId, id, json.document ?? null);
+        }
       } catch {
-        setError(
-          localized(language, "Could not open that conversation.", "Hindi mabuksan ang usapan."),
-        );
+        const cached = ownerId ? await loadMessages(ownerId, id) : [];
+        if (cached.length > 0) {
+          messagesRef.current = cached;
+          setMessages(cached);
+          setActive(id);
+        } else {
+          setError(
+            localized(language, "Could not open that conversation.", "Hindi mabuksan ang usapan."),
+          );
+        }
       } finally {
         setSwitching(false);
       }
     },
-    [language, setActive],
+    [language, ownerId, setActive],
   );
 
   const deleteConversation = useCallback(
@@ -605,9 +641,13 @@ export function useAssistantChat({
         setLoading(false);
         setStreaming(false);
         void refreshQuota();
+        const conversationId = activeIdRef.current;
+        if (ownerId && conversationId) {
+          void replaceMessages(ownerId, conversationId, messagesRef.current);
+        }
       }
     },
-    [language, quota?.plan?.maxChars, refreshQuota, setActive, document],
+    [language, quota?.plan?.maxChars, refreshQuota, setActive, document, ownerId],
   );
 
   return {

@@ -209,6 +209,26 @@ Reports the resolved chat and image provider, their models, which key
 environment variables exist, the Antseed base-URL problem if any, and whether
 each model has a rate row. No provider call, no secret, no cost.
 
+### Where the data lives
+
+Chat history and documents are written to **IndexedDB first** (`src/lib/local-db.ts`,
+`src/lib/local-history.ts`), one database per student (`skinsight-ai:<user id>`).
+The server is read when the local copy has nothing, and written whenever a fetch
+succeeds — so the list and the messages still open when the connection drops, and
+a student never sees a spinner for data this device already has.
+
+| Data | IndexedDB | Supabase |
+|---|---|---|
+| Conversations (title, updated_at) | yes — last 50 | yes |
+| Messages | yes — last 200 per conversation | yes |
+| Attached document (name, pages) | yes — per conversation | yes |
+| Credits, usage, orders, plans, rates | **no** | **only** |
+| Language, notification dismissals | no (cookie, localStorage) | — |
+
+Billing and plan limits stay server-side on purpose: a number the browser can
+edit is not a number anyone can bill. Signing out deletes every local database,
+because the next person on that computer is a different student.
+
 ### Reading the whole file
 
 Retrieval answers "what does Chapter 8 say". It cannot answer "summarise the
