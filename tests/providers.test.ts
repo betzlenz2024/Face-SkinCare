@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { getChatProvider, getImageProvider, providerReport } from "@/lib/providers";
+import { getChatProvider, getImageProvider, providerReport, supportsChatImages } from "@/lib/providers";
 
 const KEYS = [
   "OPENAI_API_KEY",
@@ -37,6 +37,7 @@ describe("chat provider", () => {
     const provider = getChatProvider();
     expect(provider.name).toBe("openai");
     expect(provider.model).toBe("gpt-4o-mini");
+    expect(provider.supportsImages).toBe(true);
     expect(provider.reportsCost).toBe(false);
   });
 
@@ -45,6 +46,7 @@ describe("chat provider", () => {
     const provider = getChatProvider();
     expect(provider.name).toBe("openrouter");
     expect(provider.model).toBe("deepseek/deepseek-v4.1-flash-1017");
+    expect(provider.supportsImages).toBe(true);
     expect(provider.reportsCost).toBe(true);
   });
 
@@ -66,6 +68,7 @@ describe("chat provider", () => {
     const provider = getChatProvider();
     expect(provider.name).toBe("groq");
     expect(provider.model).toBe("openai/gpt-oss-120b");
+    expect(provider.supportsImages).toBe(false);
     expect(provider.reportsCost).toBe(false);
   });
 
@@ -111,6 +114,13 @@ describe("chat provider", () => {
     process.env.ANTSEED_API_KEY = "as-test";
 
     expect(() => getChatProvider()).toThrow(/antseed: ANTSEED_BASE_URL is not set/);
+  });
+
+  it("text-only ang mga hindi pa verified na provider o model", () => {
+    expect(supportsChatImages("groq", "openai/gpt-oss-120b")).toBe(false);
+    expect(supportsChatImages("antseed", "deepseek-v4.1-flash")).toBe(false);
+    expect(supportsChatImages("openrouter", "some/custom-model")).toBe(false);
+    expect(supportsChatImages("openai", "gpt-3.5-turbo")).toBe(false);
   });
 });
 

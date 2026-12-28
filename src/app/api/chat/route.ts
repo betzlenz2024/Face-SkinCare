@@ -7,7 +7,7 @@ import { getChatProvider } from "@/lib/providers";
 import { OPENROUTER_ROUTING } from "@/lib/openrouter";
 import { normalizeLanguage } from "@/lib/language";
 import { getLanguage } from "@/lib/language-server";
-import { trimHistory } from "@/lib/tokens";
+import { estimateTokens, trimHistory } from "@/lib/tokens";
 import { buildSystemPrompt, imageLimitNote } from "@/lib/chat-prompt";
 import { loadEntitlement } from "@/lib/plans";
 import {
@@ -16,6 +16,7 @@ import {
   addUsage,
   billableOutput,
   checkUserMessage,
+  documentContextAllowance,
   emptyTotals,
   planChat,
   type TokenTotals,
@@ -30,6 +31,7 @@ import { DEFAULT_CONVERSATION_TITLE, conversationTitle, isUntitled } from "@/lib
 import { chunkPages, type Chunk } from "@/lib/chunks";
 import { selectChunks } from "@/lib/chunk-search";
 import { notesComplete, notesText } from "@/lib/full-read";
+import { buildChatImageMessage } from "@/lib/chat-image";
 
 export const maxDuration = 60;
 
@@ -41,11 +43,6 @@ type ReserveResult = {
   cap_php_micros?: number;
   required_units?: number;
 };
-
-/** Apat na character kada token ang sapat na tantya para sa admission. */
-function estimateChars(content: string): number {
-  return Math.ceil(content.length / 4);
-}
 
 const bodySchema = z.object({
   messages: z
@@ -302,7 +299,7 @@ export async function POST(request: Request) {
 
   const system =
     buildSystemPrompt(language) + modeNote + searchLimitNote + imageLimitNote(flags.images_per_period);
-  const systemTokens = estimateChars(system);
+  const systemTokens = estimateTokens(system);
   const budget = planChat({
     flags,
     systemTokens,
@@ -331,8 +328,9 @@ export async function POST(request: Request) {
     documentIds.length
       ? supabase
           .from("chat_documents")
-          .select("id, filename, pages, content")
+          .select("id, filename, pages, content, image_path, image_mime")
           .in("id", documentIds)
+          .eq("user_id", user.id)
       : Promise.resolve({ data: [] as Record<string, unknown>[] }),
     documentIds.length
       ? supabase
@@ -363,18 +361,17 @@ export async function POST(request: Request) {
       id: document.id as string,
       filename: document.filename as string,
       pages: document.pages as number,
+      imagePath: (document.image_path as string | null) ?? null,
+      imageMime: (document.image_mime as string | null) ?? null,
       // Lumang upload na walang chunk: hatiin ngayon sa memorya, walang
       // kailangang i-migrate na data.
       chunks: stored.length ? stored : chunkPages([document.content as string]),
     };
   });
 
-  // Ang kaugnay na pahina lang ang ipapasa, para kasya sa budget at para
-  // mabasa ang buong file — hindi lang ang unang 24k tokens nito.
-  const documentAllowance = Math.max(
-    0,
-    budget.historyBudget - estimateChars(lastUser.content) - 400,
-  );
+  // Unahin ang kasalukuyang tanong at ang file/image; old conversation turns
+  // ang puputulin sa ibaba kung kailangan ng dagdag na context space.
+  const documentAllowance = documentContextAllowance(budget.historyBudget, lastUser.content);
 
   let left = documentAllowance;
   let documentTokens = 0;
@@ -384,17 +381,41 @@ export async function POST(request: Request) {
   const documentMessages: ChatCompletionMessageParam[] = [];
 
   for (const document of loadedDocuments) {
+    if (document.imagePath && document.imageMime && provider.supportsImages) {
+      const { data: imageFile, error: imageError } = await admin.storage
+        .from("chat-images")
+        .download(document.imagePath);
+      if (imageError || !imageFile) {
+        console.error("chat image download error:", document.id, imageError);
+      } else {
+        const bytes = new Uint8Array(await imageFile.arrayBuffer());
+        const built = buildChatImageMessage(document.filename, bytes, document.imageMime);
+        const messageTokens = built.tokens;
+        if (messageTokens <= left) {
+          left -= messageTokens;
+          documentTokens += messageTokens;
+          documentMessages.push(built.message);
+          continue;
+        }
+        // Huwag palitan ng OCR ang mismong image kapag kulang ang context:
+        // ipaalam sa user na hindi ito naipadala sa model.
+        droppedDocuments.push(document.filename);
+        continue;
+      }
+    }
+
     // Kumpleto na ang note ng lahat ng pahina ("basahin ang buong file"):
     // iyon ang gamitin, dahil may buong saklaw ito at mas mura sa tokens.
     if (notesComplete(document.chunks)) {
       const notes = notesText(document.chunks);
-      const notesSize = estimateChars(notes);
-      if (notesSize <= left) {
-        left -= notesSize;
-        documentTokens += notesSize;
+      const messageContent = `[Attached file: ${document.filename} (whole file, ${document.pages} pages, one note per page)]\n\n${notes}`;
+      const messageTokens = estimateTokens(messageContent) + 4;
+      if (messageTokens <= left) {
+        left -= messageTokens;
+        documentTokens += messageTokens;
         documentMessages.push({
           role: "user" as const,
-          content: `[Attached file: ${document.filename} (whole file, ${document.pages} pages, one note per page)]\n\n${notes}`,
+          content: messageContent,
         });
         continue;
       }
@@ -407,8 +428,6 @@ export async function POST(request: Request) {
       continue;
     }
 
-    left -= picked.tokens;
-    documentTokens += picked.tokens;
     if (picked.trimmed) trimmedDocuments = true;
 
     const from = Math.min(...picked.chunks.map((chunk) => chunk.pageFrom));
@@ -423,9 +442,13 @@ export async function POST(request: Request) {
         ? `[Attached file: ${document.filename} (${where})]`
         : `[Attached image: ${document.filename} — the app already read this image. Its text and description follow.]`;
 
+    const messageContent = `${heading}\n\n${picked.chunks.map((chunk) => chunk.content).join("\n\n")}`;
+    const messageTokens = estimateTokens(messageContent) + 4;
+    left -= messageTokens;
+    documentTokens += messageTokens;
     documentMessages.push({
       role: "user" as const,
-      content: `${heading}\n\n${picked.chunks.map((chunk) => chunk.content).join("\n\n")}`,
+      content: messageContent,
     });
   }
 
@@ -442,11 +465,8 @@ export async function POST(request: Request) {
 
   const reservedInput =
     systemTokens +
-    documentMessages.reduce(
-      (total, message) => total + estimateChars(message.content as string) + 4,
-      0,
-    ) +
-    history.reduce((total, message) => total + estimateChars(message.content) + 4, 0) +
+    documentTokens +
+    history.reduce((total, message) => total + estimateTokens(message.content) + 4, 0) +
     (canSearch ? TOOL_DEFINITION_TOKENS : 0);
 
   // Kung may naiwang reservation mula sa pinatay na request (timeout,
@@ -649,7 +669,7 @@ export async function POST(request: Request) {
             totals,
             accumulator.usage as never,
             reservedInput,
-            estimateChars(accumulator.text),
+            estimateTokens(accumulator.text),
           );
           reply += accumulator.text;
           if (accumulator.finish === "length") truncated = true;

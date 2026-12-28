@@ -108,6 +108,7 @@ describe("RUN_ALL.sql — bagong Supabase project", () => {
     const ids = rows.rows.map((r) => r.id);
     expect(ids).toContain("payment-proofs");
     expect(ids).toContain("generated-images");
+    expect(ids).toContain("chat-images");
   });
 
   it("may plan at rate card pagkatapos ng install", async () => {

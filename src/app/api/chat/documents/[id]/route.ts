@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 export const maxDuration = 15;
 
@@ -23,7 +24,7 @@ export async function DELETE(
     .from("chat_documents")
     .delete()
     .eq("id", id)
-    .select("id")
+    .select("id, image_path")
     .maybeSingle();
 
   if (error) {
@@ -31,6 +32,16 @@ export async function DELETE(
     return NextResponse.json({ error: "unavailable" }, { status: 503 });
   }
   if (!data) return NextResponse.json({ error: "not_found" }, { status: 404 });
+
+  if (data.image_path) {
+    const admin = createAdminClient();
+    if (!admin) {
+      console.error("chat image delete skipped: service role unavailable");
+    } else {
+      const { error: storageError } = await admin.storage.from("chat-images").remove([data.image_path]);
+      if (storageError) console.error("chat image delete error:", storageError);
+    }
+  }
 
   return NextResponse.json({ ok: true });
 }

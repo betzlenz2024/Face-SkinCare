@@ -4,6 +4,7 @@ import {
   addUsage,
   billableOutput,
   checkUserMessage,
+  documentContextAllowance,
   emptyTotals,
   planChat,
 } from "@/lib/chat-budget";
@@ -98,6 +99,16 @@ describe("checkUserMessage", () => {
 
   it("tinatanggihan ang walang laman", () => {
     expect(checkUserMessage("   ", 2000)).toMatchObject({ ok: false, reason: "empty" });
+  });
+});
+
+describe("documentContextAllowance", () => {
+  it("uses the shared conservative token estimate while reserving room for the question", () => {
+    expect(documentContextAllowance(1_000, "x".repeat(800))).toBe(350);
+  });
+
+  it("does not create negative attachment space when the question uses the budget", () => {
+    expect(documentContextAllowance(500, "x".repeat(400))).toBe(0);
   });
 });
 
