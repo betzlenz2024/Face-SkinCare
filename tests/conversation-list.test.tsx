@@ -220,3 +220,34 @@ describe("Keyboard sa listahan", () => {
     expect(document.activeElement).toBe(screen.getByRole("searchbox"));
   });
 });
+
+describe("Pangkat ayon sa petsa", () => {
+  it("may pamagat ang bawat grupo", () => {
+    const now = Date.now();
+    renderList({
+      conversations: [
+        { id: "a", title: "Ngayon ito", updated_at: new Date(now - 60_000).toISOString() },
+        { id: "b", title: "Kahapon ito", updated_at: new Date(now - 26 * 3_600_000).toISOString() },
+      ],
+    });
+
+    expect(screen.getByText("Ngayon")).toBeTruthy();
+    expect(screen.getByText("Kahapon")).toBeTruthy();
+  });
+
+  it("walang pamagat kapag naghahanap", async () => {
+    const user = userEvent.setup();
+    const now = Date.now();
+    const many = Array.from({ length: 6 }, (_, index) => ({
+      id: `id-${index}`,
+      title: index === 0 ? "Photosynthesis" : `Kabanata ${index}`,
+      updated_at: new Date(now - 60_000).toISOString(),
+    }));
+    renderList({ conversations: many });
+
+    await user.type(screen.getByRole("searchbox"), "photo");
+
+    expect(screen.queryByText("Ngayon")).toBeNull();
+    expect(screen.getByText("Photosynthesis")).toBeTruthy();
+  });
+});
