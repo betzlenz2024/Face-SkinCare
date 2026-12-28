@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { MessageSquare, MoreVertical, Pencil, Trash2 } from "lucide-react";
+import { MessageSquare, MoreVertical, Pencil, Search, Trash2, X } from "lucide-react";
 import { useLanguage } from "@/components/language-provider";
 import { localized } from "@/lib/language";
+import { filterConversations } from "@/lib/conversation-search";
 
 export type ConversationRow = { id: string; title: string };
 
@@ -40,6 +41,7 @@ export function ConversationList({
   const [menuId, setMenuId] = useState<string | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
+  const [query, setQuery] = useState("");
   const renameDone = useRef<string | null>(null);
 
   useEffect(() => {
@@ -118,100 +120,139 @@ export function ConversationList({
     </>
   );
 
+  const visible = filterConversations(conversations, query);
+  // Sa ilang usapan lang sulit ang search box; sa lima, kalat lang.
+  const showSearch = conversations.length > 4;
+
   return (
-    <ul className="space-y-0.5">
-      {conversations.map((conversation) => {
-        const active = conversation.id === activeId;
-        const open = () => {
-          setMenuId(null);
-          onOpen?.(conversation.id);
-        };
+    <div>
+      {showSearch && (
+        <div className="relative mb-1">
+          <Search
+            className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={localized(language, "Search chats", "Hanapin sa mga usapan")}
+            aria-label={localized(language, "Search chats", "Hanapin sa mga usapan")}
+            className="h-9 w-full rounded-lg border border-border bg-background pl-7 pr-8 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-search-cancel-button]:hidden"
+          />
+          {query && (
+            <button
+              type="button"
+              onClick={() => setQuery("")}
+              aria-label={localized(language, "Clear the search", "Burahin ang hinahanap")}
+              className="absolute right-0 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-lg text-muted-foreground hover:bg-muted"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      )}
 
-        return (
-          <li key={conversation.id} className="flex items-center gap-1">
-            {hrefFor ? (
-              <Link
-                href={hrefFor(conversation.id)}
-                aria-current={active ? "page" : undefined}
-                title={conversation.title}
-                className={rowClass(active)}
-              >
-                {rowBody(conversation)}
-              </Link>
-            ) : (
-              <button
-                type="button"
-                onClick={open}
-                disabled={disabled}
-                aria-current={active ? "true" : undefined}
-                title={conversation.title}
-                className={rowClass(active)}
-              >
-                {rowBody(conversation)}
-              </button>
-            )}
+      {visible.length === 0 && query && (
+        <p className="px-2 py-3 text-xs text-muted-foreground">
+          {localized(language, "No chat matches that.", "Walang usapang tugma diyan.")}
+        </p>
+      )}
 
-            <div className="relative shrink-0">
-              <button
-                type="button"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  setMenuId((current) => (current === conversation.id ? null : conversation.id));
-                }}
-                disabled={disabled}
-                aria-label={localized(language, "Chat options", "Mga opsyon sa usapan")}
-                aria-haspopup="menu"
-                aria-expanded={menuId === conversation.id}
-                className="grid h-11 w-11 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                <MoreVertical className="h-4 w-4" aria-hidden="true" />
-              </button>
+      <ul className="space-y-0.5">
+        {visible.map((conversation) => {
+          const active = conversation.id === activeId;
+          const open = () => {
+            setMenuId(null);
+            onOpen?.(conversation.id);
+          };
 
-              {menuId === conversation.id && (
-                <>
-                  <button
-                    type="button"
-                    tabIndex={-1}
-                    aria-hidden="true"
-                    className="fixed inset-0 z-10 cursor-default"
-                    onClick={() => setMenuId(null)}
-                  />
-                  <div
-                    role="menu"
-                    aria-label={localized(language, "Chat options", "Mga opsyon sa usapan")}
-                    className="absolute right-0 top-full z-20 mt-1 w-44 overflow-hidden rounded-xl border border-border bg-card py-1 shadow-xl"
-                  >
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setMenuId(null);
-                        renameDone.current = null;
-                        setRenamingId(conversation.id);
-                        setRenameValue(conversation.title);
-                      }}
-                      className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm hover:bg-muted"
-                    >
-                      <Pencil className="h-4 w-4" aria-hidden="true" />
-                      {localized(language, "Rename", "Palitan ang pamagat")}
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => confirmDelete(conversation.id)}
-                      className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm text-destructive hover:bg-destructive/10"
-                    >
-                      <Trash2 className="h-4 w-4" aria-hidden="true" />
-                      {localized(language, "Delete", "Burahin")}
-                    </button>
-                    {menuExtras}
-                  </div>
-                </>
+          return (
+            <li key={conversation.id} className="flex items-center gap-1">
+              {hrefFor ? (
+                <Link
+                  href={hrefFor(conversation.id)}
+                  aria-current={active ? "page" : undefined}
+                  title={conversation.title}
+                  className={rowClass(active)}
+                >
+                  {rowBody(conversation)}
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  onClick={open}
+                  disabled={disabled}
+                  aria-current={active ? "true" : undefined}
+                  title={conversation.title}
+                  className={rowClass(active)}
+                >
+                  {rowBody(conversation)}
+                </button>
               )}
-            </div>
-          </li>
-        );
-      })}
-    </ul>
+
+              <div className="relative shrink-0">
+                <button
+                  type="button"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setMenuId((current) => (current === conversation.id ? null : conversation.id));
+                  }}
+                  disabled={disabled}
+                  aria-label={localized(language, "Chat options", "Mga opsyon sa usapan")}
+                  aria-haspopup="menu"
+                  aria-expanded={menuId === conversation.id}
+                  className="grid h-11 w-11 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <MoreVertical className="h-4 w-4" aria-hidden="true" />
+                </button>
+
+                {menuId === conversation.id && (
+                  <>
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      aria-hidden="true"
+                      className="fixed inset-0 z-10 cursor-default"
+                      onClick={() => setMenuId(null)}
+                    />
+                    <div
+                      role="menu"
+                      aria-label={localized(language, "Chat options", "Mga opsyon sa usapan")}
+                      className="absolute right-0 top-full z-20 mt-1 w-44 overflow-hidden rounded-xl border border-border bg-card py-1 shadow-xl"
+                    >
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setMenuId(null);
+                          renameDone.current = null;
+                          setRenamingId(conversation.id);
+                          setRenameValue(conversation.title);
+                        }}
+                        className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm hover:bg-muted"
+                      >
+                        <Pencil className="h-4 w-4" aria-hidden="true" />
+                        {localized(language, "Rename", "Palitan ang pamagat")}
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => confirmDelete(conversation.id)}
+                        className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm text-destructive hover:bg-destructive/10"
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                        {localized(language, "Delete", "Burahin")}
+                      </button>
+                      {menuExtras}
+                    </div>
+                  </>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
