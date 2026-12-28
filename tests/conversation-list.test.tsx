@@ -1,0 +1,167 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { ConversationList } from "@/components/conversation-list";
+import { LanguageProvider } from "@/components/language-provider";
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
+}));
+
+vi.mock("next/link", () => ({
+  default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
+
+// Walang auto-cleanup kapag globals: false, kaya manu-manong linisin.
+afterEach(cleanup);
+
+const chats = [
+  { id: "a", title: "Chapter 8: Photosynthesis" },
+  { id: "b", title: "Kabanata 3: El Filibusterismo" },
+];
+
+function renderList(props: Partial<React.ComponentProps<typeof ConversationList>> = {}) {
+  return render(
+    <LanguageProvider initialLanguage="fil">
+      <ConversationList
+        conversations={chats}
+        activeId="a"
+        onRename={vi.fn()}
+        onDelete={vi.fn()}
+        {...props}
+      />
+    </LanguageProvider>,
+  );
+}
+
+describe("ConversationList", () => {
+  it("ipinapakita ang bawat usapan", () => {
+    renderList();
+    expect(screen.getByRole("button", { name: /Chapter 8/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Kabanata 3/ })).toBeTruthy();
+  });
+
+  it("button mode: tinatawag ang onOpen", async () => {
+    const onOpen = vi.fn();
+    renderList({ onOpen });
+    await userEvent.setup().click(screen.getByRole("button", { name: /Kabanata 3/ }));
+    expect(onOpen).toHaveBeenCalledWith("b");
+  });
+
+  it("link mode: anchor ang bawat row", () => {
+    renderList({ hrefFor: (id) => `/assistant?c=${id}` });
+    const link = screen.getByRole("link", { name: /Chapter 8/ });
+    expect(link.getAttribute("href")).toBe("/assistant?c=a");
+  });
+
+  it("binubuksan ng ⋯ ang menu", async () => {
+    const user = userEvent.setup();
+    renderList();
+    const [firstMenu] = screen.getAllByRole("button", { name: "Mga opsyon sa usapan" });
+    await user.click(firstMenu);
+    const menu = screen.getByRole("menu");
+    expect(within(menu).getByText("Palitan ang pamagat")).toBeTruthy();
+    expect(within(menu).getByText("Burahin")).toBeTruthy();
+  });
+
+  it("nagpapalit ng pamagat at isang beses lang nagse-save", async () => {
+    const user = userEvent.setup();
+    const onRename = vi.fn();
+    renderList({ onRename });
+
+    await user.click(screen.getAllByRole("button", { name: "Mga opsyon sa usapan" })[0]);
+    await user.click(screen.getByText("Palitan ang pamagat"));
+
+    const input = screen.getByRole("textbox", { name: "Pamagat ng usapan" });
+    await user.clear(input);
+    await user.type(input, "Bagong pangalan{Enter}");
+
+    expect(onRename).toHaveBeenCalledTimes(1);
+    expect(onRename).toHaveBeenCalledWith("a", "Bagong pangalan");
+  });
+
+  it("hindi nagse-save kapag Esc", async () => {
+    const user = userEvent.setup();
+    const onRename = vi.fn();
+    renderList({ onRename });
+
+    await user.click(screen.getAllByRole("button", { name: "Mga opsyon sa usapan" })[0]);
+    await user.click(screen.getByText("Palitan ang pamagat"));
+
+    const input = screen.getByRole("textbox", { name: "Pamagat ng usapan" });
+    await user.type(input, "hindi ito dapat ma-save{Escape}");
+
+    expect(onRename).not.toHaveBeenCalled();
+  });
+
+  it("nagbubura pagkatapos ng kumpirmasyon", async () => {
+    const user = userEvent.setup();
+    const onDelete = vi.fn();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    renderList({ onDelete });
+
+    await user.click(screen.getAllByRole("button", { name: "Mga opsyon sa usapan" })[0]);
+    await user.click(screen.getByText("Burahin"));
+
+    expect(confirm).toHaveBeenCalled();
+    expect(onDelete).toHaveBeenCalledWith("a");
+    confirm.mockRestore();
+  });
+
+  it("hindi nagbubura kapag kinansela", async () => {
+    const user = userEvent.setup();
+    const onDelete = vi.fn();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    renderList({ onDelete });
+
+    await user.click(screen.getAllByRole("button", { name: "Mga opsyon sa usapan" })[0]);
+    await user.click(screen.getByText("Burahin"));
+
+    expect(onDelete).not.toHaveBeenCalled();
+    confirm.mockRestore();
+  });
+});
+
+describe("Search sa usapan", () => {
+  const many = Array.from({ length: 6 }, (_, index) => ({
+    id: `id-${index}`,
+    title: index === 0 ? "Photosynthesis" : `Kabanata ${index}`,
+  }));
+
+  it("hindi lumalabas kapag kakaunti pa ang usapan", () => {
+    renderList();
+    expect(screen.queryByRole("searchbox")).toBeNull();
+  });
+
+  it("sinasala ang listahan habang nagta-type", async () => {
+    const user = userEvent.setup();
+    render(
+      <LanguageProvider initialLanguage="fil">
+        <ConversationList conversations={many} activeId={null} onRename={vi.fn()} onDelete={vi.fn()} />
+      </LanguageProvider>,
+    );
+
+    await user.type(screen.getByRole("searchbox"), "photo");
+
+    expect(screen.getByRole("button", { name: /Photosynthesis/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Kabanata 1/ })).toBeNull();
+  });
+
+  it("may mensahe kapag walang tugma", async () => {
+    const user = userEvent.setup();
+    render(
+      <LanguageProvider initialLanguage="fil">
+        <ConversationList conversations={many} activeId={null} onRename={vi.fn()} onDelete={vi.fn()} />
+      </LanguageProvider>,
+    );
+
+    await user.type(screen.getByRole("searchbox"), "wala-talaga");
+
+    expect(screen.getByText("Walang usapang tugma diyan.")).toBeTruthy();
+  });
+});
