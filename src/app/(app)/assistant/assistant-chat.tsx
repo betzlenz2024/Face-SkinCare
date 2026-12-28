@@ -8,6 +8,7 @@ import {
   ArrowUp,
   ArrowUpRight,
   Check,
+  Download,
   FileText,
   Loader2,
   Lock,
@@ -17,6 +18,8 @@ import {
   Plus,
   Sparkles,
   Square,
+  Trash2,
+  Upload,
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -87,6 +90,7 @@ export function AssistantChat({
     removeDocument,
     reading,
     readWholeDocument,
+    refreshConversations,
   } = useAssistantChat({
     initialMessages,
     initialQuota,
@@ -100,6 +104,9 @@ export function AssistantChat({
   const [pinned, setPinned] = useState(true);
   const [announcement, setAnnouncement] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [importing, setImporting] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
+  const importInputRef = useRef<HTMLInputElement>(null);
   const [plusMenu, setPlusMenu] = useState(false);
   /** Dalawang tapag bago gumastos: "basahin ang buong file" ay maraming credits. */
   const [confirmRead, setConfirmRead] = useState(false);
@@ -191,6 +198,43 @@ export function AssistantChat({
   // focus sa button na nagbukas nito.
   useFocusTrap(showList, drawerRef, () => setShowList(false));
 
+  const exportChats = () => {
+    // Anchor na may download: hindi ito navigation, kaya hindi mawawala ang
+    // kasalukuyang chat habang dina-download ang file.
+    const link = window.document.createElement("a");
+    link.href = "/api/chat/export";
+    link.download = "";
+    window.document.body.appendChild(link);
+    link.click();
+    link.remove();
+  };
+
+  const importChats = async (file: File) => {
+    setImporting(true);
+    setImportError(null);
+    try {
+      const res = await fetch("/api/chat/import", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: await file.text(),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        imported?: { conversations: number; messages: number };
+      };
+      if (!res.ok) {
+        setImportError(json.error ?? localized(language, "Import failed.", "Hindi na-import."));
+        return;
+      }
+      await refreshConversations();
+    } catch {
+      setImportError(localized(language, "Import failed.", "Hindi na-import."));
+    } finally {
+      setImporting(false);
+      if (importInputRef.current) importInputRef.current.value = "";
+    }
+  };
+
   const conversationList = (
     <>
       {conversationsUnavailable && (
@@ -237,6 +281,45 @@ export function AssistantChat({
             onDelete={deleteConversation}
           />
         )}
+
+      <div className="mt-3 border-t border-border pt-2">
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={exportChats}
+            className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-border px-2 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+          >
+            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+            {localized(language, "Export all", "I-export lahat")}
+          </button>
+          <button
+            type="button"
+            onClick={() => importInputRef.current?.click()}
+            disabled={importing}
+            className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-border px-2 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-60"
+          >
+            {importing ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+            ) : (
+              <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            {importing
+              ? localized(language, "Importing…", "Ini-import…")
+              : localized(language, "Import", "I-import")}
+          </button>
+        </div>
+        <input
+          ref={importInputRef}
+          type="file"
+          accept="application/json,.json"
+          className="hidden"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (file) void importChats(file);
+          }}
+        />
+        {importError && <p className="mt-1 text-xs text-destructive">{importError}</p>}
+      </div>
     </>
   );
 
