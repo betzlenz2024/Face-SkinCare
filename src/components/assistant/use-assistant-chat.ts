@@ -19,6 +19,7 @@ export interface Conversation {
   id: string;
   title: string;
   updated_at: string;
+  pinned?: boolean;
 }
 
 export interface ChatDocument {
@@ -247,6 +248,48 @@ export function useAssistantChat({
       setConversations((previous) => previous.filter((conversation) => conversation.id !== id));
       window.dispatchEvent(new Event("conversations:changed"));
       if (activeIdRef.current === id) newChat();
+    },
+    [language, newChat],
+  );
+
+  const togglePin = useCallback(
+    async (id: string, pinned: boolean) => {
+      setConversations((previous) =>
+        previous.map((conversation) => (conversation.id === id ? { ...conversation, pinned } : conversation)),
+      );
+      const res = await fetch(`/api/chat/conversations/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pinned }),
+      });
+      if (!res.ok) {
+        setConversations((previous) =>
+          previous.map((conversation) =>
+            conversation.id === id ? { ...conversation, pinned: !pinned } : conversation,
+          ),
+        );
+        setError(localized(language, "Could not pin that chat.", "Hindi ma-pin ang usapan."));
+        return;
+      }
+      window.dispatchEvent(new Event("conversations:changed"));
+    },
+    [language],
+  );
+
+  const bulkDelete = useCallback(
+    async (ids: string[]) => {
+      const res = await fetch("/api/chat/conversations", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids }),
+      });
+      if (!res.ok) {
+        setError(localized(language, "Could not delete those chats.", "Hindi mabura ang mga usapan."));
+        return;
+      }
+      setConversations((previous) => previous.filter((conversation) => !ids.includes(conversation.id)));
+      if (activeIdRef.current && ids.includes(activeIdRef.current)) newChat();
+      window.dispatchEvent(new Event("conversations:changed"));
     },
     [language, newChat],
   );
@@ -651,6 +694,8 @@ export function useAssistantChat({
     newChat,
     openConversation,
     deleteConversation,
+    togglePin,
+    bulkDelete,
     refreshConversations,
     renameConversation,
     reading,

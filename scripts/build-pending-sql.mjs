@@ -39,6 +39,7 @@ const SECTIONS = [
   { file: "0050_student_ai_ocr_rate.sql", title: "0050 — Bayad sa OCR (vision model rates)" },
   { file: "0051_student_ai_groq_vision_model.sql", title: "0051 — Tamang vision model ng Groq" },
   { file: "0052_student_ai_antseed_rates.sql", title: "0052 — Antseed rate card" },
+  { file: "0053_student_ai_pinned_conversations.sql", title: "0053 — Pin ang mga usapan sa taas" },
 ];
 
 const HEADER = `-- ============================================================================

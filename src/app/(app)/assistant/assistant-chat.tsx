@@ -85,6 +85,8 @@ export function AssistantChat({
     newChat,
     openConversation,
     deleteConversation,
+    togglePin,
+    bulkDelete,
     renameConversation,
     document,
     attaching,
@@ -247,6 +249,8 @@ export function AssistantChat({
             }}
             onRename={renameConversation}
             onDelete={requestDelete}
+            onTogglePin={togglePin}
+            onBulkDelete={bulkDelete}
           />
         )}
     </>

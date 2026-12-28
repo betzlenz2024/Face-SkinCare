@@ -90,6 +90,40 @@ export function ConversationMenu() {
     }
   };
 
+  const togglePin = async (id: string, pinned: boolean) => {
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/chat/conversations/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pinned }),
+      });
+      if (res.ok) {
+        await reload();
+        router.refresh();
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const bulkDelete = async (ids: string[]) => {
+    setBusy(true);
+    try {
+      const res = await fetch("/api/chat/conversations", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids }),
+      });
+      if (!res.ok) return;
+      await reload();
+      if (activeId && ids.includes(activeId)) router.push("/assistant?new=1");
+      else router.refresh();
+    } finally {
+      setBusy(false);
+    }
+  };
+
   // Burahin agad sa listahan, pero may 5 segundo para bawiin.
   const { pending, hiddenIds, requestDelete, undo } = useUndoDelete(remove);
 
@@ -118,6 +152,8 @@ export function ConversationMenu() {
           hrefFor={(id) => `/assistant?c=${id}`}
           onRename={rename}
           onDelete={requestDelete}
+          onTogglePin={togglePin}
+          onBulkDelete={bulkDelete}
         />
       </div>
 
