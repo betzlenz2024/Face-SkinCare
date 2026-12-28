@@ -3,6 +3,7 @@
 import { LogOut, Loader2 } from "lucide-react";
 import { useFormStatus } from "react-dom";
 import { useLanguage } from "@/components/language-provider";
+import { forgetLocalData } from "@/lib/local-history";
 
 function SubmitButton() {
   const { pending } = useFormStatus();
@@ -25,7 +26,18 @@ function SubmitButton() {
 
 export function SignOutButton() {
   return (
-    <form action="/auth/signout" method="post">
+    <form
+      action="/auth/signout"
+      method="post"
+      onSubmit={async (event) => {
+        // Ang lokal na kopya ay para sa device na ito — hindi ito dapat
+        // manatili kapag iba na ang gagamit sa computer.
+        const form = event.currentTarget;
+        event.preventDefault();
+        await forgetLocalData().catch(() => {});
+        form.submit();
+      }}
+    >
       <SubmitButton />
     </form>
   );
