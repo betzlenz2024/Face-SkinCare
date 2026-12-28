@@ -385,3 +385,9 @@ Not built yet: reconciliation against the GCash statement. The blueprint is
   `userEvent.setup()` ang nagpapalit ng `navigator.clipboard`, kaya pagkatapos
   nito mag-stub; at laging `null` ang `offsetParent`, kaya kailangan itong
   i-stub bago subukan ang `useFocusTrap`.
+- **Ang `e2e/` ay Playwright, at hindi ito nangangailangan ng Supabase.** Ang
+  `webServer` sa `playwright.config.ts` ay nagpapasimula ng dev server na may
+  placeholder na Supabase env, kaya pampublikong pahina lang ang sinusubukan
+  (landing, login, redirect, manifest, service worker, horizontal scroll).
+  Huwag magdagdag ng test na kailangan ng tunay na login doon — gagawin nitong
+  sekreto ang CI.
