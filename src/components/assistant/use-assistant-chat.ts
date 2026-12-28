@@ -3,10 +3,12 @@
 import { useCallback, useRef, useState } from "react";
 import { useLanguage } from "@/components/language-provider";
 import {
+  loadConversationDocument,
   loadConversations,
   loadMessages,
   replaceConversations,
   replaceMessages,
+  saveConversationDocument,
 } from "@/lib/local-history";
 import { localized } from "@/lib/language";
 import { SseParser, type ChatEvent } from "@/lib/sse";
@@ -219,7 +221,7 @@ export function useAssistantChat({
           if (cached.length > 0) {
             messagesRef.current = cached;
             setMessages(cached);
-            setDocument(null);
+            setDocument(await loadConversationDocument(ownerId as string, id));
             setActive(id);
             return;
           }
@@ -244,7 +246,10 @@ export function useAssistantChat({
         setMessages(loaded);
         setDocument(json.document ?? null);
         setActive(id);
-        if (ownerId) void replaceMessages(ownerId, id, loaded);
+        if (ownerId) {
+          void replaceMessages(ownerId, id, loaded);
+          void saveConversationDocument(ownerId, id, json.document ?? null);
+        }
       } catch {
         const cached = ownerId ? await loadMessages(ownerId, id) : [];
         if (cached.length > 0) {

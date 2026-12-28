@@ -85,6 +85,37 @@ export async function loadDocuments(owner: string): Promise<LocalDocument[]> {
   return readRows<LocalDocument>(owner, "documents");
 }
 
+type DocumentLink = { key: string; documentId: string };
+
+/** Ang dokumentong naka-attach sa usapan, para makita rin ito offline. */
+export async function saveConversationDocument(
+  owner: string,
+  conversationId: string,
+  document: LocalDocument | null,
+): Promise<void> {
+  if (!localDbAvailable()) return;
+
+  const key = `doc:${conversationId}`;
+  if (!document) {
+    await deleteRows(owner, "meta", [key]);
+    return;
+  }
+  await putRows(owner, "documents", [document]);
+  await putRows(owner, "meta", [{ key, documentId: document.id }]);
+}
+
+export async function loadConversationDocument(
+  owner: string,
+  conversationId: string,
+): Promise<LocalDocument | null> {
+  const links = await readRows<DocumentLink>(owner, "meta");
+  const link = links.find((row) => row.key === `doc:${conversationId}`);
+  if (!link) return null;
+
+  const documents = await readRows<LocalDocument>(owner, "documents");
+  return documents.find((row) => row.id === link.documentId) ?? null;
+}
+
 export async function forgetDocument(owner: string, id: string): Promise<void> {
   await deleteRows(owner, "documents", [id]);
 }

@@ -217,12 +217,13 @@ The server is read when the local copy has nothing, and written whenever a fetch
 succeeds — so the list and the messages still open when the connection drops, and
 a student never sees a spinner for data this device already has.
 
-| Data | Local | Server |
+| Data | IndexedDB | Supabase |
 |---|---|---|
-| Conversations, messages | yes — first read | yes — fallback and sync |
-| Document metadata | yes | yes |
-| Language, drafts | yes | — |
-| Credits, usage, orders, plans | **no** | **only** |
+| Conversations (title, updated_at) | yes — last 50 | yes |
+| Messages | yes — last 200 per conversation | yes |
+| Attached document (name, pages) | yes — per conversation | yes |
+| Credits, usage, orders, plans, rates | **no** | **only** |
+| Language, notification dismissals | no (cookie, localStorage) | — |
 
 Billing and plan limits stay server-side on purpose: a number the browser can
 edit is not a number anyone can bill. Signing out deletes every local database,

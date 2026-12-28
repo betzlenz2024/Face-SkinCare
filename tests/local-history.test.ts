@@ -3,11 +3,13 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   MAX_CONVERSATIONS,
   forgetLocalData,
+  loadConversationDocument,
   loadConversations,
   loadDocuments,
   loadMessages,
   replaceConversations,
   replaceMessages,
+  saveConversationDocument,
   saveDocument,
 } from "@/lib/local-history";
 
@@ -102,6 +104,37 @@ describe("lokal na kopya ng dokumento", () => {
     expect(await loadDocuments(pedro)).toEqual([
       { id: "doc-1", filename: "thesis.pdf", pages: 120 },
     ]);
+  });
+});
+
+describe("dokumentong naka-attach sa usapan", () => {
+  it("naaalala kung aling dokumento ang nasa usapan", async () => {
+    await saveConversationDocument(pedro, "conv-1", {
+      id: "doc-1",
+      filename: "thesis.pdf",
+      pages: 120,
+    });
+
+    expect(await loadConversationDocument(pedro, "conv-1")).toEqual({
+      id: "doc-1",
+      filename: "thesis.pdf",
+      pages: 120,
+    });
+  });
+
+  it("walang ibinabalik kapag walang naka-attach", async () => {
+    expect(await loadConversationDocument(pedro, "conv-2")).toBeNull();
+  });
+
+  it("tinatanggal ang attachment kapag inalis sa server", async () => {
+    await saveConversationDocument(pedro, "conv-1", {
+      id: "doc-1",
+      filename: "thesis.pdf",
+      pages: 120,
+    });
+    await saveConversationDocument(pedro, "conv-1", null);
+
+    expect(await loadConversationDocument(pedro, "conv-1")).toBeNull();
   });
 });
 
