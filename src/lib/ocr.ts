@@ -83,13 +83,21 @@ export function visionProvider(env: NodeJS.ProcessEnv = process.env): VisionProv
 const NO_TEXT = "NO_TEXT";
 
 /**
- * Ang modelo ay nag-e-extract lang, hindi naglalarawan. Kung magdesisyon itong
- * magbuod, mawawala ang detalye ng screenshot — iyon ang buong punto.
+ * Dalawa ang kailangan ng estudyante: ang mismong salita sa larawan, at ang
+ * sinasabi ng larawan — kulay, ayos, litrato, ano ang gamit nito. Kung text
+ * lang ang hihingin, hindi masasagot ang "ano ibig sabihin ng nasa imahe?".
  */
-const PROMPT = `Extract every piece of text visible in this image, exactly as written.
-Keep the line breaks and the order of the lines. Do not describe the image, do
-not translate, do not summarise, do not add anything of your own.
-If the image has no readable text at all, reply with ${NO_TEXT} and nothing else.`;
+const PROMPT = `Read this image for a student who cannot open it.
+
+First, transcribe every piece of text you can see, in reading order, keeping the
+line breaks. Do not translate it and do not summarise it away.
+
+Then, on a new line, describe the image itself: what it is (poster, screenshot,
+photo, chart, handwritten page), the layout and main elements, the colours, and
+what the whole thing means or is used for. Be specific and brief.
+
+Add nothing that is not visible. If the image is blank or unreadable, reply with
+${NO_TEXT} and nothing else.`;
 
 export type ImageTextFailure =
   | "no_key"

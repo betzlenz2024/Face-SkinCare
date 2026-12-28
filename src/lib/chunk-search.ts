@@ -87,7 +87,9 @@ export function selectChunks(
 
     if (used + chunk.tokens > allowance) {
       // Walang kasya sa natitira: putulin ang pinaka-kaugnay, huwag iwanang blangko.
-      if (!picked.length && allowance > 200) {
+      // Kahit 30 tokens lang ang natitira, may nababasa pa rin — at hindi
+      // nagkukunwaring "walang file" ang sagot.
+      if (!picked.length && allowance > 0) {
         const content = cutAtBreak(chunk.content, Math.floor(allowance * 3.2));
         if (content) {
           picked.push({ ...chunk, content, tokens: estimateTokens(content) });

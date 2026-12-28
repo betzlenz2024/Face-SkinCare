@@ -501,6 +501,16 @@ export function AssistantChat({
               </div>
             )}
 
+            {document && document.pages === 0 && (
+              <p className="mb-2 px-1 text-[11px] text-muted-foreground">
+                {localized(
+                  language,
+                  "The image goes with every question until you remove it.",
+                  "Kasama ang larawan sa bawat tanong hanggang alisin mo.",
+                )}
+              </p>
+            )}
+
             {document && !document.notesComplete && (document.chunks ?? 0) > 1 && (
               <div className="mb-2 flex flex-wrap items-center gap-2 px-1 text-xs text-muted-foreground">
                 {reading ? (

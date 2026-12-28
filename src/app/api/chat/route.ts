@@ -380,6 +380,7 @@ export async function POST(request: Request) {
   let documentTokens = 0;
   let trimmedDocuments = false;
   const pagesRead: string[] = [];
+  const droppedDocuments: string[] = [];
   const documentMessages: ChatCompletionMessageParam[] = [];
 
   for (const document of loadedDocuments) {
@@ -401,7 +402,8 @@ export async function POST(request: Request) {
 
     const picked = selectChunks(document.chunks, lastUser.content, left);
     if (!picked.chunks.length) {
-      trimmedDocuments = true;
+      // Walang naipasa — sabihin ito nang totoo, huwag ipagpalagay na may nabasa.
+      droppedDocuments.push(document.filename);
       continue;
     }
 
@@ -414,11 +416,16 @@ export async function POST(request: Request) {
     const where = document.pages > 0 ? `pages ${from}-${to} of ${document.pages}` : "image";
     if (picked.trimmed) pagesRead.push(document.pages > 0 ? `${from}-${to}` : document.filename);
 
+    // Malinaw sa modelo kung ano ito: hindi siya "nakakakita" ng larawan, pero
+    // binasa na ito ng app at narito ang laman.
+    const heading =
+      document.pages > 0
+        ? `[Attached file: ${document.filename} (${where})]`
+        : `[Attached image: ${document.filename} — the app already read this image. Its text and description follow.]`;
+
     documentMessages.push({
       role: "user" as const,
-      content: `[Attached file: ${document.filename} (${where})]\n\n${picked.chunks
-        .map((chunk) => chunk.content)
-        .join("\n\n")}`,
+      content: `${heading}\n\n${picked.chunks.map((chunk) => chunk.content).join("\n\n")}`,
     });
   }
 
@@ -575,6 +582,16 @@ export async function POST(request: Request) {
       request.signal.addEventListener("abort", () => {
         aborted = true;
       });
+
+      if (droppedDocuments.length) {
+        send({
+          type: "notice",
+          kind: "limit",
+          message: english
+            ? `${droppedDocuments.join(", ")} was not attached — there was no room left for it in this answer. Ask a shorter question, or one page at a time.`
+            : `Hindi naipadala ang ${droppedDocuments.join(", ")} — wala nang natirang espasyo para rito sa sagot na ito. Magtanong nang mas maikli, o isang pahina lang kada tanong.`,
+        });
+      }
 
       if (trimmedDocuments) {
         const where = pagesRead.join(", ");

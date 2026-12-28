@@ -49,3 +49,13 @@ describe("image requests", () => {
     expect(note).toContain("Do not promise an image");
   });
 });
+
+describe("mga nakalakip na file", () => {
+  it("sinasabi ng system prompt kung ano ang [Attached file]", () => {
+    const prompt = buildSystemPrompt("fil");
+
+    expect(prompt).toContain("[Attached file:");
+    expect(prompt).toContain("[Attached image:");
+    expect(prompt).toContain("never say you cannot see");
+  });
+});
