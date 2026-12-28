@@ -3,6 +3,7 @@
 import { useCallback, useRef, useState } from "react";
 import { useLanguage } from "@/components/language-provider";
 import { localized } from "@/lib/language";
+import { dropLastExchange } from "@/lib/chat-retry";
 import { SseParser, type ChatEvent } from "@/lib/sse";
 import { toRequestMessages, type ChatMsg } from "@/lib/assistant-messages";
 import { sanitizeTitle } from "@/lib/conversations";
@@ -129,6 +130,8 @@ export function useAssistantChat({
   /** True habang dumarating ang tokens — dito lumalabas ang typing cursor. */
   const [streaming, setStreaming] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [retryable, setRetryable] = useState(false);
+  const lastAttemptRef = useRef<{ text: string; mode: ChatMode } | null>(null);
   const [notice, setNotice] = useState<ChatNotice | null>(null);
   /** Progress ng "basahin ang buong file": ilang note na ang naitala. */
   const [reading, setReading] = useState<{ notes: number; total: number } | null>(null);
@@ -435,6 +438,8 @@ export function useAssistantChat({
       }
 
       loadingRef.current = true;
+      lastAttemptRef.current = { text: trimmed, mode };
+      setRetryable(false);
       setError(null);
       setNotice(null);
       setLastCharge(null);
@@ -493,6 +498,7 @@ export function useAssistantChat({
             setNotice({ kind: "upgrade", message });
           } else {
             setError(message);
+            setRetryable(true);
           }
           // Huwag itago ang tanong na hindi nasagot — bawiin ito.
           dropUnanswered(false);
@@ -561,6 +567,7 @@ export function useAssistantChat({
           // Kung may na-generate na, itago iyon at ipakita ang error sa ibaba.
           if (!assistant) dropUnanswered(true);
           setError(streamError);
+          setRetryable(true);
         }
 
         if (charged !== null) setLastCharge(charged);
@@ -598,6 +605,7 @@ export function useAssistantChat({
             (e as Error).message ||
               localized(language, "Something went wrong. Please try again.", "May problema. Subukan ulit."),
           );
+          setRetryable(true);
         }
       } finally {
         abortRef.current = null;
@@ -610,6 +618,20 @@ export function useAssistantChat({
     [language, quota?.plan?.maxChars, refreshQuota, setActive, document],
   );
 
+  /**
+   * Inuulit ang huling tanong pagkatapos ng error — hindi na kailangang
+   * i-type muli, at hindi dumodoble ang tanong sa usapan.
+   */
+  const retry = useCallback(() => {
+    const last = lastAttemptRef.current;
+    if (!last || loadingRef.current) return;
+    const trimmed = dropLastExchange(messagesRef.current);
+    messagesRef.current = trimmed;
+    setMessages(trimmed);
+    setError(null);
+    void send(last.text, last.mode);
+  }, [send]);
+
   return {
     messages,
     send,
@@ -617,6 +639,8 @@ export function useAssistantChat({
     loading,
     streaming,
     error,
+    retryable,
+    retry,
     notice,
     quota,
     lastCharge,

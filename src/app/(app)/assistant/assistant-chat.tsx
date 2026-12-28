@@ -6,6 +6,7 @@ import {
   AlertTriangle,
   ArrowDown,
   ArrowUp,
+  RotateCcw,
   ArrowUpRight,
   Check,
   FileText,
@@ -73,6 +74,8 @@ export function AssistantChat({
     loading,
     streaming,
     error,
+    retryable,
+    retry,
     notice,
     quota,
     conversations,
@@ -448,7 +451,21 @@ export function AssistantChat({
             </div>
           )}
 
-          {error && <p className="px-5 pb-2 text-sm text-destructive">{error}</p>}
+          {error && (
+            <div className="flex items-start justify-between gap-3 px-5 pb-2">
+              <p className="text-sm text-destructive">{error}</p>
+              {retryable && (
+                <button
+                  type="button"
+                  onClick={retry}
+                  className="flex shrink-0 items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-xs font-medium transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                  {localized(language, "Try again", "Ulitin")}
+                </button>
+              )}
+            </div>
+          )}
 
           <div className="p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             {document && (
