@@ -494,7 +494,9 @@ export function AssistantChat({
                 className="absolute bottom-4 right-4 flex items-center gap-1.5 rounded-full bg-foreground px-3 py-2 text-xs font-medium text-background shadow-lg transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
-                {localized(language, "New answer", "Bagong sagot")}
+                {streaming || loading
+                  ? localized(language, "New answer", "Bagong sagot")
+                  : localized(language, "Go to the bottom", "Pumunta sa dulo")}
               </button>
             )}
           </div>
