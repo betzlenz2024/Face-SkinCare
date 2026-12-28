@@ -8,6 +8,19 @@ export const TOOL_RESULT_RESERVE_TOKENS = 1_500;
 export const MAX_TOOL_ROUNDS = 2;
 /** Kahit pinakamaliit na plano, may silid pa rin para sa isang sagot. */
 export const MIN_OUTPUT_TOKENS = 128;
+/** Room for attachment labels and message framing after the user's question. */
+export const DOCUMENT_CONTEXT_RESERVE_TOKENS = 400;
+
+/**
+ * Reserve room for the latest question and attachment framing before retrieval.
+ * Older conversation turns are trimmed after documents have been selected.
+ */
+export function documentContextAllowance(historyBudget: number, latestQuestion: string): number {
+  return Math.max(
+    0,
+    historyBudget - estimateTokens(latestQuestion) - DOCUMENT_CONTEXT_RESERVE_TOKENS,
+  );
+}
 
 export type ChatPlan = {
   /** Pinakamahabang mensahe ng user, mula sa plan flags. */

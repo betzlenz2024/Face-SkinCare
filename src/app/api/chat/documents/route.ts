@@ -108,11 +108,13 @@ export async function POST(request: Request) {
   }
 
   let extracted: { text: string; chars: number; truncated: boolean; pages: number; pageTexts: string[] };
+  let originalImage: { bytes: Uint8Array; mime: string } | null = null;
   try {
     if (kind === "pdf") {
       const pdf = await extractPdf(bytes);
       extracted = { ...pdf };
     } else {
+      originalImage = { bytes, mime: imageMime(bytes, file.type) };
       // Ang OCR ay totoong model call: ₱0.10 kada larawan. Dumaan sa
       // reserve/settle gaya ng chat, at kung mabigo, ibalik ang hold.
       const vision = visionProvider();
@@ -225,6 +227,32 @@ export async function POST(request: Request) {
 
   const fallbackName = kind === "pdf" ? "document.pdf" : "larawan.png";
   const filename = file.name.replace(/[^\w.\-() ]+/g, "_").slice(0, 200) || fallbackName;
+  let imagePath: string | null = null;
+
+  if (originalImage) {
+    const extByMime: Record<string, string> = {
+      "image/jpeg": "jpg",
+      "image/png": "png",
+      "image/webp": "webp",
+      "image/gif": "gif",
+    };
+    imagePath = `${user.id}/${randomUUID()}.${extByMime[originalImage.mime] ?? "img"}`;
+    const { error: storageError } = await admin.storage.from("chat-images").upload(imagePath, originalImage.bytes, {
+      contentType: originalImage.mime,
+      upsert: false,
+    });
+    if (storageError) {
+      console.error("chat image storage upload error:", storageError);
+      return NextResponse.json(
+        {
+          error: "The image was read but could not be saved for chat. Please try uploading it again.",
+          message: "Nabasa ang larawan pero hindi ito naitabi para maipadala sa chat. Subukan itong i-upload muli.",
+          code: "image_storage_unavailable",
+        },
+        { status: 503 },
+      );
+    }
+  }
 
   const { data, error } = await supabase
     .from("chat_documents")
@@ -234,12 +262,18 @@ export async function POST(request: Request) {
       pages: extracted.pages,
       chars: extracted.chars,
       content: extracted.text,
+      image_path: imagePath,
+      image_mime: originalImage?.mime ?? null,
     })
     .select("id, filename, pages, chars")
     .single();
 
   if (error || !data) {
     console.error("document insert error:", error);
+    if (imagePath) {
+      const { error: cleanupError } = await admin.storage.from("chat-images").remove([imagePath]);
+      if (cleanupError) console.error("orphan chat image cleanup error:", cleanupError);
+    }
     return NextResponse.json({ error: "unavailable" }, { status: 503 });
   }
 

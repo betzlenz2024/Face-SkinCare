@@ -40,6 +40,7 @@ const SECTIONS = [
   { file: "0051_student_ai_groq_vision_model.sql", title: "0051 — Tamang vision model ng Groq" },
   { file: "0052_student_ai_antseed_rates.sql", title: "0052 — Antseed rate card" },
   { file: "0053_student_ai_pinned_conversations.sql", title: "0053 — Pin ang mga usapan sa taas" },
+  { file: "0054_student_ai_chat_image_storage.sql", title: "0054 — Private storage para maipasa ang orihinal na chat image" },
 ];
 
 const HEADER = `-- ============================================================================

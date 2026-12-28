@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { sanitizeTitle } from "@/lib/conversations";
 
 export const maxDuration = 15;
@@ -120,6 +121,12 @@ export async function DELETE(_request: Request, { params }: Params) {
   } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
 
+  const { data: documents, error: documentsError } = await supabase
+    .from("chat_documents")
+    .select("image_path")
+    .eq("conversation_id", id);
+  if (documentsError) console.error("conversation image lookup error:", documentsError);
+
   const { data, error } = await supabase
     .from("chat_conversations")
     .delete()
@@ -132,6 +139,17 @@ export async function DELETE(_request: Request, { params }: Params) {
     return NextResponse.json({ error: "unavailable" }, { status: 503 });
   }
   if (!data) return NextResponse.json({ error: "not_found" }, { status: 404 });
+
+  const imagePaths = (documents ?? []).map((document) => document.image_path).filter(Boolean) as string[];
+  if (imagePaths.length) {
+    const admin = createAdminClient();
+    if (!admin) {
+      console.error("conversation image cleanup skipped: service role unavailable");
+    } else {
+      const { error: storageError } = await admin.storage.from("chat-images").remove(imagePaths);
+      if (storageError) console.error("conversation image cleanup error:", storageError);
+    }
+  }
 
   return NextResponse.json({ ok: true });
 }

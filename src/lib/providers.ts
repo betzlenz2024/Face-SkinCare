@@ -25,6 +25,7 @@ export type ProviderName = "openrouter" | "openai" | "groq" | "antseed";
 export type ChatProvider = {
   name: ProviderName;
   model: string;
+  supportsImages: boolean;
   client: OpenAI;
   contextWindow: number;
   maxOutputTokens: number;
@@ -44,6 +45,15 @@ export const CHAT_MODEL_DEFAULTS: Record<ProviderName, string> = {
   groq: "openai/gpt-oss-120b",
   antseed: ANTSEED_DEFAULT_CHAT_MODEL,
 };
+
+/** Explicit allowlist: unknown/custom gateways stay on the OCR-text path. */
+export function supportsChatImages(name: ProviderName, model: string): boolean {
+  if (name === "openrouter") return model === OPENROUTER_DEFAULT_MODEL;
+  if (name === "openai") {
+    return ["gpt-4o-mini", "gpt-4o", "gpt-4.1-mini", "gpt-4.1", "gpt-4.1-nano"].includes(model);
+  }
+  return false;
+}
 
 export const IMAGE_MODEL_DEFAULTS: Record<ProviderName, string> = {
   openai: OPENAI_IMAGE_MODEL,
@@ -210,9 +220,11 @@ export function getChatProvider(): ChatProvider {
     const apiKey = usable.apiKey;
 
     if (name === "openrouter") {
+      const model = openRouterChatModel();
       return {
         name,
-        model: openRouterChatModel(),
+        model,
+        supportsImages: supportsChatImages(name, model),
         client: openRouterClient(apiKey),
         contextWindow: Number(process.env.OPENROUTER_CONTEXT_WINDOW) || 1_000_000,
         maxOutputTokens: Number(process.env.OPENROUTER_MAX_OUTPUT_TOKENS) || 8192,
@@ -222,9 +234,11 @@ export function getChatProvider(): ChatProvider {
     }
 
     if (name === "antseed") {
+      const model = antseedChatModel();
       return {
         name,
-        model: antseedChatModel(),
+        model,
+        supportsImages: supportsChatImages(name, model),
         client: getAntseed(apiKey),
         contextWindow: Number(process.env.ANTSEED_CONTEXT_WINDOW) || 1_048_576,
         maxOutputTokens: Number(process.env.ANTSEED_MAX_OUTPUT_TOKENS) || 8192,
@@ -234,9 +248,11 @@ export function getChatProvider(): ChatProvider {
     }
 
     if (name === "groq") {
+      const model = process.env.GROQ_MODEL?.trim() || CHAT_MODEL_DEFAULTS.groq;
       return {
         name,
-        model: process.env.GROQ_MODEL?.trim() || CHAT_MODEL_DEFAULTS.groq,
+        model,
+        supportsImages: supportsChatImages(name, model),
         client: groqClient(apiKey),
         contextWindow: 131_072,
         maxOutputTokens: 65_536,
@@ -248,6 +264,7 @@ export function getChatProvider(): ChatProvider {
     return {
       name,
       model: OPENAI_MODEL,
+      supportsImages: supportsChatImages(name, OPENAI_MODEL),
       client: getOpenAI(),
       contextWindow: 128_000,
       maxOutputTokens: 16_384,
