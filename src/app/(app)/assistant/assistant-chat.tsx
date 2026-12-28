@@ -49,7 +49,6 @@ export function AssistantChat({
   initialDocument,
   conversationsUnavailable,
   userName,
-  ownerId,
 }: {
   initialQuestion: string | null;
   initialMessages: ChatMsg[];
@@ -60,8 +59,6 @@ export function AssistantChat({
   /** True kapag hindi mabasa ang listahan — malamang hindi pa naka-run ang 0043. */
   conversationsUnavailable: boolean;
   userName: string | null;
-  /** Susi ng lokal na kopya ng usapan — hindi ang pangalan, ang user id. */
-  ownerId: string | null;
 }) {
   const { language } = useLanguage();
   const [input, setInput] = useState("");
@@ -94,7 +91,6 @@ export function AssistantChat({
     initialConversations,
     initialConversationId,
     initialDocument,
-    ownerId,
   });
 
   const [showList, setShowList] = useState(false);
