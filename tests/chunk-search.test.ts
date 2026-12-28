@@ -73,7 +73,15 @@ describe("selectChunks", () => {
     expect(picked.chunks[0].content.length).toBeLessThan(long.content.length);
   });
 
-  it("walang ibinabalik kapag walang budget", () => {
+  it("walang ibinabalik kapag talagang walang budget", () => {
     expect(selectChunks(chunks, "metodolohiya", 0).chunks).toEqual([]);
+  });
+
+  it("may naipapasa pa rin kahit napakaliit ng natira", () => {
+    const picked = selectChunks(chunks, "metodolohiya", 30);
+
+    expect(picked.chunks).toHaveLength(1);
+    expect(picked.chunks[0].content.length).toBeGreaterThan(0);
+    expect(picked.trimmed).toBe(true);
   });
 });
