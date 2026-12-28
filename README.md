@@ -209,6 +209,29 @@ Reports the resolved chat and image provider, their models, which key
 environment variables exist, the Antseed base-URL problem if any, and whether
 each model has a rate row. No provider call, no secret, no cost.
 
+### Taking the chats with you
+
+```
+GET  /api/chat/export    → isang JSON file ng lahat ng usapan at mensahe
+POST /api/chat/import    → binabalik iyon bilang mga bagong usapan
+```
+
+Ang file ay may `format`, `version`, at `conversations[].messages[]` — walang id,
+walang user, walang credits. Kaya kahit i-edit ito sa Notepad, walang mababago
+sa account: bagong id ang itinatakda ng server sa bawat import, at ang bawat
+mensahe ay dumadaan sa parehong validation.
+
+| Limitasyon | Halaga |
+|---|---|
+| Usapan bawat export | 200 |
+| Mensahe bawat usapan | 2,000 |
+| Haba ng isang mensahe | 20,000 characters |
+| Laki ng file | 20 MB |
+
+Ang mga blangkong mensahe ay hinuhulog, at ang usapang walang natirang mensahe ay
+hindi ini-import. Kapag may nasira sa gitna, sinasabi ng sagot kung ilan ang
+naipasok na bago tumigil.
+
 ### Reading the whole file
 
 Retrieval answers "what does Chapter 8 say". It cannot answer "summarise the

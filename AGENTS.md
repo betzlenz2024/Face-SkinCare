@@ -377,3 +377,17 @@ Not built yet: reconciliation against the GCash statement. The blueprint is
   `src/lib/chat-drafts.ts` ang isang draft kada usapan (at isa para sa bagong
   chat). Sinasadya itong sessionStorage: kapag may nag-log out sa shared PC,
   wala nang maiiwang text para sa susunod — binubura ito ng sign-out button.
+
+- **Ang component test ay jsdom, isa-isa.** Walang `globals: true`, kaya walang
+  auto-cleanup ang Testing Library: kailangan ang `afterEach(cleanup)` sa bawat
+  `.test.tsx`, kung hindi ay nagdodoble ang DOM sa pagitan ng tests. Ilagay ang
+  `// @vitest-environment jsdom` sa unang linya. Dalawang bitag ng jsdom:
+  `userEvent.setup()` ang nagpapalit ng `navigator.clipboard`, kaya pagkatapos
+  nito mag-stub; at laging `null` ang `offsetParent`, kaya kailangan itong
+  i-stub bago subukan ang `useFocusTrap`.
+- **Ang `e2e/` ay Playwright, at hindi ito nangangailangan ng Supabase.** Ang
+  `webServer` sa `playwright.config.ts` ay nagpapasimula ng dev server na may
+  placeholder na Supabase env, kaya pampublikong pahina lang ang sinusubukan
+  (landing, login, redirect, manifest, service worker, horizontal scroll).
+  Huwag magdagdag ng test na kailangan ng tunay na login doon — gagawin nitong
+  sekreto ang CI.
