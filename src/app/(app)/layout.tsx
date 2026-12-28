@@ -8,6 +8,7 @@ import { NotificationPrompt } from "@/components/notification-prompt";
 import { MobileHeader } from "@/components/mobile-header";
 import { CreditsBadge } from "@/components/credits-badge";
 import { ConversationMenu } from "@/components/conversation-menu";
+import { LanguageSelector } from "@/components/language-selector";
 
 export default async function AppLayout({
   children,
@@ -43,17 +44,17 @@ export default async function AppLayout({
 
         <AppNav />
 
-        <div className="mt-4">
-          <CreditsBadge />
-        </div>
-
         <ConversationMenu />
 
-        <div className="mt-auto rounded-2xl border border-border bg-background/70 p-3">
+        <div className="mt-auto shrink-0 rounded-2xl border border-border bg-background/70 p-3">
           <p className="truncate text-sm font-medium">{displayName}</p>
           <p className="truncate text-xs text-muted-foreground">
             @{profile?.username ?? "user"}
           </p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <CreditsBadge />
+            <LanguageSelector compact />
+          </div>
           <div className="mt-2">
             <SignOutButton />
           </div>

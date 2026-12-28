@@ -25,6 +25,12 @@ const chats = [
   { id: "b", title: "Kabanata 3: El Filibusterismo" },
 ];
 
+const now = Date.now();
+const chatsWithTime = [
+  { id: "a", title: "Chapter 8: Photosynthesis", updated_at: new Date(now - 2 * 3_600_000).toISOString() },
+  { id: "b", title: "Kabanata 3: El Filibusterismo", updated_at: new Date(now - 3 * 86_400_000).toISOString() },
+];
+
 function renderList(props: Partial<React.ComponentProps<typeof ConversationList>> = {}) {
   return render(
     <LanguageProvider initialLanguage="fil">
@@ -163,5 +169,20 @@ describe("Search sa usapan", () => {
     await user.type(screen.getByRole("searchbox"), "wala-talaga");
 
     expect(screen.getByText("Walang usapang tugma diyan.")).toBeTruthy();
+  });
+});
+
+describe("ConversationList — oras at walang laman", () => {
+  it("ipinapakita ang gaano na katagal ang bawat usapan", () => {
+    renderList({ conversations: chatsWithTime });
+
+    expect(screen.getByText("2h")).toBeTruthy();
+    expect(screen.getByText("3d")).toBeTruthy();
+  });
+
+  it("may mensahe kapag wala pang usapan", () => {
+    renderList({ conversations: [] });
+
+    expect(screen.getByText(/Wala pang usapan/)).toBeTruthy();
   });
 });
