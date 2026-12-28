@@ -15,6 +15,21 @@ export default function manifest(): MetadataRoute.Manifest {
     background_color: "#f8f8f2",
     theme_color: "#315f4c",
     categories: ["education", "productivity"],
+    // Long-press sa icon: derekta sa bagong chat, hindi sa listahan.
+    shortcuts: [
+      {
+        name: "Bagong chat",
+        short_name: "Bagong chat",
+        description: "Magtanong agad nang walang bukas na usapan.",
+        url: "/assistant?new=1",
+      },
+      {
+        name: "Mga usapan ko",
+        short_name: "Mga usapan",
+        description: "Bumalik sa huling usapan.",
+        url: "/assistant",
+      },
+    ],
     icons: [
       {
         src: "/icons/doctor-avatar-192.png",
