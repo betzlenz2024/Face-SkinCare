@@ -90,6 +90,7 @@ export function AssistantChat({
     renameConversation,
     document,
     attaching,
+    attachmentProgress,
     attachDocument,
     removeDocument,
     reading,
@@ -481,6 +482,41 @@ export function AssistantChat({
           )}
 
           <div className="p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            {attachmentProgress && (
+              <div
+                className="mb-2 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-xs"
+                role="status"
+                aria-live="polite"
+              >
+                <div className="flex items-center gap-2">
+                  <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-primary" aria-hidden="true" />
+                  <span className="flex-1">
+                    {attachmentProgress.stage === "preparing"
+                      ? localized(language, "Preparing file…", "Inihahanda ang file…")
+                      : attachmentProgress.stage === "uploading"
+                        ? localized(language, "Uploading file…", "Ipinapadala ang file…")
+                        : localized(language, "Upload complete. Reading and saving the file…", "Na-upload na. Binabasa at ini-save ang file…")}
+                  </span>
+                  {attachmentProgress.stage === "uploading" && <span>{attachmentProgress.percent}%</span>}
+                </div>
+                {attachmentProgress.stage === "uploading" && (
+                  <div
+                    className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"
+                    role="progressbar"
+                    aria-label={localized(language, "Upload progress", "Progreso ng pag-upload")}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={attachmentProgress.percent}
+                  >
+                    <div
+                      className="h-full rounded-full bg-primary transition-[width] duration-150"
+                      style={{ width: `${attachmentProgress.percent}%` }}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+
             {document && (
               <div className="mb-2 flex items-center gap-2 rounded-lg bg-muted px-2 py-1.5 text-xs">
                 <FileText className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />

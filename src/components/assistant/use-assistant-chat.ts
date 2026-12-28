@@ -9,6 +9,7 @@ import { toRequestMessages, type ChatMsg } from "@/lib/assistant-messages";
 import { sanitizeTitle } from "@/lib/conversations";
 import { compressImage } from "@/lib/compress-image";
 import { MAX_UPLOAD_BYTES } from "@/lib/file-kind";
+import { uploadChatDocument, type DocumentUploadProgress } from "@/lib/chat-document-upload";
 
 export type { ChatMsg } from "@/lib/assistant-messages";
 export { assistantGreeting } from "@/lib/assistant-messages";
@@ -145,6 +146,9 @@ export function useAssistantChat({
   /** PDF na ipapadala kasama ng bawat tanong sa usapang ito. */
   const [document, setDocument] = useState<ChatDocument | null>(initialDocument);
   const [attaching, setAttaching] = useState(false);
+  const [attachmentProgress, setAttachmentProgress] = useState<
+    { stage: "preparing" } | DocumentUploadProgress | null
+  >(null);
   /** Null kapag bagong chat na wala pang naka-save na mensahe. */
   const [activeId, setActiveId] = useState<string | null>(initialConversationId);
   const [switching, setSwitching] = useState(false);
@@ -303,6 +307,7 @@ export function useAssistantChat({
   const attachDocument = useCallback(
     async (file: File) => {
       setAttaching(true);
+      setAttachmentProgress({ stage: "preparing" });
       setError(null);
       setNotice(null);
       try {
@@ -323,8 +328,9 @@ export function useAssistantChat({
         }
         const body = new FormData();
         body.append("file", upload);
-        const res = await fetch("/api/chat/documents", { method: "POST", body });
-        const json = (await res.json().catch(() => ({}))) as {
+        setAttachmentProgress({ stage: "uploading", percent: 0 });
+        const response = await uploadChatDocument(body, setAttachmentProgress);
+        const json = response.json as {
           document?: ChatDocument;
           truncated?: boolean;
           chunks?: number;
@@ -333,9 +339,9 @@ export function useAssistantChat({
           code?: string;
         };
 
-        if (!res.ok || !json.document) {
+        if (!response.ok || !json.document) {
           // Nasa console ang teknikal na dahilan; nasa notice ang para sa user.
-          console.warn("[vision]", json.code ?? res.status, json.error ?? "");
+          console.warn("[vision]", json.code ?? response.status, json.error ?? "");
           const message =
             localized(language, json.message ?? json.error ?? "", json.message ?? json.error ?? "") ||
             localized(language, "Could not read that file.", "Hindi mabasa ang file na iyon.");
@@ -364,6 +370,7 @@ export function useAssistantChat({
         });
       } finally {
         setAttaching(false);
+        setAttachmentProgress(null);
       }
     },
     [language, refreshQuota],
@@ -702,6 +709,7 @@ export function useAssistantChat({
     readWholeDocument,
     document,
     attaching,
+    attachmentProgress,
     attachDocument,
     removeDocument,
   };
