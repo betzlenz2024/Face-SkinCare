@@ -13,6 +13,7 @@ import {
 } from "@/lib/ocr";
 import { MAX_UPLOAD_BYTES, imageMime, sniffFile } from "@/lib/file-kind";
 import { chunkPages } from "@/lib/chunks";
+import { getChatProvider } from "@/lib/providers";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -296,8 +297,24 @@ export async function POST(request: Request) {
     if (chunkError) console.error("chunk insert error:", chunkError);
   }
 
+  let document: typeof data & {
+    imageStatus?: { originalStored: boolean; modelSupportsImages: boolean | null };
+  } = data;
+  if (kind === "image") {
+    let modelSupportsImages: boolean | null = null;
+    try {
+      modelSupportsImages = getChatProvider().supportsImages;
+    } catch {
+      // Keep the mode unknown when the chat provider cannot be resolved.
+    }
+    document = {
+      ...data,
+      imageStatus: { originalStored: Boolean(imagePath), modelSupportsImages },
+    };
+  }
+
   return NextResponse.json(
-    { document: data, truncated: extracted.truncated, kind, chunks: chunks.length },
+    { document, truncated: extracted.truncated, kind, chunks: chunks.length },
     { status: 201 },
   );
 }

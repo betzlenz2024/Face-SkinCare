@@ -27,6 +27,7 @@ export interface ChatDocument {
   id: string;
   filename: string;
   pages: number;
+  imageStatus?: { originalStored: boolean; modelSupportsImages: boolean | null };
   /** Ilang chunk ang nabuo — batayan ng tantya sa "basahin ang buong file". */
   chunks?: number;
   /** Kumpleto na ang note ng lahat ng pahina. */
