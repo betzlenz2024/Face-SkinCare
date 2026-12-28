@@ -25,6 +25,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: "#315f4c",
+  // Kailangan ito para maging totoo ang env(safe-area-inset-*) sa iPhone.
+  viewportFit: "cover",
 };
 
 export default async function RootLayout({

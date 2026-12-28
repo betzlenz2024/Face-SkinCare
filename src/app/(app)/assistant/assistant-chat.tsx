@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
+  ArrowDown,
   ArrowUp,
   ArrowUpRight,
   Check,
@@ -13,6 +14,7 @@ import {
   Menu,
   MessageSquare,
   MessageSquarePlus,
+  MoreVertical,
   Paperclip,
   Pencil,
   Plus,
@@ -27,6 +29,7 @@ import { CreditsBadge } from "@/components/credits-badge";
 import { useLanguage } from "@/components/language-provider";
 import { localized } from "@/lib/language";
 import { creditsLevel, shouldShowCharCounter, shouldShowSend } from "@/lib/assistant-ui";
+import { isNearBottom } from "@/lib/chat-scroll";
 import { displayTitle } from "@/lib/conversations";
 import { estimateReadCredits } from "@/lib/full-read";
 import { MessageMarkdown } from "@/components/message-markdown";
@@ -63,7 +66,6 @@ export function AssistantChat({
   const { language } = useLanguage();
   const [input, setInput] = useState("");
   const [mode, setMode] = useState<ChatMode>("standard");
-  const endRef = useRef<HTMLDivElement>(null);
   const {
     messages,
     send,
@@ -94,6 +96,10 @@ export function AssistantChat({
   });
 
   const [showList, setShowList] = useState(false);
+  const [menuId, setMenuId] = useState<string | null>(null);
+  const [pinned, setPinned] = useState(true);
+  const [announcement, setAnnouncement] = useState("");
+  const scrollRef = useRef<HTMLDivElement>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
   const [plusMenu, setPlusMenu] = useState(false);
@@ -132,9 +138,26 @@ export function AssistantChat({
     void send(initialQuestion);
   }, [initialQuestion, send]);
 
+  // Sumusunod lang kapag ang estudyante mismo ang nasa ilalim. Kapag nag-scroll
+  // siya pataas para magbasa, hindi natin hinahatak pabalik sa bawat token.
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, loading]);
+    const element = scrollRef.current;
+    if (!element || !pinned) return;
+    element.scrollTop = element.scrollHeight;
+  }, [messages, pinned]);
+
+  // Esc = itigil ang sagot, para hindi kailanganin ang mouse.
+  useEffect(() => {
+    if (!loading) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (showList || menuId || renamingId) return;
+      event.preventDefault();
+      stop();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [loading, stop, showList, menuId, renamingId]);
 
   // Isang linya kapag blangko, umaangat hanggang limang linya.
   useEffect(() => {
@@ -146,9 +169,14 @@ export function AssistantChat({
 
   const submit = () => {
     if (!input.trim() || loading || overLimit) return;
-    void send(input, mode);
+    // Para sa screen reader: may naririnig habang sumasagot, at kapag tapos na.
+    setAnnouncement(localized(language, "Writing the answer…", "Ginagawa ang sagot…"));
+    void send(input, mode).finally(() => {
+      setAnnouncement(localized(language, "Answer finished.", "Tapos na ang sagot."));
+    });
     setInput("");
     setPlusMenu(false);
+    inputRef.current?.focus();
   };
 
   const conversationList = (
@@ -191,6 +219,8 @@ export function AssistantChat({
                   <button
                     type="button"
                     onClick={() => {
+                      setMenuId(null);
+                      setPinned(true);
                       void openConversation(conversation.id);
                       setShowList(false);
                     }}
@@ -230,39 +260,79 @@ export function AssistantChat({
                       <span className="truncate">{conversation.title}</span>
                     )}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRenamingId(conversation.id);
-                      setRenameValue(conversation.title);
-                    }}
-                    disabled={loading}
-                    aria-label={localized(language, "Rename chat", "Palitan ang pamagat")}
-                    className="shrink-0 rounded-md p-1.5 text-muted-foreground opacity-0 transition group-hover:opacity-100 hover:bg-muted focus-visible:opacity-100"
-                  >
-                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (
-                        window.confirm(
-                          localized(
-                            language,
-                            "Delete this conversation and its messages?",
-                            "Burahin ang usapan na ito at ang mga mensahe?",
-                          ),
-                        )
-                      ) {
-                        void deleteConversation(conversation.id);
-                      }
-                    }}
-                    disabled={loading}
-                    aria-label={localized(language, "Delete conversation", "Burahin ang usapan")}
-                    className="shrink-0 rounded-md p-1.5 text-muted-foreground opacity-0 transition group-hover:opacity-100 hover:bg-destructive/10 hover:text-destructive focus-visible:opacity-100"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
+                  {/* Kebab: nakikita sa touch, 44px ang target. Ang dating
+                      hover-only na icon ay hindi lumalabas sa phone. */}
+                  <div className="relative shrink-0">
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        setMenuId((current) =>
+                          current === conversation.id ? null : conversation.id,
+                        );
+                      }}
+                      disabled={loading}
+                      aria-label={localized(language, "Chat options", "Mga opsyon sa usapan")}
+                      aria-haspopup="menu"
+                      aria-expanded={menuId === conversation.id}
+                      className="grid h-11 w-11 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <MoreVertical className="h-4 w-4" aria-hidden="true" />
+                    </button>
+
+                    {menuId === conversation.id && (
+                      <>
+                        <button
+                          type="button"
+                          tabIndex={-1}
+                          aria-hidden="true"
+                          className="fixed inset-0 z-10 cursor-default"
+                          onClick={() => setMenuId(null)}
+                        />
+                        <div
+                          role="menu"
+                          aria-label={localized(language, "Chat options", "Mga opsyon sa usapan")}
+                          className="absolute right-0 top-full z-20 mt-1 w-44 overflow-hidden rounded-xl border border-border bg-card py-1 shadow-xl"
+                        >
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setMenuId(null);
+                              setRenamingId(conversation.id);
+                              setRenameValue(conversation.title);
+                            }}
+                            className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm hover:bg-muted"
+                          >
+                            <Pencil className="h-4 w-4" aria-hidden="true" />
+                            {localized(language, "Rename", "Palitan ang pamagat")}
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setMenuId(null);
+                              if (
+                                window.confirm(
+                                  localized(
+                                    language,
+                                    "Delete this conversation and its messages?",
+                                    "Burahin ang usapan na ito at ang mga mensahe?",
+                                  ),
+                                )
+                              ) {
+                                void deleteConversation(conversation.id);
+                              }
+                            }}
+                            className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm text-destructive hover:bg-destructive/10"
+                          >
+                            <Trash2 className="h-4 w-4" aria-hidden="true" />
+                            {localized(language, "Delete", "Burahin")}
+                          </button>
+                        </div>
+                      </>
+                    )}
+                  </div>
                 </li>
               );
             })}
@@ -297,7 +367,10 @@ export function AssistantChat({
             <Button
               variant="outline"
               className="mt-2 justify-start gap-2"
-              onClick={startNewChat}
+              onClick={() => {
+                setPinned(true);
+                startNewChat();
+              }}
               disabled={loading}
             >
               <MessageSquarePlus className="h-4 w-4" aria-hidden="true" />
@@ -337,6 +410,10 @@ export function AssistantChat({
           </button>
         </div>
 
+        <p role="status" aria-live="polite" className="sr-only">
+          {announcement}
+        </p>
+
         <div className="card-surface flex flex-1 flex-col overflow-hidden p-0">
           {headerTitle && (
             <div className="flex items-center gap-2 border-b border-border px-5 py-2.5">
@@ -346,51 +423,82 @@ export function AssistantChat({
             </div>
           )}
 
-          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
-            {messages.length === 0 && (
-              <div className="flex justify-start">
-                <div className="max-w-[85%] rounded-2xl bg-muted px-4 py-2.5 text-sm leading-relaxed text-foreground">
-                  <Sparkles className="mb-1 inline h-3.5 w-3.5 text-primary" aria-hidden="true" />{" "}
-                  {greeting}
+          <div className="relative min-h-0 flex-1">
+            <div
+              ref={scrollRef}
+              onScroll={(event) => {
+                const element = event.currentTarget;
+                setPinned(
+                  isNearBottom({
+                    scrollTop: element.scrollTop,
+                    scrollHeight: element.scrollHeight,
+                    clientHeight: element.clientHeight,
+                  }),
+                );
+              }}
+              className="h-full space-y-4 overflow-y-auto p-5 [scrollbar-gutter:stable]"
+            >
+              {messages.length === 0 && (
+                <div className="flex justify-start">
+                  <div className="max-w-[85%] rounded-2xl bg-muted px-4 py-2.5 text-sm leading-relaxed text-foreground">
+                    <Sparkles className="mb-1 inline h-3.5 w-3.5 text-primary" aria-hidden="true" />{" "}
+                    {greeting}
+                  </div>
                 </div>
-              </div>
+              )}
+
+              {messages.map((m, i) => (
+                <div key={i} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
+                  <div
+                    className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
+                      m.role === "user" ? "bg-primary text-primary-foreground" : "bg-muted text-foreground"
+                    }`}
+                  >
+                    {m.role === "assistant" && (
+                      <Sparkles className="mb-1 inline h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                    )}{" "}
+                    {m.role === "assistant" ? (
+                      <MessageMarkdown content={m.content} />
+                    ) : (
+                      <span className="whitespace-pre-wrap break-words">{m.content}</span>
+                    )}
+                    {streaming && i === messages.length - 1 && m.role === "assistant" && (
+                      <span
+                        className="ml-0.5 inline-block h-4 w-1.5 animate-pulse rounded-sm bg-primary align-middle"
+                        aria-hidden="true"
+                      />
+                    )}
+                  </div>
+                </div>
+              ))}
+
+              {loading && !streaming && (
+                <div className="flex justify-start">
+                  <div className="flex items-center gap-2 rounded-2xl bg-muted px-4 py-2.5 text-sm text-muted-foreground">
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />{" "}
+                    {localized(language, "Thinking…", "Nag-iisip…")}
+                  </div>
+                </div>
+              )}
+
+            </div>
+
+            {!pinned && messages.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  const element = scrollRef.current;
+                  if (element) element.scrollTop = element.scrollHeight;
+                  setPinned(true);
+                }}
+                className="absolute bottom-4 right-4 flex items-center gap-1.5 rounded-full bg-foreground px-3 py-2 text-xs font-medium text-background shadow-lg transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+                {streaming || loading
+                  ? localized(language, "New answer", "Bagong sagot")
+                  : localized(language, "Go to the bottom", "Pumunta sa dulo")}
+              </button>
             )}
-
-            {messages.map((m, i) => (
-              <div key={i} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
-                <div
-                  className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
-                    m.role === "user" ? "bg-primary text-primary-foreground" : "bg-muted text-foreground"
-                  }`}
-                >
-                  {m.role === "assistant" && (
-                    <Sparkles className="mb-1 inline h-3.5 w-3.5 text-primary" aria-hidden="true" />
-                  )}{" "}
-                  {m.role === "assistant" ? (
-                    <MessageMarkdown content={m.content} />
-                  ) : (
-                    <span className="whitespace-pre-wrap break-words">{m.content}</span>
-                  )}
-                  {streaming && i === messages.length - 1 && m.role === "assistant" && (
-                    <span
-                      className="ml-0.5 inline-block h-4 w-1.5 animate-pulse rounded-sm bg-primary align-middle"
-                      aria-hidden="true"
-                    />
-                  )}
-                </div>
-              </div>
-            ))}
-
-            {loading && !streaming && (
-              <div className="flex justify-start">
-                <div className="flex items-center gap-2 rounded-2xl bg-muted px-4 py-2.5 text-sm text-muted-foreground">
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />{" "}
-                  {localized(language, "Thinking…", "Nag-iisip…")}
-                </div>
-              </div>
-            )}
-
-            <div ref={endRef} />
           </div>
 
           {notice && (
@@ -416,7 +524,7 @@ export function AssistantChat({
 
           {error && <p className="px-5 pb-2 text-sm text-destructive">{error}</p>}
 
-          <div className="p-3">
+          <div className="p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             {document && (
               <div className="mb-2 flex items-center gap-2 rounded-lg bg-muted px-2 py-1.5 text-xs">
                 <FileText className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />

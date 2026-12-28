@@ -234,6 +234,21 @@ click continues from the first page without one.
 Image reading needs `OPENROUTER_API_KEY`. Without it the endpoint answers
 `image_unavailable` and the UI tells the student to send the text or a PDF.
 
+### Keyboard and touch
+
+| Aksyon | Paano |
+|---|---|
+| Mag-send | Enter |
+| Bagong linya | Shift + Enter |
+| Itigil ang sagot | Esc, o ang square button |
+| Bumalik sa pinakabago | "Bagong sagot" button, o i-scroll pababa |
+| Mga opsyon sa usapan | ang `⋯` sa tabi ng pamagat |
+
+Ang scroll ay sumusunod lang kapag ang estudyante mismo ang nasa ilalim. Kapag
+nag-scroll siya pataas para magbasa, hindi hinahatak pabalik sa bawat token —
+may "Bagong sagot" button sa halip. Ang `⋯` ay laging nakikita; ang dating
+rename/delete ay lumalabas lang kapag may mouse, kaya hindi ito makikita sa phone.
+
 ### Streaming
 
 `/api/chat` answers over SSE: `{"type":"delta"}` frames carry text as the
